@@ -17,8 +17,10 @@ Les polices Outfit et Inter viennent de Google Fonts. Hors connexion, le site ut
 
 | Fichier | Partie du MVP | Ce qu'on peut faire |
 |---|---|---|
-| `index.html` | 1 · Logements | Annonces réelles de TNL Provence Immobilier et exemples fictifs, onglets « Disponibles » / « Se libèrent bientôt », filtres, tri (prix, trajet), recherche, carte (sur ordinateur) |
-| `logement.html?id=…` | 1 · Fiche logement | Photos, ce que tu paies, DPE et GES, équipements ; **« Candidater » et « Demander une visite » envoient vraiment la demande** (base Supabase) |
+| `index.html` | 1 · Logements | Aperçu de 3 annonces pour les visiteurs ; pour les comptes validés : toutes les annonces, propositions oui/non, filtres selon les critères, tri, carte OpenStreetMap |
+| `logement.html?id=…` | 1 · Fiche logement | Pour les comptes validés : photos, coûts, distances, carte, Postuler, visite, réponse aux propositions |
+| `compte.html` | Moi | Inscription, critères, dossier, parcours, attente, mon espace |
+| `admin.html` | Équipe Hive | Validation des comptes, propositions, suivi des candidatures |
 | `marche.html` | 2 · Marché entre élèves | Catégories (dont Billets), filtre par tags cumulables, mise en vente avec tags, revente de places de concert encadrée, pack logement |
 | `parcours.html` | 3 · Mon parcours | Années L3, M1, césure P1 et P2, M2, jusqu'au premier emploi ; années terminées figées ; 3 options par période (haut, cible, sécurité) ; changement de métier M&A ou trading en gardant les acquis ; objectifs du semestre (les 3 prioritaires non faits, puis la liste complète avec ceux déjà faits) ; entrée en L3 ou en M1 ; échelle d'accès ; « Stage signé ? » |
 | `explorer.html` | 3 · Catalogue | Filtré selon le métier visé ; filtres type, prix, format, « Fait rencontrer des pros », ajout au plan |
@@ -31,21 +33,40 @@ Le bouton « Moi » et certaines actions affichent un message « bientôt » : c
 - **Textes des en-têtes** : directement dans chaque fichier `.html`.
 - **Logements, objets, parcours, catalogue, partenaires** : dans `assets/js/data.js`. Ajouter un logement = copier un bloc `{ id: …, … }` et changer les valeurs. L'`id` sert dans l'adresse de la fiche (`logement.html?id=paradis`).
 - **Parcours** : objet `parcours` de `assets/js/data.js` : expériences figées (`experiences`), années, et pour chaque métier (`ma`, `trading`) l'échelle d'accès, les 3 options par période, les acquis utiles, les objectifs du semestre (`objectifs`, par ordre de priorité) et les dates. Les objectifs déjà faits sont dans `objectifsFaits`. Pour ajouter un métier, copier le bloc `trading` et ajouter une option dans `parcours.html`.
-- **Annonces** : liste `logements` de `assets/js/data.js` (aujourd'hui les 4 annonces de TNL Provence Immobilier, `agence: "tnl"`). Les photos sont chargées depuis le site de l'agence. Si une photo ne charge plus, une image provisoire la remplace.
+- **Annonces** : table `logements` dans Supabase (aujourd'hui les 4 annonces de TNL Provence Immobilier). Les photos sont chargées depuis le site de l'agence ; si une photo ne charge plus, une image provisoire la remplace.
 - **Annonces du marché et leurs tags** : liste `objets` de `assets/js/data.js` (champ `tags`). Les tags proposés à la mise en vente sont dans `tagsProposes`. Un billet a en plus `date` (AAAA-MM-JJ), `prixAchat` et `places`.
 - **Couleurs et polices** : variables en haut de `assets/css/hive.css` (charte V2, thème clair).
 - **Photos** : dans `assets/img/`. Les deux photos actuelles sont des images provisoires en basse résolution, à remplacer par les vraies photos des logements.
 
-## Recevoir les candidatures et demandes de visite
+## MVP logement : comment ça marche
 
-Les formulaires de la fiche logement envoient chaque demande dans la base Supabase du projet **hive** (organisation ride-safe Org, hébergée à Paris).
+Tout passe par la base Supabase du projet **hive** (organisation ride-safe Org, hébergée à Paris).
 
-- Pour les lire : supabase.com → projet **hive** → Table Editor → table `demandes`.
-- Une ligne = une demande : type (`candidature` ou `visite`), logement, identité, email, téléphone, programme, date d'entrée, durée, garantie, lien DossierFacile, disponibilités, message.
-- La colonne `statut` sert au suivi : `nouvelle`, `transmise`, `visite prévue`, `acceptée`, `refusée`.
-- Le site ne peut qu'ajouter des demandes : la clé publique du site ne permet ni de les lire, ni de les modifier.
-- Aucun email n'est envoyé automatiquement : il faut regarder la table (ou ajouter plus tard une notification).
-- Données personnelles : renseigner l'adresse de contact de Hive dans `contact` (`assets/js/data.js`) ; elle s'affiche dans la mention du formulaire.
+**Côté élève**
+1. **Visiteur** : la page Logements montre 3 annonces avec seulement le type, la surface, le loyer charges comprises, la disponibilité et l'arrondissement. Ni photos, ni adresse.
+2. **Créer un compte** (page Moi → `compte.html`) : email et mot de passe, puis 3 étapes :
+   - critères : budget, surface, meublé, date d'entrée, durée, quartiers, et statut « je cherche / je regarde s'il y a mieux (moins cher, plus grand…) / je ne cherche pas » ;
+   - dossier : garantie (Visale…), première location, lien DossierFacile, liste des pièces à préparer ;
+   - parcours : métier visé, objectif, profil LinkedIn (pour construire la track sur mesure).
+3. **En attente** : Hive valide le compte sous 24 h.
+4. **Compte validé** : toutes les annonces, photos, carte OpenStreetMap, distances à pied (bibliothèque, salle de sport, supermarché, gare TGV), trajet vers Luminy, coûts détaillés, bouton **Postuler** et **Demander une visite**, et les **propositions de Hive** auxquelles on répond oui ou non (un oui envoie la candidature).
+5. **Mon espace** : statut de recherche, candidatures et leur suivi, modification des critères.
+
+**Côté Hive : `admin.html`** (réservé aux comptes de l'équipe)
+- Valider ou refuser les comptes en attente (avec lien DossierFacile et LinkedIn).
+- Proposer un logement à un élève validé, avec un mot.
+- Suivre les candidatures et visites, et changer leur statut : envoyée, transmise, visite prévue, acceptée, refusée.
+- Pour donner l'accès à quelqu'un de l'équipe : son compte doit exister, puis ajouter son identifiant dans la table `admins` (Supabase → Table Editor).
+
+**Annonces** : table `logements` dans Supabase (plus dans le code du site, pour que les infos cachées le restent vraiment). Colonne `vitrine` = annonces montrées aux visiteurs (3 au maximum). Colonne `autour` = distances, calculées avec OpenStreetMap (Overpass) et le calcul d'itinéraire à pied d'OpenStreetMap.
+
+**Sécurité** : chaque table a des règles d'accès. Un visiteur ne lit que l'aperçu ; un élève ne voit que son profil, ses candidatures et ses propositions, et ne peut pas valider son propre compte ; seule l'équipe Hive voit tout.
+
+**Réglages Supabase faits** : confirmation d'email désactivée (Supabase n'envoie pas d'email sans service d'envoi configuré) et Site URL = adresse du site.
+
+**Mesure d'audience** : Microsoft Clarity, chargé seulement si le visiteur accepte. Renseigner l'identifiant du projet Clarity dans `clarity` (`assets/js/data.js`) ; tant qu'il est vide, rien n'est mesuré et aucune bannière ne s'affiche.
+
+**Données personnelles** : renseigner l'adresse de contact de Hive dans `contact` (`assets/js/data.js`).
 
 ## Ce qui est mémorisé
 
@@ -82,6 +103,7 @@ Hive-site/
 └── assets/
     ├── css/hive.css    Styles (téléphone d'abord, ordinateur à partir de 1024 px)
     ├── js/data.js      Données de démonstration
-    ├── js/app.js       Navigation, listes et interactions
+    ├── js/app.js       Navigation, listes, comptes, espace Hive
+    ├── vendor/         Supabase (connexion à la base) et Leaflet (carte)
     └── img/            Logo et photos provisoires
 ```

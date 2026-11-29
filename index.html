@@ -10,7 +10,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Outfit:wght@400;500;600&display=swap">
-  <link rel="stylesheet" href="assets/css/hive.css?v=20261129a">
+  <link rel="stylesheet" href="assets/vendor/leaflet/leaflet.css">
+  <link rel="stylesheet" href="assets/css/hive.css?v=20261129b">
 </head>
 <body data-page="logements">
 <div class="app">
@@ -26,22 +27,20 @@
           <label class="search search--narrow">
             <span class="ico" data-icon="search"></span>
             <span class="visually-hidden">Chercher un logement</span>
-            <input id="recherche" type="search" placeholder="Quartier, rue ou temps jusqu'à Luminy">
+            <input id="recherche" type="search" placeholder="Arrondissement, quartier, type">
           </label>
         </div>
       </header>
+
+      <div id="bandeau"></div>
+      <section class="stack" id="propositions" hidden aria-live="polite"></section>
 
       <div class="toolbar">
         <div class="segmented segmented--fit glass" role="group" aria-label="Disponibilité" id="onglets">
           <button type="button" data-tab="dispo" aria-pressed="true"><span>Disponibles · <span data-count="dispo"></span></span></button>
           <button type="button" data-tab="bientot" aria-pressed="false"><span>Se libèrent bientôt · <span data-count="bientot"></span></span></button>
         </div>
-        <div class="chips" role="group" aria-label="Filtres" id="filtres">
-          <button type="button" class="chip" data-filter="note" aria-pressed="false">Avis 4 et plus</button>
-          <button type="button" class="chip" data-filter="prix" aria-pressed="false">Jusqu'à 650 €</button>
-          <button type="button" class="chip" data-filter="meuble" aria-pressed="false">Meublé</button>
-          <button type="button" class="chip" data-filter="mobilite" aria-pressed="false">Bail mobilité</button>
-        </div>
+        <div class="chips" role="group" aria-label="Filtres" id="filtres"></div>
         <label class="sort">Trier
           <select id="tri">
             <option value="pertinence">Pertinence</option>
@@ -52,17 +51,14 @@
       </div>
 
       <div class="cols">
-        <section class="cols__main" aria-label="Liste des logements">
+        <section class="cols__main stack" aria-labelledby="nb-logements">
+          <h2 id="nb-logements" class="count-title"></h2>
           <div class="listings" id="liste"></div>
         </section>
 
         <aside class="cols__side">
-          <div class="map-wrap">
-            <div class="map" aria-label="Carte des logements autour de Luminy">
-              <span class="map__road" aria-hidden="true"></span>
-              <span class="map__label">Carte · Marseille</span>
-              <div id="pins"></div>
-            </div>
+          <div class="map-wrap map-wrap--osm">
+            <div class="osm" id="carte-osm" aria-label="Carte des logements (OpenStreetMap)"></div>
           </div>
 
           <section class="glass card" aria-labelledby="autour-titre">
@@ -79,7 +75,9 @@
     </div>
   </main>
 </div>
-<script src="assets/js/data.js?v=20261129a"></script>
-<script src="assets/js/app.js?v=20261129a"></script>
+<script src="assets/vendor/supabase.js"></script>
+<script src="assets/vendor/leaflet/leaflet.js"></script>
+<script src="assets/js/data.js?v=20261129b"></script>
+<script src="assets/js/app.js?v=20261129b"></script>
 </body>
 </html>

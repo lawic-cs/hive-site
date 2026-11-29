@@ -3,76 +3,14 @@ window.HIVE_DATA = {
   ecole: "KEDGE Marseille · Luminy",
   eleve: { prenom: "Léa", nom: "D.", programme: "M1 PGE Finance" },
 
-  /* Base Supabase qui reçoit les candidatures et demandes de visite (clé publique : elle permet seulement d'envoyer une demande). */
+  /* Base Supabase : annonces, comptes élèves, candidatures, propositions. La clé publique ne donne accès qu'à ce que les règles de la base autorisent. */
   supabase: { url: "https://yefmrfsknamcbzbxrgjg.supabase.co", cle: "sb_publishable_6pIiAQNeeuB5cej2EqjbdA_j8sBW-Y9" },
 
   /* Adresse de contact de Hive affichée dans la mention sur les données personnelles. */
   contact: "",
 
-  agences: {
-    tnl: { nom: "TNL Provence Immobilier", site: "https://tnlprovenceimmobilier.fr", releve: "27 novembre 2026" }
-  },
-
-  logements: [
-    /* ---- Annonces réelles de TNL Provence Immobilier (publiées avec l'accord de l'agence, relevées le 27/11/2026) ----
-       trajet et minutes : estimation Hive en transports en commun jusqu'au campus de Luminy, à vérifier. */
-    {
-      id: "tnl-87474486", agence: "tnl", ref: "87474486",
-      lien: "https://tnlprovenceimmobilier.fr/fr/propriete/location+appartement+marseille-1er+charmant-t1-bis-meuble-de-33-m-avec-mezzanine-climatise-exposition-sud+87474486",
-      titre: "T1 bis meublé avec mezzanine · 33 m²", surface: 33, pieces: 2, prix: 750, charges: 30, honoraires: 330, edl: 99, depot: 1440,
-      quartier: "Marseille 1er · Belsunce, rue Colbert", trajet: "≈ 45 min de Luminy", minutes: 45,
-      statut: "dispo", dispo: "Disponibilité à confirmer avec l'agence", meuble: true, bail: "Bail meublé (durée à confirmer)", mobilite: false,
-      visale: null, dpe: "C", ges: "A", energie: "450 à 620 € par an", etage: "3e sur 5, ascenseur", exposition: "Plein sud, traversant",
-      accroche: "Meublé et climatisé, dans un immeuble bourgeois, à 5 min à pied du Vieux-Port.",
-      note: 0, nbAvis: 0, carte: [46, 22],
-      tags: [["TNL Provence Immobilier", true], ["Meublé", false], ["Climatisé", false]],
-      equipements: ["Climatisation", "Cuisine équipée : four, micro-ondes, réfrigérateur", "Mezzanine pour le couchage", "Fibre optique", "Triple vitrage", "Télévision", "Linge de maison et vaisselle"],
-      autour: [["bus", "Métro", "à quelques pas"], ["bus", "Tramway", "juste à côté"], ["spark", "Vieux-Port", "5 min à pied"], ["cart", "Terrasses du Port", "10 min à pied"]],
-      photos: ["https://d36vnx92dgl2c5.cloudfront.net/prod/Mira-v2/4769/media/1b9a404a4183f114c963efcf42790580.jpg", "https://d36vnx92dgl2c5.cloudfront.net/prod/Mira-v2/4769/media/aa8128aa968ded65cf030a7c0813c980.jpg", "https://d36vnx92dgl2c5.cloudfront.net/prod/Mira-v2/4769/media/f02663ec79033d7eb0d2994365aa6f34.jpg", "https://d36vnx92dgl2c5.cloudfront.net/prod/Mira-v2/4769/media/d81334cafaf8417f0f5eebd6ad7904da.jpg", "https://d36vnx92dgl2c5.cloudfront.net/prod/Mira-v2/4769/media/cbb61b6db48da6e7fa0a4124e723df43.jpg", "https://d36vnx92dgl2c5.cloudfront.net/prod/Mira-v2/4769/media/0b369a46beda5d36cddfeb657ccce36b.jpg"]
-    },
-    {
-      id: "tnl-87600671", agence: "tnl", ref: "87600671",
-      lien: "https://tnlprovenceimmobilier.fr/fr/propriete/location+appartement+marseille-1er+a-louer-bel-appartement-de-54-m-marseille-1er-rue-longue-des-capucins+87600671",
-      titre: "T3 · 54 m²", surface: 54, pieces: 3, prix: 880, charges: 30, honoraires: 540, edl: 162, depot: 850,
-      quartier: "Marseille 1er · Belsunce, rue Longue des Capucins", trajet: "≈ 45 min de Luminy", minutes: 45,
-      statut: "dispo", dispo: "Disponibilité à confirmer avec l'agence", meuble: null, bail: "À confirmer avec l'agence", mobilite: false,
-      visale: null, dpe: "En cours", ges: "En cours", energie: null, etage: "2e sur 4, ascenseur", exposition: "Ouest",
-      accroche: "3 pièces avec ascenseur, près de la Canebière et du marché des Capucins.",
-      note: 0, nbAvis: 0, carte: [58, 30],
-      tags: [["TNL Provence Immobilier", true], ["Exclusivité", false], ["3 pièces", false]],
-      equipements: ["Ascenseur", "Double vitrage", "Salle d'eau avec douche", "Interphone et digicode", "Chauffage électrique individuel"],
-      autour: [["bus", "Métro Noailles et Colbert", "3 min à pied"], ["bus", "Tram et bus", "à proximité"], ["cart", "Marché des Capucins", "quelques minutes à pied"], ["spark", "Gare Saint-Charles", "500 m"]],
-      photos: ["https://d36vnx92dgl2c5.cloudfront.net/prod/Mira-v2/4769/media/be581372559350981316ec1580de40e1.jpg", "https://d36vnx92dgl2c5.cloudfront.net/prod/Mira-v2/4769/media/3b0d95d2f88ac88706e588a8a0124df8.jpg", "https://d36vnx92dgl2c5.cloudfront.net/prod/Mira-v2/4769/media/0008ac96c1f47e9206c7836b0f202d64.jpg", "https://d36vnx92dgl2c5.cloudfront.net/prod/Mira-v2/4769/media/f2b34d1fba38d4db1d8dcac57b68a94d.jpg", "https://d36vnx92dgl2c5.cloudfront.net/prod/Mira-v2/4769/media/4f38359fe4a1778831d923560de27903.jpg", "https://d36vnx92dgl2c5.cloudfront.net/prod/Mira-v2/4769/media/3a7a67980736dd3750e010cf8bfbcef4.jpg"]
-    },
-    {
-      id: "tnl-87474427", agence: "tnl", ref: "87474427",
-      lien: "https://tnlprovenceimmobilier.fr/fr/propriete/location+appartement+marseille-2eme+87474427",
-      titre: "T2 meublé avec balcon · 57 m²", surface: 57, pieces: 2, prix: 1025, charges: 25, honoraires: 570, edl: 171, depot: 2000,
-      quartier: "Marseille 2e · Le Panier, La Major", trajet: "≈ 55 min de Luminy", minutes: 55,
-      statut: "dispo", dispo: "Disponibilité à confirmer avec l'agence", meuble: true, bail: "Bail meublé (durée à confirmer)", mobilite: false,
-      visale: null, dpe: "C", ges: "B", energie: "770 à 1 050 € par an", etage: "2e", exposition: "Est et ouest, traversant",
-      accroche: "Meublé, climatisé, avec balcon, entre la cathédrale de la Major et le Mucem.",
-      note: 0, nbAvis: 0, carte: [30, 16],
-      tags: [["TNL Provence Immobilier", true], ["Meublé", false], ["Balcon", false]],
-      equipements: ["Climatisation", "Balcon", "Lave-linge", "Lave-vaisselle", "Cuisine équipée", "Linge de lit et vaisselle", "Télévision"],
-      autour: [["bus", "Tram et bus", "à proximité"], ["spark", "Mucem et Vieux-Port", "à proximité"], ["cart", "Supermarché", "à proximité"], ["bus", "Gare Saint-Charles", "10 min"]],
-      photos: ["https://d36vnx92dgl2c5.cloudfront.net/prod/Mira-v2/4769/media/11b1bd0f58371d24be1d772d930df175.jpg", "https://d36vnx92dgl2c5.cloudfront.net/prod/Mira-v2/4769/media/a8136b941797e7cd5f883598745df39e.jpg", "https://d36vnx92dgl2c5.cloudfront.net/prod/Mira-v2/4769/media/47d3368ffe7dba218f568ccd6faa1d1c.jpg", "https://d36vnx92dgl2c5.cloudfront.net/prod/Mira-v2/4769/media/6968636da5de2f4b1579c7fedad502b2.jpg", "https://d36vnx92dgl2c5.cloudfront.net/prod/Mira-v2/4769/media/663a7f916c3d69349c84523a3d3968e3.jpg", "https://d36vnx92dgl2c5.cloudfront.net/prod/Mira-v2/4769/media/996bef9a0190768f33d68989ed895c24.jpg", "https://d36vnx92dgl2c5.cloudfront.net/prod/Mira-v2/4769/media/d9178990206b3d62d5fb12708a2823c9.jpg", "https://d36vnx92dgl2c5.cloudfront.net/prod/Mira-v2/4769/media/c798f1c2cc4990f744c67c1bac2592c3.jpg", "https://d36vnx92dgl2c5.cloudfront.net/prod/Mira-v2/4769/media/e1695e31c39dae4daef3ea63be71a884.jpg", "https://d36vnx92dgl2c5.cloudfront.net/prod/Mira-v2/4769/media/3279ec7cb12b61abd2fee91d62dbc9d0.jpg", "https://d36vnx92dgl2c5.cloudfront.net/prod/Mira-v2/4769/media/20cce83cdbee12bc9a81f99b77af717c.jpg"]
-    },
-    {
-      id: "tnl-87603185", agence: "tnl", ref: "87603185",
-      lien: "https://tnlprovenceimmobilier.fr/fr/propriete/location+appartement+marseille-15eme+87603185",
-      titre: "Studio · 20,1 m²", surface: 20.1, pieces: 1, prix: 462, charges: 10, honoraires: 201, edl: 60.3, depot: 452,
-      quartier: "Marseille 15e · Les Aygalades, résidence Le Louna", trajet: "≈ 1 h 15 de Luminy", minutes: 75,
-      statut: "dispo", dispo: "Disponibilité à confirmer avec l'agence", meuble: false, bail: "Bail vide (durée à confirmer)", mobilite: false,
-      visale: null, dpe: "D", ges: "B", energie: "360 à 520 € par an", etage: "Rez-de-chaussée", exposition: "Est",
-      accroche: "Studio non meublé avec climatisation réversible et cuisine équipée.",
-      note: 0, nbAvis: 0, carte: [18, 8],
-      tags: [["TNL Provence Immobilier", true], ["Non meublé", false], ["Climatisé", false]],
-      equipements: ["Climatisation réversible", "Cuisine équipée avec plaques et hotte", "Salle d'eau avec WC", "Double vitrage", "Volets électriques", "Interphone et digicode"],
-      autour: [["bus", "Bus", "à proximité"], ["cart", "Commerces et supermarché", "à proximité"], ["cross", "Médecin", "à proximité"], ["spark", "Salle de sport", "à proximité"]],
-      photos: ["https://d36vnx92dgl2c5.cloudfront.net/prod/Mira-v2/4769/media/3d31ac08b73c2df3a84ead7ddf4923dd.jpg", "https://d36vnx92dgl2c5.cloudfront.net/prod/Mira-v2/4769/media/7aefca63ea01eb5477f12ed4c0bf4e28.jpg", "https://d36vnx92dgl2c5.cloudfront.net/prod/Mira-v2/4769/media/ad772ce30898e1e3c3c7febbada98851.jpg", "https://d36vnx92dgl2c5.cloudfront.net/prod/Mira-v2/4769/media/7f7ba51467c3d0919194ff907369810d.jpg", "https://d36vnx92dgl2c5.cloudfront.net/prod/Mira-v2/4769/media/604e08deb161f072626d946111bf6843.jpg", "https://d36vnx92dgl2c5.cloudfront.net/prod/Mira-v2/4769/media/267c8c3678180781cfdc2c664e795a19.jpg"]
-    }
-  ],
+  /* Identifiant du projet Microsoft Clarity (mesure d'audience, chargée seulement après accord). Vide = pas de mesure. */
+  clarity: "",
 
   pack: {
     vendeuse: "Léa", logement: "son studio rue Paradis", prix: 120, date: "31 janvier",
