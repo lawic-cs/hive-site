@@ -64,7 +64,7 @@ Tout passe par la base Supabase du projet **hive** (organisation ride-safe Org, 
 
 **Réglages Supabase faits** : confirmation d'email désactivée (Supabase n'envoie pas d'email sans service d'envoi configuré) et Site URL = adresse du site.
 
-**Mesure d'audience** : Microsoft Clarity, chargé seulement si le visiteur accepte. Renseigner l'identifiant du projet Clarity dans `clarity` (`assets/js/data.js`) ; tant qu'il est vide, rien n'est mesuré et aucune bannière ne s'affiche.
+**Mesure d'audience** : Microsoft Clarity, chargé seulement si le visiteur accepte. Projet Clarity « Hive » (identifiant `zl6fhuk9cv`, dans `clarity` de `assets/js/data.js`), à côté de Ride Safe sur le même compte. Le tableau de bord : https://clarity.microsoft.com/projects/view/zl6fhuk9cv/dashboard. Vider `clarity` coupe la mesure et le bandeau.
 
 **Données personnelles** : renseigner l'adresse de contact de Hive dans `contact` (`assets/js/data.js`).
 

@@ -186,6 +186,8 @@
       t = l.createElement(r); t.async = 1; t.src = "https://www.clarity.ms/tag/" + i;
       y = l.getElementsByTagName(r)[0]; y.parentNode.insertBefore(t, y);
     })(window, document, "clarity", "script", D.clarity);
+    // Accord donné via le bandeau : mesure d'audience oui, publicité non.
+    window.clarity("consentv2", { ad_Storage: "denied", analytics_Storage: "granted" });
   }
   function consentement() {
     if (!D.clarity) return;

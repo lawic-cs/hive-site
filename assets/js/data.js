@@ -10,7 +10,7 @@ window.HIVE_DATA = {
   contact: "",
 
   /* Identifiant du projet Microsoft Clarity (mesure d'audience, chargée seulement après accord). Vide = pas de mesure. */
-  clarity: "",
+  clarity: "zl6fhuk9cv",
 
   pack: {
     vendeuse: "Léa", logement: "son studio rue Paradis", prix: 120, date: "31 janvier",
