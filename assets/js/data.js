@@ -3,8 +3,11 @@ window.HIVE_DATA = {
   ecole: "KEDGE Marseille · Luminy",
   eleve: { prenom: "Léa", nom: "D.", programme: "M1 PGE Finance" },
 
-  /* Afficher aussi les logements fictifs d'exemple (avec de faux avis) : passer à false pour ne garder que les vraies annonces. */
-  afficherExemples: true,
+  /* Base Supabase qui reçoit les candidatures et demandes de visite (clé publique : elle permet seulement d'envoyer une demande). */
+  supabase: { url: "https://yefmrfsknamcbzbxrgjg.supabase.co", cle: "sb_publishable_6pIiAQNeeuB5cej2EqjbdA_j8sBW-Y9" },
+
+  /* Adresse de contact de Hive affichée dans la mention sur les données personnelles. */
+  contact: "",
 
   agences: {
     tnl: { nom: "TNL Provence Immobilier", site: "https://tnlprovenceimmobilier.fr", releve: "27 novembre 2026" }
@@ -68,86 +71,6 @@ window.HIVE_DATA = {
       equipements: ["Climatisation réversible", "Cuisine équipée avec plaques et hotte", "Salle d'eau avec WC", "Double vitrage", "Volets électriques", "Interphone et digicode"],
       autour: [["bus", "Bus", "à proximité"], ["cart", "Commerces et supermarché", "à proximité"], ["cross", "Médecin", "à proximité"], ["spark", "Salle de sport", "à proximité"]],
       photos: ["https://d36vnx92dgl2c5.cloudfront.net/prod/Mira-v2/4769/media/3d31ac08b73c2df3a84ead7ddf4923dd.jpg", "https://d36vnx92dgl2c5.cloudfront.net/prod/Mira-v2/4769/media/7aefca63ea01eb5477f12ed4c0bf4e28.jpg", "https://d36vnx92dgl2c5.cloudfront.net/prod/Mira-v2/4769/media/ad772ce30898e1e3c3c7febbada98851.jpg", "https://d36vnx92dgl2c5.cloudfront.net/prod/Mira-v2/4769/media/7f7ba51467c3d0919194ff907369810d.jpg", "https://d36vnx92dgl2c5.cloudfront.net/prod/Mira-v2/4769/media/604e08deb161f072626d946111bf6843.jpg", "https://d36vnx92dgl2c5.cloudfront.net/prod/Mira-v2/4769/media/267c8c3678180781cfdc2c664e795a19.jpg"]
-    },
-
-    /* ---- Exemples fictifs (faux avis) pour montrer le fonctionnement ---- */
-    {
-      id: "paradis", titre: "Studio meublé · 21 m²", surface: 21, prix: 590,
-      quartier: "Marseille 6e · Notre-Dame-du-Mont", trajet: "30 min de Luminy", minutes: 30,
-      statut: "dispo", dispo: "Disponible maintenant", meuble: true, bail: "Mobilité, 1 à 10 mois", mobilite: true,
-      visale: true, dpe: "C", note: 4.6, nbAvis: 3, image: "studio", miroir: false,
-      citation: "Calme côté cour, propriétaire qui répond vite.",
-      avisLong: "Calme côté cour, propriétaire qui répond vite. La cuisine est petite mais bien équipée.",
-      auteur: "Élève de M1 · 8 mois sur place",
-      criteres: { "Conforme à l'annonce": 5, "Calme": 5, "Chauffage et humidité": 4, "Réactivité du propriétaire": 5 },
-      tags: [["Avis vérifié", true, "check"], ["Bail mobilité", false]],
-      autour: [["bus", "Bus vers Luminy", "4 min à pied"], ["cart", "Supermarché", "3 min à pied"], ["wash", "Laverie", "6 min · recommandée par la promo"], ["cross", "Pharmacie", "2 min à pied"]],
-      carte: [34, 40]
-    },
-    {
-      id: "prado", titre: "Chambre en colocation", surface: 14, prix: 460,
-      quartier: "Marseille 8e · Prado", trajet: "20 min de Luminy", minutes: 20,
-      statut: "dispo", dispo: "Disponible maintenant", meuble: true, bail: "Étudiant, 9 mois", mobilite: false,
-      visale: true, dpe: "D", note: 4.2, nbAvis: 2, image: "coloc", miroir: false,
-      citation: "Coloc d'élèves KEDGE, chauffage un peu juste.",
-      avisLong: "Coloc d'élèves KEDGE, bonne ambiance. Le chauffage est un peu juste en janvier.",
-      auteur: "Élève de Bachelor · 1 an sur place",
-      criteres: { "Conforme à l'annonce": 4, "Calme": 4, "Chauffage et humidité": 3, "Réactivité du propriétaire": 4 },
-      tags: [["Relais KEDGE", true], ["Visale acceptée", false]],
-      autour: [["bus", "Bus vers Luminy", "2 min à pied"], ["cart", "Supermarché", "5 min à pied"], ["wash", "Laverie", "4 min à pied"], ["cross", "Pharmacie", "7 min à pied"]],
-      carte: [52, 46]
-    },
-    {
-      id: "marguerite", titre: "T1 meublé · 28 m²", surface: 28, prix: 640,
-      quartier: "Marseille 9e · Sainte-Marguerite", trajet: "15 min de Luminy", minutes: 15,
-      statut: "bientot", dispo: "Se libère le 31 janvier 2027", meuble: true, bail: "Mobilité, 1 à 10 mois", mobilite: true,
-      visale: true, dpe: "D", note: 4.8, nbAvis: 1, image: "studio", miroir: true,
-      citation: "Lumineux, à 15 minutes du campus.",
-      avisLong: "Lumineux, à 15 minutes du campus. Le propriétaire passe vite pour les réparations. Prévoir un ventilateur en juin.",
-      auteur: "Élève de M1 · 10 mois sur place",
-      criteres: { "Conforme à l'annonce": 5, "Calme": 4, "Chauffage et humidité": 4, "Réactivité du propriétaire": 5 },
-      tags: [["Relais KEDGE", true], ["DPE D", false]],
-      autour: [["bus", "Bus vers Luminy", "2 min à pied"], ["cart", "Supermarché", "5 min à pied"], ["wash", "Laverie", "3 min · recommandée par la promo"], ["cross", "Pharmacie", "6 min à pied"]],
-      carte: [68, 64]
-    },
-    {
-      id: "mazargues", titre: "Studio · 18 m²", surface: 18, prix: 520,
-      quartier: "Marseille 9e · Mazargues", trajet: "20 min de Luminy", minutes: 20,
-      statut: "dispo", dispo: "Disponible maintenant", meuble: true, bail: "Étudiant, 9 mois", mobilite: false,
-      visale: false, dpe: "C", note: 4.0, nbAvis: 2, image: "coloc", miroir: true,
-      citation: "Petit mais bien rangé, bus en bas.",
-      avisLong: "Petit mais bien rangé, le bus pour Luminy passe en bas de l'immeuble.",
-      auteur: "Élève de M1 · 6 mois sur place",
-      criteres: { "Conforme à l'annonce": 4, "Calme": 4, "Chauffage et humidité": 4, "Réactivité du propriétaire": 4 },
-      tags: [["Avis vérifié", true, "check"], ["Meublé", false]],
-      autour: [["bus", "Bus vers Luminy", "1 min à pied"], ["cart", "Supérette", "4 min à pied"], ["wash", "Laverie", "8 min à pied"], ["cross", "Pharmacie", "5 min à pied"]],
-      carte: [78, 52]
-    },
-    {
-      id: "castellane", titre: "T1 · 30 m²", surface: 30, prix: 690,
-      quartier: "Marseille 6e · Castellane", trajet: "35 min de Luminy", minutes: 35,
-      statut: "bientot", dispo: "Se libère le 28 février 2027", meuble: false, bail: "Vide, 3 ans", mobilite: false,
-      visale: true, dpe: "C", note: 4.3, nbAvis: 2, image: "studio", miroir: false,
-      citation: "Grand et lumineux, un peu bruyant le samedi.",
-      avisLong: "Grand et lumineux, très bien desservi. Un peu bruyant le samedi soir.",
-      auteur: "Élève de M2 · 2 ans sur place",
-      criteres: { "Conforme à l'annonce": 5, "Calme": 3, "Chauffage et humidité": 4, "Réactivité du propriétaire": 4 },
-      tags: [["Avis vérifié", true, "check"], ["Non meublé", false]],
-      autour: [["bus", "Métro et bus", "1 min à pied"], ["cart", "Supermarché", "2 min à pied"], ["wash", "Laverie", "5 min à pied"], ["cross", "Pharmacie", "3 min à pied"]],
-      carte: [26, 44]
-    },
-    {
-      id: "cinq-avenues", titre: "Chambre en colocation", surface: 12, prix: 430,
-      quartier: "Marseille 4e · Cinq-Avenues", trajet: "45 min de Luminy", minutes: 45,
-      statut: "bientot", dispo: "Se libère le 1er juillet 2027", meuble: true, bail: "Étudiant, 9 mois", mobilite: false,
-      visale: true, dpe: "E", note: 3.8, nbAvis: 1, image: "coloc", miroir: false,
-      citation: "Coloc sympa, mais loin du campus.",
-      avisLong: "Coloc sympa et pas chère, mais il faut compter 45 minutes pour Luminy.",
-      auteur: "Élève de Bachelor · 1 an sur place",
-      criteres: { "Conforme à l'annonce": 4, "Calme": 4, "Chauffage et humidité": 3, "Réactivité du propriétaire": 4 },
-      tags: [["Relais KEDGE", true], ["Visale acceptée", false]],
-      autour: [["bus", "Métro", "3 min à pied"], ["cart", "Supermarché", "4 min à pied"], ["wash", "Laverie", "6 min à pied"], ["cross", "Pharmacie", "4 min à pied"]],
-      carte: [40, 16]
     }
   ],
 

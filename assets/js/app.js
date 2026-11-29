@@ -32,6 +32,7 @@
     cart: '<path d="M4 5h2l2 10h9.5l2-7H7"/><circle cx="9.5" cy="19" r="1.3"/><circle cx="17" cy="19" r="1.3"/>',
     wash: '<rect x="5" y="3.5" width="14" height="17" rx="2"/><circle cx="12" cy="13" r="4"/><path d="M8 6.5h.01M11 6.5h.01"/>',
     cross: '<path d="M10 4h4v6h6v4h-6v6h-4v-6H4v-4h6z"/>',
+    close: '<path d="M6 6l12 12M18 6 6 18"/>',
     rocket: '<path d="M12 3c3 1.5 5 4.8 5 8.5V15l-2.5 2h-5L7 15v-3.5C7 7.8 9 4.5 12 3z"/><circle cx="12" cy="10" r="1.6"/><path d="M9.5 17.5 8 21M14.5 17.5 16 21"/>',
     building: '<path d="M5 20.5V5.5A1.5 1.5 0 0 1 6.5 4h7A1.5 1.5 0 0 1 15 5.5v15"/><path d="M15 10h3.5A1.5 1.5 0 0 1 20 11.5v9M3.5 20.5h17"/><path d="M8.5 8h3M8.5 11.5h3M8.5 15h3"/>',
     diamond: '<path d="M7 4h10l4 5-9 11L3 9z"/><path d="M3 9h18M9.5 4 8 9l4 11 4-11-1.5-5"/>',
@@ -120,8 +121,8 @@
     side.innerHTML =
       '<a class="brand" href="index.html"><img src="assets/img/logo.png" alt="" width="30" height="30"><span>HIVE</span></a>' +
       '<nav aria-label="Navigation principale">' + links(false) + "</nav>" +
-      '<div class="profile glass"><span class="avatar" aria-hidden="true">' + D.eleve.prenom.charAt(0) + "</span>" +
-      "<span><strong>" + esc(D.eleve.prenom + " " + D.eleve.nom) + '</strong><span class="muted">KEDGE · ' + esc(D.eleve.programme) + "</span></span></div>";
+      '<div class="profile glass"><span class="avatar" aria-hidden="true">K</span>' +
+      '<span><strong>Élèves de KEDGE</strong><span class="muted">Marseille · Luminy</span></span></div>';
     app.insertBefore(side, app.firstChild);
 
     var top = document.createElement("div");
@@ -149,7 +150,11 @@
     document.body.appendChild(t);
 
     document.addEventListener("click", function (e) {
-      if (e.target.closest("[data-moi]")) toast("Ton profil est à jour : dossier vérifié, garantie Visale.");
+      if (e.target.closest("[data-moi]")) {
+        var dem = store.get("demandes", {}), n = 0;
+        Object.keys(dem).forEach(function (k) { n += dem[k].length; });
+        toast(n ? n + (n > 1 ? " demandes envoyées" : " demande envoyée") + " depuis ce navigateur. Hive te répond par email." : "Tu n'as pas encore envoyé de demande. Choisis un logement pour candidater.");
+      }
       if (e.target.closest("[data-notif]")) toast("Aucune nouvelle notification.");
       var m = e.target.closest("[data-toast]");
       if (m) toast(m.getAttribute("data-toast"));
@@ -167,7 +172,7 @@
   function surfaceTxt(s) { return String(s).replace(".", ",") + " m²"; }
   function avisTxt(n) { return n + (n > 1 ? " avis d'élèves" : " avis d'élève"); }
   function logementsVisibles() {
-    return D.logements.filter(function (l) { return l.agence || D.afficherExemples !== false; });
+    return D.logements;
   }
   function tagsLogement(l) {
     return l.tags;
@@ -214,8 +219,10 @@
         $('[data-count="' + s + '"]').textContent = visible.filter(function (l) { return l.statut === s; }).length;
       });
       var list = visible.filter(function (l) { return l.statut === state.tab; }).slice().sort(TRIS[state.tri]);
-      $("#liste").innerHTML = list.length ? list.map(card).join("") :
-        '<p class="empty glass">Aucun logement ne correspond à ces filtres. <button type="button" class="btn btn--ghost" data-reset>Tout afficher</button></p>';
+      var filtre = state.q || Object.keys(state.filters).some(function (k) { return state.filters[k]; });
+      $("#liste").innerHTML = list.length ? list.map(card).join("") : (filtre
+        ? '<p class="empty glass">Aucun logement ne correspond à ces filtres. <button type="button" class="btn btn--ghost" data-reset>Tout afficher</button></p>'
+        : '<p class="empty glass">' + (state.tab === "bientot" ? "Aucun logement ne se libère bientôt pour l'instant." : "Aucun logement disponible pour l'instant.") + "</p>");
 
       var pins = list.map(function (l) {
         return '<a class="pin" href="logement.html?id=' + l.id + '" style="left:' + l.carte[0] + "%;top:" + l.carte[1] + '%" aria-label="' + esc(l.titre + ", " + l.prix + " € par mois") + '">' + euros(l.prix) + "</a>";
@@ -231,6 +238,7 @@
       });
     });
     $$("#filtres [data-filter]").forEach(function (b) {
+      b.hidden = !D.logements.some(TESTS[b.getAttribute("data-filter")]);
       b.addEventListener("click", function () {
         var k = b.getAttribute("data-filter");
         state.filters[k] = !state.filters[k];
@@ -349,11 +357,11 @@
       '<div class="booking__price"><b>' + euros(l.prix) + '</b><span class="muted">par mois, charges comprises</span></div>' +
       "<ul><li>" + ico("cal") + esc(l.dispo) + "</li><li>" + ico("lock") + esc(depot) + "</li>" +
       (ag ? "<li>" + ico("shield") + esc("Annonce " + ag.nom + ", réf. " + l.ref) + "</li>" : "<li>" + ico("shield") + "Propriétaire et logement vérifiés</li>") + "</ul>" +
-      '<button type="button" class="btn btn--full" data-candidater>Candidater avec mon dossier</button>' +
-      '<button type="button" class="btn btn--ghost btn--full" data-toast="' + (ag ? "Demande envoyée à l'agence : elle te propose un créneau de visite." : "Demande envoyée : le propriétaire te propose un créneau de visite vidéo.") + '">' + (ag ? "Demander une visite" : "Demander une visite vidéo") + "</button>" +
+      '<button type="button" class="btn btn--full" data-demande="candidature">Candidater avec mon dossier</button>' +
+      '<button type="button" class="btn btn--ghost btn--full" data-demande="visite">Demander une visite</button>' +
       (ag ? '<a class="btn btn--ghost btn--full" href="' + esc(l.lien) + '" target="_blank" rel="noopener">Voir l\'annonce chez l\'agence' + ico("arrow") + "</a>" : "") +
       '<p class="sub" style="text-align:center">' + (ag ? "Rien à payer à Hive. Honoraires d'agence à la signature du bail, plafonnés par la loi." : "Rien à payer avant la signature du bail") + "</p>" +
-      '<div class="dossier">' + ico("check", "ico--lg") + "<span><strong>Ton dossier est prêt</strong>Vérifié · garantie Visale · recommandé par ton propriétaire</span></div>" +
+      '<div class="dossier">' + ico("shield", "ico--lg") + '<span><strong>Ton dossier en un lien</strong>Avec <a href="https://dossierfacile.logement.gouv.fr/" target="_blank" rel="noopener">DossierFacile</a>, le service gratuit de l\'État qui vérifie tes pièces.</span></div>' +
       "</div>";
 
     root.innerHTML =
@@ -369,13 +377,122 @@
       pb.lastChild.nodeValue = g.hidden ? "Voir les " + l.photos.length + " photos" : "Masquer les photos";
     });
 
-    var sent = store.get("candidatures", []);
-    var btn = $("[data-candidater]");
-    function mark() { btn.textContent = "Candidature envoyée"; btn.disabled = true; btn.style.opacity = ".7"; }
-    if (sent.indexOf(l.id) !== -1) mark();
-    btn.addEventListener("click", function () {
-      sent.push(l.id); store.set("candidatures", sent); mark();
-      toast(ag ? "Dossier envoyé à " + ag.nom + ". Hive te tient au courant." : "Dossier envoyé au propriétaire. Rien à payer avant la signature.");
+    var sent = store.get("demandes", {});
+    var dest = ag ? ag.nom : "au propriétaire";
+    var destA = ag ? "à " + ag.nom : "au propriétaire";
+
+    function markSent() {
+      (sent[l.id] || []).forEach(function (type) {
+        var b = $('[data-demande="' + type + '"]');
+        if (!b) return;
+        b.disabled = true;
+        b.classList.add("is-sent");
+        b.innerHTML = ico("check") + (type === "candidature" ? "Candidature envoyée" : "Visite demandée");
+      });
+    }
+    markSent();
+
+    /* Formulaire de demande (candidature ou visite), envoyé à la base Supabase */
+    var dlg = document.createElement("dialog");
+    dlg.className = "dialog";
+    dlg.setAttribute("aria-labelledby", "demande-titre");
+    document.body.appendChild(dlg);
+
+    function champ(label, html) { return '<label class="field-l">' + label + html + "</label>"; }
+    function formHtml(type) {
+      var p = store.get("profil", {});
+      var v = function (k) { return p[k] ? ' value="' + esc(p[k]) + '"' : ""; };
+      var garanties = ["Visale", "Garant familial", "Autre garantie", "Pas encore de garant"];
+      var contact = D.contact ? ' à <a href="mailto:' + esc(D.contact) + '">' + esc(D.contact) + "</a>" : " à Hive";
+      return '<form class="dialog__inner" id="form-demande" novalidate>' +
+        '<div class="dialog__head"><div><div class="eyebrow">' + esc(l.titre) + '</div><h2 id="demande-titre">' +
+        (type === "candidature" ? "Candidater pour ce logement" : "Demander une visite") + "</h2></div>" +
+        '<button type="button" class="icon-btn" data-fermer aria-label="Fermer">' + svg("close", 18) + "</button></div>" +
+        '<div class="form-grid">' +
+        champ("Prénom *", '<input name="prenom" required maxlength="80" autocomplete="given-name"' + v("prenom") + ">") +
+        champ("Nom *", '<input name="nom" required maxlength="80" autocomplete="family-name"' + v("nom") + ">") +
+        champ("Email *", '<input name="email" type="email" required maxlength="200" autocomplete="email"' + v("email") + ">") +
+        champ("Téléphone", '<input name="telephone" type="tel" maxlength="30" autocomplete="tel"' + v("telephone") + ">") +
+        "</div>" +
+        champ("École et programme", '<input name="programme" maxlength="120" placeholder="KEDGE Marseille · M1 PGE Finance"' + v("programme") + ">") +
+        (type === "candidature"
+          ? '<div class="form-grid">' +
+            champ("Date d'entrée souhaitée", '<input name="date_entree" type="date">') +
+            champ("Durée", '<select name="duree"><option value="">Choisir</option><option>6 mois ou moins (stage, césure)</option><option>1 an</option><option>2 ans ou plus</option></select>') +
+            champ("Garantie", '<select name="garantie"><option value="">Choisir</option>' + garanties.map(function (g) { return "<option" + (p.garantie === g ? " selected" : "") + ">" + g + "</option>"; }).join("") + "</select>") +
+            "</div>" +
+            champ("Lien de ton DossierFacile", '<input name="dossier_lien" type="url" maxlength="500" placeholder="https://..."' + v("dossier_lien") + ">") +
+            '<p class="help">Pas encore de dossier ? Crée-le gratuitement sur <a href="https://dossierfacile.logement.gouv.fr/" target="_blank" rel="noopener">DossierFacile</a>, le service de l\'État qui vérifie tes pièces et te donne un lien à partager.</p>'
+          : champ("Tes disponibilités *", '<textarea name="disponibilites" required maxlength="500" placeholder="Ex. mardi après 18 h, samedi matin, ou en visio"></textarea>')) +
+        champ("Message", '<textarea name="message" maxlength="2000" placeholder="' + (type === "candidature" ? "Présente-toi en quelques lignes : stage, dates, ce que tu cherches" : "Une question sur le logement ?") + '"></textarea>') +
+        '<label class="hp" aria-hidden="true">Site web<input name="site_web" tabindex="-1" autocomplete="off"></label>' +
+        '<label class="check-line check-line--light"><input type="checkbox" name="consentement" required><span>J\'accepte que Hive transmette ces informations ' + esc(destA) + " pour traiter ma demande. *</span></label>" +
+        '<p class="help">Tes informations sont enregistrées par Hive et transmises uniquement ' + esc(destA) + " pour ce logement. Pour y accéder ou les faire supprimer, écris" + contact + ".</p>" +
+        '<p class="form-error" role="alert" id="demande-erreur"></p>' +
+        '<div class="pack__actions"><button type="submit" class="btn">' + (type === "candidature" ? "Envoyer ma candidature" : "Envoyer ma demande") + '</button><button type="button" class="btn btn--ghost" data-fermer>Annuler</button></div>' +
+        "</form>";
+    }
+
+    function ouvrir(type) {
+      dlg.innerHTML = formHtml(type);
+      dlg.dataset.type = type;
+      if (dlg.showModal) dlg.showModal(); else dlg.setAttribute("open", "");
+      var first = dlg.querySelector("input:not([value])") || dlg.querySelector("input");
+      if (first) first.focus();
+    }
+    function fermer() { if (dlg.close) dlg.close(); else dlg.removeAttribute("open"); }
+
+    $$("[data-demande]").forEach(function (b) {
+      b.addEventListener("click", function () { ouvrir(b.getAttribute("data-demande")); });
+    });
+    dlg.addEventListener("click", function (e) {
+      if (e.target === dlg || e.target.closest("[data-fermer]")) fermer();
+    });
+
+    dlg.addEventListener("submit", function (e) {
+      e.preventDefault();
+      var f = e.target, err = $("#demande-erreur"), type = dlg.dataset.type;
+      err.textContent = "";
+      if (!f.checkValidity()) { f.reportValidity(); return; }
+      var lien = f.dossier_lien ? f.dossier_lien.value.trim() : "";
+      if (lien && !/^https:\/\//i.test(lien)) { err.textContent = "Le lien de ton dossier doit commencer par https://"; f.dossier_lien.focus(); return; }
+
+      function val(n) { return f[n] && f[n].value.trim() ? f[n].value.trim() : null; }
+      var data = {
+        type: type, logement_id: l.id, logement_titre: l.titre + " · " + l.quartier,
+        prenom: val("prenom"), nom: val("nom"), email: val("email"), telephone: val("telephone"), programme: val("programme"),
+        date_entree: val("date_entree"), duree: val("duree"), garantie: val("garantie"), dossier_lien: lien || null,
+        disponibilites: val("disponibilites"), message: val("message"), consentement: true
+      };
+      store.set("profil", { prenom: data.prenom, nom: data.nom, email: data.email, telephone: data.telephone, programme: data.programme,
+        garantie: data.garantie || store.get("profil", {}).garantie, dossier_lien: data.dossier_lien || store.get("profil", {}).dossier_lien });
+
+      function succes() {
+        sent[l.id] = (sent[l.id] || []).filter(function (t) { return t !== type; }).concat([type]);
+        store.set("demandes", sent);
+        markSent();
+        dlg.innerHTML = '<div class="dialog__inner dialog__done">' + '<span class="bubble">' + svg("check", 22) + "</span>" +
+          "<h2>" + (type === "candidature" ? "Candidature envoyée" : "Demande de visite envoyée") + "</h2>" +
+          '<p class="sub">Hive la transmet ' + esc(destA) + " et te recontacte par email à " + esc(data.email) + ".</p>" +
+          '<button type="button" class="btn" data-fermer>Fermer</button></div>';
+      }
+      if (f.site_web.value) { succes(); return; }
+
+      var btn = f.querySelector('[type="submit"]');
+      btn.disabled = true;
+      btn.textContent = "Envoi…";
+      fetch(D.supabase.url + "/rest/v1/demandes", {
+        method: "POST",
+        headers: { apikey: D.supabase.cle, "Content-Type": "application/json", Prefer: "return=minimal" },
+        body: JSON.stringify(data)
+      }).then(function (r) {
+        if (!r.ok) throw new Error("HTTP " + r.status);
+        succes();
+      }).catch(function () {
+        btn.disabled = false;
+        btn.textContent = type === "candidature" ? "Envoyer ma candidature" : "Envoyer ma demande";
+        err.textContent = "L'envoi n'a pas marché. Vérifie ta connexion et réessaie.";
+      });
     });
   }
 
