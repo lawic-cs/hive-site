@@ -32,6 +32,7 @@
     chart: '<path d="M4 19.5h16"/><path d="M6.5 16v-4M11 16V8M15.5 16v-6M20 16V5"/>',
     lock: '<rect x="5" y="10.5" width="14" height="9.5" rx="2"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/>',
     info: '<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5M12 8h.01"/>',
+    flag: '<path d="M6 21V4"/><path d="M6 4.5h11l-2.2 4 2.2 4H6"/>',
     arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>',
     cart: '<path d="M4 5h2l2 10h9.5l2-7H7"/><circle cx="9.5" cy="19" r="1.3"/><circle cx="17" cy="19" r="1.3"/>',
     wash: '<rect x="5" y="3.5" width="14" height="17" rx="2"/><circle cx="12" cy="13" r="4"/><path d="M8 6.5h.01M11 6.5h.01"/>',
@@ -1096,9 +1097,10 @@
       nom: N, titre: N, repli: V[0], salaire: null,
       echelle: [["v2", V[2], "Voie d'accès"], ["v1", V[1], "Voie d'accès"], ["v0", V[0], "La voie d'accès la plus directe"], ["cible", N, accesTxt(code, g)]],
       cibleEchelle: "cible",
-      options: { p1: { avecExp: p1, sansExp: p1 }, p2: opts(3), fe: opts(4), emploi: emploi },
+      options: { l3: opts(0), p1: { avecExp: p1, sansExp: p1 }, p2: opts(3), fe: opts(4), emploi: emploi },
       utiles: {},
       manque: comp,
+      savoirs: comp,
       objectifs: [
         ["t-cv", "Mettre mon CV au standard du secteur", "Une page, expériences chiffrées", "M1"],
         ["t-reseau", "Contacter 5 anciens de mon école dans ce métier", "Comprendre le poste et ses recrutements", "M1"],
@@ -1117,7 +1119,8 @@
     var po = POSTES[posteId];
     if (!po || po.famille.fonctionnel) {
       var ma = D.parcours.metiers.ma;
-      return Object.assign({}, ma, { titre: po ? po.libelle : ma.titre, poste: po || POSTES["ma-mid"] || null, fonctionnel: true });
+      var marche = { "ma-large": "large", "ma-mid": "mid", "ma-secteur": "mid", "ma-small": "small", "ma-regional": "small" };
+      return Object.assign({}, ma, { titre: po ? po.libelle : ma.titre, poste: po || POSTES["ma-mid"] || null, fonctionnel: true, cibleEchelle: (po && marche[po.id]) || ma.cibleEchelle });
     }
     return trackTheorique(po, g);
   }
@@ -1262,6 +1265,8 @@
       }).join("") + '<option value="autre"' + (fam === "autre" ? " selected" : "") + ">Autre domaine</option></select>") +
       '<div data-poste' + (fam && fam !== "autre" ? "" : " hidden") + ">" + champ("Poste visé à la sortie de l'école *", selectPostes(fam, pv ? pv.id : "")) + "</div>" +
       "</div>" +
+      champ("Où en es-tu aujourd'hui ? *", sel("annee_actuelle", ANNEE_ACTUELLE, p.annee_actuelle || "", "Choisir").replace("<select", "<select required")) +
+      "<div data-jauge-form>" + jaugeForm(pv ? pv.id : "", p.annee_actuelle) + "</div>" +
       '<div class="stack-sm" data-metier-autre' + (fam === "autre" ? "" : " hidden") + ">" +
       champ("Quel métier vises-tu à la sortie de l'école ? *", '<input name="metier_autre" maxlength="80" placeholder="Ex. juriste d\'affaires, chef de projet événementiel"' + (fam === "autre" ? " required" : "") + val(autre ? mv : null) + ">") + "</div>" +
       '<p class="help">Le métier de ton premier emploi après le diplôme, pas celui de ton prochain stage. Seul le parcours M&A est complet aujourd\'hui ; pour les autres postes, Hive te montre un parcours théorique qu\'elle ajuste avec toi.</p>' +
@@ -1272,7 +1277,12 @@
   function lireParcours(f) {
     var dom = f.domaine.value;
     var mv = dom === "autre" ? f.metier_autre.value.trim() : ((POSTES[f.metier_vise.value] || {}).libelle || "");
-    return { metier_vise: mv || null, linkedin_url: f.linkedin_url.value.trim() || null, objectif: f.objectif.value.trim() || null };
+    return { metier_vise: mv || null, annee_actuelle: f.annee_actuelle.value || null, linkedin_url: f.linkedin_url.value.trim() || null, objectif: f.objectif.value.trim() || null };
+  }
+  /* Avis Hive dès le choix du poste (avant tout historique) */
+  function jaugeForm(posteId, annee) {
+    if (!posteId || !POSTES[posteId] || !annee) return "";
+    return jaugeHtml(avisObjectif(POSTES[posteId], groupeEcole(CTX && (CTX.campus || CTX.campusVu)), annee, [], []), true);
   }
 
   /* Dictée vocale : bouton « Dicter » sous chaque champ de texte long (reconnaissance vocale du navigateur) */
@@ -1459,6 +1469,10 @@
           if (zp) { zp.innerHTML = champ("Poste visé à la sortie de l'école *", selectPostes(estAutre ? "" : dv, "")); zp.hidden = !dv || estAutre; }
           if (ma) { ma.hidden = !estAutre; f.metier_autre.required = estAutre; }
           if (estAutre) f.metier_autre.focus(); else if (dv && f.metier_vise) f.metier_vise.focus();
+        }
+        if (["domaine", "metier_vise", "annee_actuelle"].indexOf(e.target.name) !== -1) {
+          var jf = f.querySelector("[data-jauge-form]");
+          if (jf) jf.innerHTML = f.domaine && f.domaine.value !== "autre" && f.metier_vise ? jaugeForm(f.metier_vise.value, f.annee_actuelle.value) : "";
         }
       });
       var r = f.querySelector("[data-retour]");
@@ -1763,10 +1777,12 @@
         c.from("propositions").select("*, profils(prenom, nom), logements(titre)").order("created_at", { ascending: false }),
         c.from("logements_proposes").select("*").order("created_at", { ascending: false }),
         c.from("campus").select("*").order("created_at", { ascending: false }),
-        c.from("interets").select("rubrique")
+        c.from("interets").select("rubrique"),
+        c.from("signalements").select("*").order("created_at", { ascending: false })
       ]);
       var profils = res[0].data || [], cands = res[1].data || [], logs = res[2].data || [], props = res[3].data || [];
-      var offres = res[4].data || [], campus = res[5].data || [], clics = res[6].data || [];
+      var offres = res[4].data || [], campus = res[5].data || [], clics = res[6].data || [], signaux = res[7].data || [];
+      var signauxNouv = signaux.filter(function (x) { return x.statut === "nouveau"; });
       var campusDe = {};
       campus.forEach(function (x) { campusDe[x.id] = x; });
       var attente = profils.filter(function (p) { return p.statut_compte === "en attente" && p.etape === "en attente"; });
@@ -1789,7 +1805,7 @@
           ["Entrée", dateFr(p.date_entree)], ["Durée", p.duree], ["Quartiers", p.quartiers],
           ["Garantie", (p.garantie || "") + (p.visale_visa ? " · visa " + p.visale_visa : "")], ["Première location", p.premiere_location ? "Oui" : "Non"],
           ["DossierFacile", p.dossier_lien ? lien(p.dossier_lien, "Ouvrir le dossier") : "", true],
-          ["Métier visé", p.metier_vise], ["LinkedIn", p.linkedin_url ? lien(p.linkedin_url, "Profil LinkedIn") : "", true], ["Objectif", p.objectif],
+          ["Métier visé", p.metier_vise], ["Année actuelle", ({ L3: "L3", M1: "M1", C1: "Césure P1", C2: "Césure P2", M2: "M2", diplome: "Diplômé·e" })[p.annee_actuelle] || ""], ["LinkedIn", p.linkedin_url ? lien(p.linkedin_url, "Profil LinkedIn") : "", true], ["Objectif", p.objectif],
           ["Ce qui l'amène", ({ logement: "Logement", parcours: "Parcours", "les deux": "Logement et parcours" })[p.motif] || ""],
           ["Inscrit le", dateFr(p.created_at)], ["Validé le", dateFr(p.valide_le)], ["Statut", p.statut_compte + " · étape " + p.etape]
         ]);
@@ -1797,7 +1813,7 @@
 
       root.innerHTML =
         '<div class="stat-chips">' + chip(attente.length, " compte(s) à valider", "a-valider") + chip(candsNouv.length, " candidature(s) nouvelle(s)", "candidatures") +
-        chip(offresNouv.length, " logement(s) proposé(s)", "offres") + chip(campusProp.length, " campus à valider", "campus") + chip(archives.length, " demande(s) de suppression", "suppressions") + "</div>" +
+        chip(offresNouv.length, " logement(s) proposé(s)", "offres") + chip(campusProp.length, " campus à valider", "campus") + chip(archives.length, " demande(s) de suppression", "suppressions") + chip(signauxNouv.length, " signalement(s) à traiter", "signalements") + "</div>" +
 
         '<section class="glass card" id="a-valider"><div class="section-head"><h2>Comptes à valider</h2><span class="muted">' + attente.length + "</span></div>" +
         (attente.length ? attente.map(function (p) {
@@ -1869,6 +1885,15 @@
             fiche(p) + "</details>";
         }).join("") : '<p class="sub">Aucun élève inscrit.</p>') + "</section>" +
 
+        '<section class="glass card" id="signalements"><div class="section-head"><h2>Signalements et retours</h2><span class="muted">' + signaux.length + "</span></div>" +
+        '<p class="help">Erreurs signalées par les élèves pendant les tests, et retours sur une période de leur parcours (lieu, dates, alternance).</p>' +
+        (signaux.length ? signaux.map(function (x) {
+          var el = profils.filter(function (p) { return p.id === x.user_id; })[0];
+          return '<article class="admin-row admin-row--col"><div><strong>' + esc((x.type === "retour" ? "Retour · " : "Erreur · ") + (x.element || x.page || "")) + '</strong><span class="muted">' + esc([el ? nom(el) : "", el ? el.email : "", dateFr(x.created_at)].filter(Boolean).join(" · ")) + "</span>" +
+            '<span class="muted">« ' + esc(x.message) + " »</span></div>" +
+            '<select data-statut-signal="' + x.id + '" aria-label="Statut">' + ["nouveau", "traité"].map(function (sx) { return "<option" + (x.statut === sx ? " selected" : "") + ">" + sx + "</option>"; }).join("") + "</select></article>";
+        }).join("") : '<p class="sub">Aucun signalement pour le moment.</p>') + "</section>" +
+
         '<section class="glass card"><h2>Intérêt pour les rubriques à venir</h2><p class="sub">Clics des étudiants sur les rubriques grisées.</p>' +
         dl([["Marché", String(nbClics.marche || 0) + " clic(s)"], ["Investir", String(nbClics.investir || 0) + " clic(s)"]]) + "</section>";
     }
@@ -1898,7 +1923,12 @@
       charger();
     });
     root.addEventListener("change", async function (e) {
-      var s = e.target.closest("[data-statut-cand]"), o = e.target.closest("[data-statut-offre]");
+      var s = e.target.closest("[data-statut-cand]"), o = e.target.closest("[data-statut-offre]"), sg = e.target.closest("[data-statut-signal]");
+      if (sg) {
+        var us = await c.from("signalements").update({ statut: sg.value }).eq("id", sg.getAttribute("data-statut-signal"));
+        toast(us.error ? "Ça n'a pas marché : " + us.error.message : "Statut mis à jour.");
+        return;
+      }
       if (s) {
         var u = await c.from("candidatures").update({ statut: s.value }).eq("id", s.getAttribute("data-statut-cand"));
         toast(u.error ? "Ça n'a pas marché : " + u.error.message : "Statut mis à jour.");
@@ -2150,21 +2180,265 @@
   }
   function metierCourant() { var po = POSTES[posteCourant(null)]; return po ? po.id : "ma-mid"; }
 
-  function pageParcours(ctx) {
-    var P = D.parcours;
-    var pr = ctx && ctx.m && ctx.m.profil;
+  /* ---------- Parcours : historique, recommandations et avis Hive ---------- */
+  var PERIODES = {
+    L3: { label: "Stage de L3", court: "Stage de L3" },
+    M1: { label: "Année de M1", court: "M1" },
+    C1: { label: "Césure P1", court: "Césure P1" },
+    C2: { label: "Césure P2", court: "Césure P2" },
+    M2: { label: "Stage de fin d'études", court: "Fin d'études" },
+    CDI: { label: "Premier emploi", court: "Premier emploi" }
+  };
+  var PERIODES_STAGE = ["L3", "C1", "C2", "M2"];
+  var PERIODE_OPTION = { L3: "l3", C1: "p1", C2: "p2", M2: "fe", CDI: "emploi" };
+  var ANNEES_PARCOURS = [
+    { id: "L3", label: "L3", periodes: ["L3"] },
+    { id: "M1", label: "M1", periodes: ["M1"] },
+    { id: "CES", label: "Année de césure", periodes: ["C1", "C2"] },
+    { id: "M2", label: "M2", periodes: ["M2"] },
+    { id: "EMPLOI", label: "Premier emploi", periodes: ["CDI"] }
+  ];
+  var ANNEE_ACTUELLE = [["L3", "En L3"], ["M1", "En M1"], ["C1", "En césure, 1re période"], ["C2", "En césure, 2e période"], ["M2", "En M2"], ["diplome", "Diplômé·e, je cherche mon premier poste"]];
+  var CATEGORIES = {
+    stage: { nom: "Stages et contrats", un: "un stage ou un contrat", icone: "building", types: ["Stage", "Alternance", "CDD", "Job étudiant", "Autre contrat"],
+      titre: "Poste ou mission *", structure: "Entreprise ou structure", detail: "Ce que tu y as appris" },
+    formation: { nom: "Formations", un: "une formation", icone: "book", types: ["Formation payante", "Formation gratuite ou MOOC", "Livre", "Cours à l'école"],
+      titre: "Intitulé *", structure: "Organisme ou auteur", detail: "Ce que tu en retiens" },
+    networking: { nom: "Networking", un: "un moment de networking", icone: "users", types: ["Événement", "Rendez-vous ou appel", "Message à un ancien"],
+      titre: "Événement ou personne rencontrée *", structure: "Entreprise ou organisateur", detail: "Qui relancer, et quand" },
+    certificat: { nom: "Certificats", un: "un certificat", icone: "check", types: ["Anglais (TOEIC, TOEFL, IELTS…)", "Français (Voltaire…)", "Finance (AMF, CFA…)", "Autre"],
+      titre: "Certificat *", structure: "Organisme", detail: "Score ou niveau" }
+  };
+  var SAVOIRS_COMMUNS = ["Anglais professionnel", "Français écrit (orthographe)", "CV d'une page et pitch de 2 minutes"];
+  var STATUTS_SAVOIR = [["a_travailler", "À travailler"], ["en_cours", "En cours"], ["maitrise", "Maîtrisé"]];
+  var ECHELLE_MA = { "audit-b4": "audit", "audit-t2": "audit", "ts-b4": "ts", "ts-t2": "ts", "ma-small": "small", "ma-regional": "small", "ma-mid": "mid", "ma-secteur": "mid", "ma-large": "large" };
+
+  function ordreActuel(a) { return a === "diplome" ? 5 : (ORDRE_ETAPES[a] === undefined ? 1 : ORDRE_ETAPES[a]); }
+  function anneeIdx(a) { var x = { L3: 0, M1: 1, C1: 2, C2: 2, M2: 3, diplome: 4 }[a]; return x === undefined ? 1 : x; }
+  var ANNEE_COURT = { L3: "L3", M1: "M1", C1: "césure, 1re période", C2: "césure, 2e période", M2: "M2", diplome: "jeune diplômé·e" };
+  var STAGE_DE = { L3: "de L3", C1: "de césure P1", C2: "de césure P2", M2: "de fin d'études" };
+  function libAnnee(a) { var x = ANNEE_ACTUELLE.filter(function (y) { return y[0] === a; })[0]; return x ? x[1] : a; }
+  /* Calendrier recalculé à partir de l'année actuelle (l'année scolaire commence en septembre) */
+  function calendrier(annee) {
+    var now = new Date(), y0 = now.getMonth() >= 7 ? now.getFullYear() : now.getFullYear() - 1;
+    function debut(i) { return y0 + (i - anneeIdx(annee)); }
+    var s = debut(2), m2 = debut(3);
+    return {
+      annees: { L3: debut(0) + " – " + (debut(0) + 1), M1: debut(1) + " – " + (debut(1) + 1), CES: s + " – " + (s + 1), M2: m2 + " – " + (m2 + 1), EMPLOI: "Sept. " + (m2 + 1) },
+      periodes: { L3: "juin – août " + (debut(0) + 1), M1: "sept. " + debut(1) + " – juin " + (debut(1) + 1), C1: "juil. – déc. " + s, C2: "janv. – juin " + (s + 1), M2: "janv. – juin " + (m2 + 1), CDI: "à partir de septembre " + (m2 + 1) },
+      debuts: { L3: new Date(debut(0) + 1, 5, 1), C1: new Date(s, 6, 1), C2: new Date(s + 1, 0, 1), M2: new Date(m2 + 1, 0, 1), CDI: new Date(m2 + 1, 8, 1) }
+    };
+  }
+  function moisEntre(a, b) { return (b.getFullYear() - a.getFullYear()) * 12 + (b.getMonth() - a.getMonth()); }
+  function moisAnnee(d) { return ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."][d.getMonth()] + " " + d.getFullYear(); }
+  function voiesDe(po) {
+    return (po.voies || []).concat(po.famille.voies || []).filter(function (v, i, arr) { return v && v !== po.libelle && arr.indexOf(v) === i; });
+  }
+
+  /* Avis Hive sur un objectif : une règle chiffrée, un avis et jamais une vérité.
+     Base = facilité d'accès au poste depuis le groupe de l'école ; puis le temps restant, les expériences,
+     le réseau (qui compte d'autant plus que l'objectif est sélectif), les savoir-faire, les certificats et formations. */
+  var BASE_AVIS = { L3: 0.80, M1: 0.74, C1: 0.68, C2: 0.47, M2: 0.14, CDI: 0.12, "1-3": 0.10, "—": 0.06 };
+  function avisObjectif(po, groupe, annee, elements, savoirs) {
+    elements = elements || []; savoirs = savoirs || [];
+    var code = po ? momentPour(po, groupe) : "C2";
+    var A = ORDRE_ETAPES[code] === undefined ? 7 : ORDRE_ETAPES[code];
+    var base = BASE_AVIS[code] === undefined ? 0.06 : BASE_AVIS[code], durete = 1 - base;
+    var cur = ordreActuel(annee);
+    var R = PERIODES_STAGE.filter(function (k) { return ORDRE_ETAPES[k] >= cur; }).length;
+    var marches = Math.max(0, Math.min(A, 5) - 2);
+    var temps = Math.max(-0.15, Math.min(0.10, 0.04 * (R - marches - 1)));
+    var V = po ? voiesDe(po) : [], exp = 0;
+    elements.filter(function (e) { return e.categorie === "stage"; }).forEach(function (e) {
+      var pe = POSTES[e.poste_id];
+      if (po && e.poste_id === po.id) exp += 0.15;
+      else if (pe && V.indexOf(pe.libelle) !== -1) exp += 0.10;
+      else if (pe && po && pe.famille.id === po.famille.id) exp += 0.08;
+      else exp += 0.03;
+    });
+    exp = Math.min(0.30, exp);
+    var personnes = elements.filter(function (e) { return e.categorie === "networking"; }).reduce(function (n, e) { return n + (Number(e.personnes) || 1); }, 0);
+    var reseau = Math.min(0.20, 0.012 * personnes * (1 + durete));
+    var sav = savoirs.length ? 0.08 * savoirs.reduce(function (n, x) { return n + (x.statut === "maitrise" ? 1 : (x.statut === "en_cours" ? 0.5 : 0)); }, 0) / savoirs.length : 0;
+    var nbCert = elements.filter(function (e) { return e.categorie === "certificat"; }).length;
+    var nbForm = elements.filter(function (e) { return e.categorie === "formation"; }).length;
+    var autres = Math.min(0.04, 0.02 * nbCert) + Math.min(0.03, 0.015 * nbForm);
+    var total = Math.max(0.05, Math.min(0.95, base + temps + exp + reseau + sav + autres));
+    var score = Math.round(total * 100);
+    var niv = score >= 70 ? ["Réaliste", "Objectif réaliste : vas-y, en gardant le rythme."]
+      : score >= 45 ? ["Atteignable avec du travail", "Objectif atteignable en te donnant les moyens. Sécurise aussi une voie d'accès."]
+      : score >= 25 ? ["Ambitieux", "Objectif ambitieux : tente-le, avec un réseau bien ciblé et un plan B solide."]
+      : ["Très difficile, pas impossible", "Très difficile, jamais impossible : commence dès maintenant un réseau ciblé et monte marche par marche."];
+    function pts(x) { var n = Math.round(x * 100); return (n > 0 ? "+" : n < 0 ? "−" : "") + Math.abs(n); }
+    return {
+      score: score, niveau: niv[0], avis: niv[1], base: base, code: code,
+      facteurs: [
+        ["Difficulté depuis une école du " + libGroupe(groupe) + " (" + (code === "—" ? "accès très atypique" : "accès " + MOMENT_TXT[code]) + ")", String(Math.round(base * 100))],
+        ["Temps devant toi : " + R + (R > 1 ? " périodes de stage" : " période de stage") + (R >= 3 ? ", commencer tôt laisse le temps de tout maîtriser" : ""), pts(temps)],
+        ["Expériences déjà faites", pts(exp)],
+        ["Réseau : " + personnes + (personnes > 1 ? " personnes rencontrées" : " personne rencontrée") + (durete > 0.5 ? " (compte double sur un objectif sélectif)" : ""), pts(reseau)],
+        ["Savoir-faire pour les entretiens", pts(sav)],
+        ["Certificats et formations", pts(autres)]
+      ]
+    };
+  }
+  function jaugeHtml(av, compact) {
+    return '<div class="jauge-avis' + (compact ? " jauge-avis--compact" : "") + '">' +
+      '<div class="jauge-avis__haut"><span class="eyebrow">Avis Hive sur cet objectif</span><span class="jauge-avis__niveau"><strong>' + esc(av.niveau) + '</strong><span class="muted">' + av.score + "/100</span></span></div>" +
+      '<div class="jauge-avis__barre" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + av.score + '" aria-label="Avis Hive : ' + esc(av.niveau) + '"><div style="width:' + av.score + '%"></div></div>' +
+      '<p class="jauge-avis__texte">' + esc(av.avis) + "</p>" +
+      (av.base < 0.5 ? '<p class="jauge-avis__reseau">' + ico("users") + "<span>Plus l'objectif est sélectif, plus un réseau bien ciblé compte : un contact rencontré tôt vaut mieux qu'une candidature spontanée en fin d'études.</span></p>" : "") +
+      (compact ? '<p class="jauge-avis__note">Un avis calculé, pas une vérité : il monte avec ton travail.</p>'
+        : '<details class="jauge-avis__details"><summary>Pourquoi cet avis ?</summary><ul>' + av.facteurs.map(function (f) {
+          return "<li><span>" + esc(f[0]) + "</span><b>" + esc(f[1]) + "</b></li>";
+        }).join("") + '</ul><p class="jauge-avis__note">Un avis calculé, pas une vérité. Il monte avec tes expériences, ton réseau et tes savoir-faire.</p></details>') +
+      "</div>";
+  }
+
+  async function pageParcours(ctx) {
+    var P = D.parcours, c = sb();
+    var pr = ctx && ctx.m && ctx.m.profil, session = !!(ctx && ctx.m && ctx.m.session && pr);
     var groupe = groupeEcole(ctx && (ctx.campus || ctx.campusVu));
     var inconnu = pr && metierRenseigne(pr.metier_vise) && !posteDe(pr.metier_vise) ? pr.metier_vise : null;
     var st = {
       poste: posteCourant(pr),
-      entree: store.get("parcours.entree", P.entree),
+      annee: (pr && pr.annee_actuelle) || store.get("parcours.annee", "M1"),
       choix: store.get("parcours.choix", {}),
-      sel: "p1"
+      elements: [], retours: {}, sel: null, toutes: false
     };
-    st.track = trackPour(st.poste, groupe);
-    st.metier = st.track.theorique ? st.poste : "ma";
 
-    /* Bandeau : parcours théorique (à ajuster) ou métier pas encore dans la base (démo M&A) */
+    /* Historique : la base pour un élève connecté, le navigateur pour un visiteur (exemple de démonstration) */
+    async function chargerHistorique() {
+      if (session && c) {
+        var r = await c.from("parcours_elements").select("*").order("created_at");
+        st.elements = r.error ? [] : (r.data || []);
+        var rt = await c.from("signalements").select("element, created_at").eq("type", "retour");
+        st.retours = {};
+        (rt.data || []).forEach(function (x) { st.retours[x.element] = true; });
+      } else {
+        st.elements = store.get("parcours.elements", [{ id: "demo-l3", periode: "L3", categorie: "stage", sous_type: "Stage", titre: "Audit financier", structure: "Cabinet d'audit tier 2 · Marseille", poste_id: "audit-t2", detail: "Exemple de démonstration" }]);
+      }
+    }
+    async function enregistrerElement(obj, id) {
+      if (session && c) {
+        var r = id ? await c.from("parcours_elements").update(obj).eq("id", id) : await c.from("parcours_elements").insert(obj);
+        if (r.error) { toast("Ça n'a pas marché : " + r.error.message); return false; }
+        await chargerHistorique();
+        return true;
+      }
+      var list = st.elements.slice();
+      if (id) list = list.map(function (e) { return e.id === id ? Object.assign({}, e, obj) : e; });
+      else list.push(Object.assign({ id: "loc-" + Date.now(), created_at: new Date().toISOString() }, obj));
+      st.elements = list;
+      store.set("parcours.elements", list);
+      return true;
+    }
+    async function retirerElement(id) {
+      if (session && c) {
+        var r = await c.from("parcours_elements").delete().eq("id", id);
+        if (r.error) { toast("Ça n'a pas marché : " + r.error.message); return; }
+        await chargerHistorique();
+      } else {
+        st.elements = st.elements.filter(function (e) { return e.id !== id; });
+        store.set("parcours.elements", st.elements);
+      }
+    }
+
+    function calculer() {
+      st.track = trackPour(st.poste, groupe);
+      st.metier = st.track.theorique ? st.poste : "ma";
+      st.cur = ordreActuel(st.annee);
+      st.cal = calendrier(st.annee);
+      var aPlanifier = planifiables();
+      if (!st.sel || aPlanifier.concat(["CDI"]).indexOf(st.sel) === -1) st.sel = aPlanifier[0] || "CDI";
+    }
+    function M() { return st.track; }
+    function stagesDe(per) { return st.elements.filter(function (e) { return e.categorie === "stage" && e.periode === per; }); }
+    function planifiables() {
+      return PERIODES_STAGE.filter(function (k) { return ORDRE_ETAPES[k] >= st.cur && !stagesDe(k).length; });
+    }
+    function options(per) {
+      var o = M().options[PERIODE_OPTION[per]];
+      if (!o) return [];
+      return Array.isArray(o) ? o : (st.elements.some(function (e) { return e.categorie === "stage"; }) ? o.avecExp : o.sansExp);
+    }
+    function choix(per) {
+      var cle = PERIODE_OPTION[per], x = (st.choix[st.metier] || {})[cle];
+      if (x !== undefined && !options(per)[x]) x = undefined;
+      return x === undefined ? 1 : x;
+    }
+    function setChoix(per, i) {
+      st.choix[st.metier] = st.choix[st.metier] || {};
+      st.choix[st.metier][PERIODE_OPTION[per]] = i;
+      store.set("parcours.choix", st.choix);
+    }
+    function cible(per) { var o = options(per); return o.length ? o[choix(per)][0] : ""; }
+    function savoirs() {
+      var noms = (M().savoirs || M().manque || []).concat(SAVOIRS_COMMUNS);
+      return noms.map(function (n) {
+        var e = st.elements.filter(function (x) { return x.categorie === "savoir" && x.titre === n; })[0];
+        return { titre: n, statut: e ? e.statut : "a_travailler", id: e ? e.id : null };
+      });
+    }
+    function avis() { return avisObjectif(POSTES[st.poste], groupe, st.annee, st.elements, savoirs()); }
+    function statutAnnee(a) {
+      if (a.id === "EMPLOI") return st.annee === "diplome" ? "en-cours" : "objectif";
+      var ords = a.periodes.map(function (p) { return ORDRE_ETAPES[p]; });
+      if (Math.max.apply(null, ords) < st.cur) return "faite";
+      if (Math.min.apply(null, ords) <= st.cur) return "en-cours";
+      return "a-venir";
+    }
+
+    /* Recommandations : stage aux dates prévues, savoir-faire au plus tôt, réseau, une formation par semestre au maximum,
+       anglais et orthographe, et toujours quelque chose à faire. Trois actions à la fois, pas plus. */
+    function recommandations() {
+      var out = [], now = new Date(), av = avis(), sav = savoirs(), t = M(), r = t.theorique ? (t.poste.famille.ressources || {}) : (POSTES["ma-mid"].famille.ressources || {});
+      var plan = planifiables()[0];
+      if (st.annee === "diplome") {
+        out.push({ cat: "stage", per: "CDI", prio: 100, titre: "Décrocher ton premier poste : " + cible("CDI"), detail: "Candidatures ciblées et relances de ton réseau, chaque semaine", quand: "Maintenant" });
+      } else if (plan) {
+        var d0 = st.cal.debuts[plan], dans = moisEntre(now, d0);
+        out.push({ cat: "stage", per: plan, prio: dans <= 6 ? 100 : (dans <= 9 ? 72 : 35),
+          titre: "Décrocher ton stage " + STAGE_DE[plan] + " : " + cible(plan),
+          detail: "Début prévu " + st.cal.periodes[plan] + " · candidatures " + (dans <= 6 ? "à envoyer maintenant" : "à partir de " + moisAnnee(new Date(d0.getFullYear(), d0.getMonth() - 6, 1))),
+          quand: dans <= 6 ? "Maintenant" : moisAnnee(new Date(d0.getFullYear(), d0.getMonth() - 6, 1)) });
+      }
+      sav.filter(function (x) { return x.statut !== "maitrise"; }).slice(0, 2).forEach(function (x, i) {
+        out.push({ cat: "savoir", savoir: x.titre, prio: i === 0 ? 85 : 62, titre: "Maîtriser : " + x.titre,
+          detail: "Au plus tôt : ça sert à chaque entretien, inutile de l'étaler sur plusieurs années", quand: "Ce mois-ci" });
+      });
+      var cible1 = av.base >= 0.6 ? 2 : (av.base >= 0.35 ? 3 : 5);
+      var recents = st.elements.filter(function (e) { return e.categorie === "networking" && e.created_at && (now - new Date(e.created_at)) < 30 * 864e5; })
+        .reduce(function (n, e) { return n + (Number(e.personnes) || 1); }, 0);
+      if (recents < cible1) out.push({ cat: "networking", prio: av.base < 0.35 ? 80 : 55, nb: cible1 - recents,
+        titre: "Contacter " + (cible1 - recents) + (cible1 - recents > 1 ? " personnes bien ciblées" : " personne bien ciblée") + " ce mois-ci",
+        detail: "Un mail court, puis une relance à 10 jours. Pour les grands événements, guette les annonces de l'école et des cabinets.", quand: "Ce mois-ci" });
+      var sem = now.getMonth() >= 8 || now.getMonth() === 0 ? "S1" : "S2";
+      var formSem = st.elements.some(function (e) {
+        if (e.categorie !== "formation" || !e.created_at) return false;
+        var d = new Date(e.created_at), s2 = d.getMonth() >= 8 || d.getMonth() === 0 ? "S1" : "S2";
+        return s2 === sem && Math.abs(now - d) < 200 * 864e5;
+      });
+      if (!formSem) {
+        var faitsF = st.elements.filter(function (e) { return e.categorie === "formation"; }).map(function (e) { return norm(e.titre); });
+        var prop = [["Livre", "Lire " + r.livre, r.livre], ["Formation payante", "Suivre " + r.fr, r.fr], ["Formation payante", "Préparer " + r.intl, r.intl]].filter(function (x) {
+          return x[2] && !faitsF.some(function (f) { return f && norm(x[2]).indexOf(f) !== -1; });
+        })[0];
+        if (prop) out.push({ cat: "formation", sous: prop[0], prefill: prop[2], prio: 45, titre: prop[1], detail: "Une seule formation par semestre, complémentaire de ce que tu sais déjà", quand: "Ce semestre" });
+      }
+      var certs = st.elements.filter(function (e) { return e.categorie === "certificat"; });
+      if (!certs.some(function (e) { return /anglais|toeic|toefl|ielts/i.test((e.sous_type || "") + " " + e.titre); }))
+        out.push({ cat: "certificat", sous: "Anglais (TOEIC, TOEFL, IELTS…)", prefill: "TOEIC", prio: plan && moisEntre(now, st.cal.debuts[plan]) <= 9 ? 58 : 40, titre: "Passer le TOEIC (ou un équivalent)", detail: "Score demandé par la plupart des recruteurs", quand: "Avant tes candidatures" });
+      if (!certs.some(function (e) { return /fran|voltaire/i.test((e.sous_type || "") + " " + e.titre); }))
+        out.push({ cat: "certificat", sous: "Français (Voltaire…)", prefill: "Certificat Voltaire", prio: 30, titre: "Passer le certificat Voltaire", detail: "Une orthographe solide se voit dans chaque mail et chaque CV", quand: "Cette année" });
+      var maitrise = sav.filter(function (x) { return x.statut === "maitrise"; })[0];
+      out.push({ cat: "revision", prio: 12, titre: "Réviser les bases" + (maitrise ? " : " + maitrise.titre : ""), detail: "Garder le niveau entre deux candidatures", quand: "Chaque semaine" });
+      out.push({ cat: "relance", prio: 11, titre: "Entretenir ton réseau", detail: "Donner des nouvelles à une personne déjà rencontrée", quand: "Chaque mois" });
+      return out.sort(function (a, b) { return b.prio - a.prio; });
+    }
+
+    var STATUTS = { faite: ico("check") + "Faite", "en-cours": "En cours", "a-venir": "À venir", objectif: ico("target") + "Objectif" };
+
     function renderBandeau() {
       var b = $("#bandeau-parcours");
       if (!b) {
@@ -2173,160 +2447,272 @@
         head.insertAdjacentHTML("afterend", '<section class="glass card demo-bandeau" id="bandeau-parcours"></section>');
         b = $("#bandeau-parcours");
       }
-      var t = st.track;
-      if (inconnu && st.poste === posteCourant(null) && !store.get("parcours.poste", null)) {
+      var t = M();
+      if (inconnu && !store.get("parcours.poste", null)) {
         b.innerHTML = '<span class="bubble">' + svg("hourglass", 22) + "</span><div><strong>Ton parcours « " + esc(inconnu) + " » arrive bientôt</strong>" +
           '<span class="muted">L\'équipe Hive le prépare avec toi. En attendant, voici le parcours M&A pour découvrir comment ça marche.</span></div><span class="soon-tag">Démo</span>';
         b.hidden = false;
       } else if (t.theorique) {
         b.innerHTML = '<span class="bubble">' + svg("info", 22) + "</span><div><strong>Parcours théorique, à ajuster</strong>" +
-          '<span class="muted">Calculé à partir de la base Hive pour une école du ' + esc(libGroupe(groupe)) + ". Seul le parcours M&A est complet aujourd\'hui : l\'équipe Hive affine celui-ci avec toi.</span></div><span class=\"soon-tag\">Théorique</span>";
+          '<span class="muted">Calculé à partir de la base Hive pour une école du ' + esc(libGroupe(groupe)) + ". Seul le parcours M&A est complet aujourd'hui : l'équipe Hive affine celui-ci avec toi.</span></div><span class=\"soon-tag\">Théorique</span>";
         b.hidden = false;
-      } else {
-        b.hidden = true;
-      }
+      } else b.hidden = true;
     }
 
-    function M() { return st.track; }
-    function experiences() { return st.entree === "L3" ? P.experiences : []; }
-    function acquis() {
-      var out = [];
-      experiences().forEach(function (e) { e.acquis.forEach(function (a) { if (out.indexOf(a) === -1) out.push(a); }); });
-      return out;
+    function renderActions() {
+      var recos = recommandations(), av = avis();
+      var heures = av.base >= 0.6 ? 2 : (av.base >= 0.35 ? 3 : 4);
+      $("#charge").textContent = "Environ " + heures + " h par semaine suffisent";
+      function carte(x, i, num) {
+        var faisable = ["stage", "savoir", "networking", "formation", "certificat"].indexOf(x.cat) !== -1;
+        return '<article class="action-carte">' + (num ? '<span class="action-carte__num">' + (i + 1) + "</span>" : "") +
+          '<div class="action-carte__texte"><strong>' + esc(x.titre) + '</strong><span class="muted">' + esc(x.detail) + "</span></div>" +
+          '<span class="action-carte__quand">' + esc(x.quand) + "</span>" +
+          (faisable ? '<button type="button" class="btn btn--sm btn--light" data-action-faite="' + i + '">C\'est fait</button>' : "") + "</article>";
+      }
+      st.recos = recos;
+      $("#actions").innerHTML = recos.slice(0, 3).map(function (x, i) { return carte(x, i, true); }).join("");
+      $("#objectifs").innerHTML = recos.map(function (x, i) { return carte(x, i, false); }).join("");
+      $("#actions").hidden = st.toutes;
+      $("#objectifs").hidden = !st.toutes;
+      $("#voir-objectifs").textContent = st.toutes ? "Revenir aux 3 prioritaires" : "Voir toutes les recommandations (" + recos.length + ")";
+      $("#voir-objectifs").setAttribute("aria-expanded", String(st.toutes));
     }
-    function annees() {
-      return P.annees.map(function (a) {
-        return a.id === "l3" && st.entree === "M1"
-          ? { id: "avant", label: "Avant KEDGE", dates: "jusqu'en 2026", statut: "figee", titre: "Licence ou classe préparatoire", detail: "Pas encore de stage en finance" }
-          : a;
-      });
-    }
-    function periodes() {
-      var out = [];
-      annees().forEach(function (a) { (a.periodes || []).forEach(function (p) { out.push(p); }); });
-      return out;
-    }
-    function options(pid) {
-      var o = M().options[pid];
-      return Array.isArray(o) ? o : (experiences().length ? o.avecExp : o.sansExp);
-    }
-    function choix(pid) {
-      var c = (st.choix[st.metier] || {})[pid];
-      if (c !== undefined && !options(pid)[c]) c = undefined;
-      return c === undefined ? 1 : c;
-    }
-    function setChoix(pid, i) {
-      st.choix[st.metier] = st.choix[st.metier] || {};
-      st.choix[st.metier][pid] = i;
-      store.set("parcours.choix", st.choix);
-    }
-    var STATUTS = {
-      figee: ico("lock") + "Figée", "en-cours": "En cours", "a-venir": "À venir", objectif: ico("target") + "Objectif"
-    };
 
     function renderHead() {
-      $("#eyebrow-metier").textContent = "Mon orientation · " + M().nom;
-      $("#metier").textContent = M().titre;
-      $("#detail").textContent = M().theorique
-        ? accesTxt(M().moment, M().groupe) + " · " + M().niveau + " · Repli : " + M().repli
-        : "Repli : " + M().repli + (M().salaire ? " · " + M().salaire : "");
-      var total = experiences().length + periodes().length;
-      var next = periodes()[0];
-      $("#stats").innerHTML =
-        '<div class="stat"><b>' + experiences().length + " / " + total + '</b><span>étapes franchies</span></div>' +
-        '<div class="stat"><b>' + esc(next[1]) + '</b><span>prochaine étape</span></div>';
+      var t = M();
+      $("#eyebrow-metier").textContent = "Mon orientation · " + t.nom;
+      $("#metier").textContent = t.titre;
+      $("#detail").textContent = (t.theorique ? accesTxt(t.moment, t.groupe) + " · " + t.niveau + " · Repli : " + t.repli : "Repli : " + t.repli + (t.salaire ? " · " + t.salaire : "")) +
+        " · Calculé pour : " + ANNEE_COURT[st.annee];
+      var faits = PERIODES_STAGE.filter(function (k) { return stagesDe(k).length; }).length;
+      var prochain = planifiables()[0];
+      $("#stats").innerHTML = '<div class="stat"><b>' + faits + " / 4</b><span>stages faits</span></div>" +
+        '<div class="stat"><b>' + esc(prochain ? PERIODES[prochain].court : "Premier emploi") + "</b><span>prochaine étape</span></div>";
+      $("#jauge").innerHTML = jaugeHtml(avis(), false);
     }
 
+    function resumeLigne(e) {
+      var po = POSTES[e.poste_id];
+      return [e.sous_type, e.structure, e.personnes ? e.personnes + (e.personnes > 1 ? " personnes" : " personne") : "", po ? "≈ " + po.libelle : ""].filter(Boolean).join(" · ");
+    }
     function renderAnnees() {
-      $("#annees").innerHTML = annees().map(function (a) {
-        var body;
-        if (a.statut === "figee") {
-          var exps = experiences().filter(function (e) { return e.annee === a.id; });
-          body = exps.length ? exps.map(function (e) {
-            return '<div class="brick brick--done"><small>' + esc(e.type) + "</small><strong>" + esc(e.titre) + "</strong><span>" + esc(e.structure) + "</span><span>" + esc(e.dates) + "</span></div>";
-          }).join("") : '<div class="brick brick--done"><strong>' + esc(a.titre) + "</strong><span>" + esc(a.detail) + "</span></div>";
-        } else if (a.statut === "en-cours") {
-          body = '<div class="brick brick--now"><small>Année en cours</small><strong>' + esc(a.titre) + "</strong><span>" + esc(a.detail) + "</span></div>";
-        } else {
-          body = a.periodes.map(function (p) {
-            var o = options(p[0]), i = choix(p[0]);
-            return '<button type="button" class="brick brick--plan" data-periode="' + p[0] + '" aria-pressed="' + (st.sel === p[0]) + '">' +
-              "<small>" + esc(p[1]) + "</small><strong>" + esc(o[i][0]) + "</strong><span>" + esc(p[2]) + '</span><span class="brick__level">' + esc(P.niveaux[i]) + "</span></button>";
-          }).join("");
+      $("#annees").innerHTML = ANNEES_PARCOURS.map(function (a) {
+        var s = statutAnnee(a), body = "";
+        if (s === "faite" || (s === "en-cours" && a.id !== "EMPLOI")) {
+          var els = st.elements.filter(function (e) { return a.periodes.indexOf(e.periode) !== -1 && e.categorie !== "savoir"; });
+          var stg = els.filter(function (e) { return e.categorie === "stage"; });
+          var autres = ["formation", "networking", "certificat"].map(function (k) {
+            var n = els.filter(function (e) { return e.categorie === k; });
+            if (!n.length) return "";
+            if (k === "networking") { var p = n.reduce(function (x, e) { return x + (Number(e.personnes) || 1); }, 0); return p + (p > 1 ? " contacts" : " contact"); }
+            return n.length + " " + (k === "formation" ? (n.length > 1 ? "formations" : "formation") : (n.length > 1 ? "certificats" : "certificat"));
+          }).filter(Boolean).join(" · ");
+          body = (stg.length ? stg.map(function (e) {
+            return '<div class="brick brick--done"><small>' + esc((e.sous_type || "Stage") + (a.periodes.length > 1 ? " · " + PERIODES[e.periode].court : "")) + "</small><strong>" + esc(e.titre) + "</strong><span>" + esc(e.structure || "") + "</span></div>";
+          }).join("") : '<div class="brick brick--done brick--vide"><strong>' + (s === "faite" ? "Rien d'enregistré" : (a.id === "M1" ? "Année de cours" : "En cours")) + "</strong><span>" + (s === "faite" ? "Ajoute ce que tu as fait cette année" : "Ajoute ce que tu fais cette année") + "</span></div>") +
+            (autres ? '<span class="year__resume">' + esc(autres) + "</span>" : "") +
+            (s === "en-cours" ? a.periodes.filter(function (p) { return PERIODES_STAGE.indexOf(p) !== -1 && ORDRE_ETAPES[p] >= st.cur && !stagesDe(p).length; }).map(planBrick).join("") : "");
+          return '<article class="year year--' + s + ' year--ouvrable" data-annee="' + a.id + '" tabindex="0" role="button" aria-label="' + esc(a.label + " : voir et compléter ce que tu as fait") + '">' +
+            '<div class="year__head"><span class="year__label">' + esc(a.label) + '</span><span class="year__status">' + STATUTS[s] + "</span></div>" +
+            '<span class="year__dates">' + esc(st.cal.annees[a.id]) + "</span>" + body + '<span class="year__ouvrir">' + ico("plus") + "Voir et compléter</span></article>";
         }
-        return '<article class="year year--' + a.statut + '"' + (a.statut === "figee" ? " data-figee" : "") + ">" +
-          '<div class="year__head"><span class="year__label">' + esc(a.label) + '</span><span class="year__status">' + STATUTS[a.statut] + "</span></div>" +
-          '<span class="year__dates">' + esc(a.dates) + "</span>" + body + "</article>";
+        body = a.periodes.filter(function (p) { return p !== "M1"; }).map(planBrick).join("") ||
+          '<div class="brick brick--now"><small>Année de cours</small><strong>Construire ton profil</strong><span>Savoir-faire, réseau, candidatures pour la césure</span></div>';
+        return '<article class="year year--' + s + '"><div class="year__head"><span class="year__label">' + esc(a.label) + '</span><span class="year__status">' + STATUTS[s] + "</span></div>" +
+          '<span class="year__dates">' + esc(st.cal.annees[a.id]) + "</span>" + body + "</article>";
       }).join("");
+    }
+    function planBrick(p) {
+      var o = options(p), i = choix(p);
+      if (!o.length) return "";
+      return '<button type="button" class="brick brick--plan" data-periode="' + p + '" aria-pressed="' + (st.sel === p) + '">' +
+        "<small>" + esc(PERIODES[p].label) + "</small><strong>" + esc(o[i][0]) + "</strong><span>" + esc(st.cal.periodes[p]) + "</span>" +
+        '<span class="brick__level">' + esc(P.niveaux[i]) + "</span>" + (st.retours[PERIODES[p].label] ? '<span class="tag tag--retour">Retour envoyé</span>' : "") + "</button>";
     }
 
     function renderOptions() {
-      var p = periodes().filter(function (x) { return x[0] === st.sel; })[0];
-      var o = options(st.sel), i = choix(st.sel);
-      $("#options").innerHTML =
-        '<div class="section-head"><h2>' + esc(p[1]) + " : tes 3 options</h2><span class=\"muted\">" + esc(p[2]) + "</span></div>" +
+      var p = st.sel, o = options(p), i = choix(p);
+      if (!o.length) { $("#options-contenu").innerHTML = ""; return; }
+      $("#options-contenu").innerHTML =
+        '<div class="section-head"><h2>' + esc(PERIODES[p].label) + " : tes 3 options</h2><span class=\"muted\">" + esc(st.cal.periodes[p]) + "</span></div>" +
         '<div class="levels levels--stack">' + o.map(function (x, k) {
           return '<button type="button" class="level" data-choix="' + k + '" aria-pressed="' + (k === i) + '"><small>' + esc(P.niveaux[k]) + "</small><strong>" + esc(x[0]) + "</strong><span>" + esc(x[1]) + "</span></button>";
         }).join("") + "</div>" +
-        '<p class="target">' + ico("target") + "<span>" + (st.sel === "emploi" ? "Ton objectif : " : "Ton choix : ") + esc(o[i][0]) + "</span></p>";
-    }
-
-    function faits() { return store.get("parcours.objectifs", P.objectifsFaits); }
-    function objectifHtml(o, done, full) {
-      return '<label class="action glass' + (done ? " is-done" : "") + '"><input type="checkbox" data-objectif="' + o[0] + '"' + (done ? " checked" : "") + ">" +
-        '<span class="action__text"><strong>' + esc(o[1]) + '</strong><span class="muted">' + esc(o[2]) + "</span></span>" +
-        (full && done ? '<span class="tag tag--fill">' + ico("check") + "Fait</span>" : '<span class="action__date">' + esc(o[3]) + "</span>") + "</label>";
-    }
-    function renderActions() {
-      var f = faits(), all = M().objectifs;
-      var nbFaits = all.filter(function (o) { return f.indexOf(o[0]) !== -1; }).length;
-      var todo = all.filter(function (o) { return f.indexOf(o[0]) === -1; });
-      $("#semestre").textContent = P.semestre + " · " + nbFaits + " faits sur " + all.length;
-      var bar = $("#semestre-barre");
-      bar.setAttribute("aria-valuemax", all.length);
-      bar.setAttribute("aria-valuenow", nbFaits);
-      bar.firstElementChild.style.width = (nbFaits / all.length * 100) + "%";
-      $("#actions").innerHTML = todo.length ? todo.slice(0, 3).map(function (o) { return objectifHtml(o, false, false); }).join("")
-        : '<p class="sub">Tous les objectifs du semestre sont faits.</p>';
-      $("#objectifs").innerHTML = all.map(function (o) { return objectifHtml(o, f.indexOf(o[0]) !== -1, true); }).join("");
-      var ouvert = !$("#objectifs").hidden;
-      $("#actions").hidden = ouvert;
-      $("#actions-titre").textContent = ouvert ? "Tous les objectifs du semestre" : "Les 3 actions qui comptent maintenant";
-      $("#voir-objectifs").innerHTML = ouvert ? "Revenir aux 3 prioritaires" : ico("plus") + "Voir tous les objectifs du semestre (" + all.length + ")";
+        '<div class="options-pied"><p class="target">' + ico("target") + "<span>" + (p === "CDI" ? "Ton objectif : " : "Ton choix : ") + esc(o[i][0]) + "</span></p>" +
+        (p !== "CDI" ? '<button type="button" class="link-btn link-btn--dark" data-retour-periode="' + p + '">Cette période ne se passe pas comme prévu ?</button>' : "") + "</div>";
     }
 
     function renderEchelle() {
-      var fam = experiences().map(function (e) { return e.famille; });
-      $("#echelle-titre").textContent = "L'échelle d'accès " + pourTrack(M());
-      $("#echelle").innerHTML = M().echelle.map(function (r, k) {
-        var done = fam.indexOf(r[0]) !== -1, goal = r[0] === M().cibleEchelle;
+      var t = M(), faitsIds = st.elements.filter(function (e) { return e.categorie === "stage" && e.poste_id; }).map(function (e) { return e.poste_id; });
+      var faitsLib = faitsIds.map(function (id) { return POSTES[id] ? POSTES[id].libelle : ""; });
+      $("#echelle-titre").textContent = "L'échelle d'accès " + pourTrack(t);
+      $("#echelle").innerHTML = t.echelle.map(function (rg, k) {
+        var done = t.theorique ? faitsLib.indexOf(rg[1]) !== -1 : faitsIds.some(function (id) { return ECHELLE_MA[id] === rg[0]; });
+        var goal = rg[0] === t.cibleEchelle;
         return '<li class="' + (done ? "is-done" : "") + (goal ? " is-goal" : "") + '"><span class="ladder__n">' + (k + 1) + "</span>" +
-          '<span class="ladder__text"><strong>' + esc(r[1]) + '</strong><span class="muted">' + esc(r[2]) + "</span></span>" +
+          '<span class="ladder__text"><strong>' + esc(rg[1]) + '</strong><span class="muted">' + esc(rg[2]) + "</span></span>" +
           (done ? '<span class="tag tag--fill">' + ico("check") + "Fait</span>" : (goal ? '<span class="tag">Ton objectif</span>' : "")) + "</li>";
       }).join("");
     }
 
-    function renderAcquis() {
-      var a = acquis();
-      $("#acquis").innerHTML = "<h2>Tes acquis</h2>" +
-        (a.length ? '<ul class="acquis">' + a.map(function (x) {
-          var u = M().utiles[x];
-          return "<li>" + ico(u ? "check" : "info") + "<span><strong>" + esc(x) + '</strong><span class="muted">' + esc(u || (M().theorique ? "Acquis de ton expérience" : "Moins utile " + pourTrack(M()))) + "</span></span></li>";
-        }).join("") + "</ul>" : '<p class="sub">Ta première expérience s\'ajoutera ici à la fin de ton premier stage.</p>') +
-        '<h3 class="mini">À acquérir ' + esc(pourTrack(M())) + "</h3>" + tags(M().manque.map(function (m) { return [m, false]; }));
+    function renderSavoirs() {
+      var sv = savoirs(), ok = sv.filter(function (x) { return x.statut === "maitrise"; }).length, ratio = ok / sv.length;
+      $("#savoirs-contenu").innerHTML = '<h2 id="savoirs-titre">Prêt pour les entretiens ?</h2>' +
+        '<p class="sub">' + ok + (ok > 1 ? " savoir-faire maîtrisés sur " : " savoir-faire maîtrisé sur ") + sv.length + " · " + (ratio >= 0.8 ? "prêt pour les entretiens" : (ratio >= 0.4 ? "presque prêt" : "à préparer en priorité")) + "</p>" +
+        '<div class="progress" role="progressbar" aria-label="Savoir-faire maîtrisés" aria-valuemin="0" aria-valuemax="' + sv.length + '" aria-valuenow="' + ok + '"><div style="width:' + Math.round(ratio * 100) + '%"></div></div>' +
+        '<ul class="savoirs">' + sv.map(function (x, i) {
+          return '<li><span class="savoirs__nom">' + esc(x.titre) + '</span><span class="savoirs__choix" role="group" aria-label="' + esc(x.titre) + '">' + STATUTS_SAVOIR.map(function (s) {
+            return '<button type="button" class="savoir-btn" data-savoir="' + i + '" data-statut="' + s[0] + '" aria-pressed="' + (x.statut === s[0]) + '">' + s[1] + "</button>";
+          }).join("") + "</span></li>";
+        }).join("") + "</ul>";
     }
 
     function renderDates() {
-      if (!M().dates.length) { $("#dates").innerHTML = '<p class="sub">Les dates clés de ce métier arriveront avec la version complète du parcours.</p>'; return; }
-      $("#dates").innerHTML = M().dates.map(function (d) {
+      var t = M();
+      if (t.theorique || !t.dates || !t.dates.length || st.annee !== "M1") {
+        $("#dates").innerHTML = '<p class="sub">Les dates clés de recrutement ' + (t.theorique ? "de ce métier" : "pour ton année") + " arriveront avec la version complète du parcours.</p>";
+        return;
+      }
+      $("#dates").innerHTML = t.dates.map(function (d) {
         return '<div class="date"><span class="date__day"><b>' + esc(d[0]) + "</b><small>" + esc(d[1]) + "</small></span><span><strong>" + esc(d[2]) + '</strong><span class="muted">' + esc(d[3]) + "</span></span></div>";
       }).join("");
     }
 
     function renderAll() {
-      renderBandeau(); renderHead(); renderAnnees(); renderOptions(); renderActions(); renderEchelle(); renderAcquis(); renderDates();
+      calculer();
+      renderBandeau(); renderActions(); renderHead(); renderAnnees(); renderOptions(); renderEchelle(); renderSavoirs(); renderDates();
     }
 
+    /* Fenêtre : résumé d'une année, ajout et modification d'un élément, signalement */
+    var dlg = document.createElement("dialog");
+    dlg.className = "dialog";
+    document.body.appendChild(dlg);
+    function fermerDlg() { if (dlg.close) dlg.close(); else dlg.removeAttribute("open"); }
+    function ouvrirDlg(html) { dlg.innerHTML = html; if (!dlg.open) { if (dlg.showModal) dlg.showModal(); else dlg.setAttribute("open", ""); } }
+    function teteDlg(eyebrow, titre) {
+      return '<div class="dialog__head"><div><div class="eyebrow">' + esc(eyebrow) + "</div><h2>" + esc(titre) + "</h2></div>" +
+        '<button type="button" class="icon-btn" data-fermer aria-label="Fermer">' + svg("close", 18) + "</button></div>";
+    }
+    function anneeDe(per) { return ANNEES_PARCOURS.filter(function (a) { return a.periodes.indexOf(per) !== -1; })[0]; }
+
+    function resumeAnnee(aid) {
+      var a = ANNEES_PARCOURS.filter(function (x) { return x.id === aid; })[0], s = statutAnnee(a);
+      var els = st.elements.filter(function (e) { return a.periodes.indexOf(e.periode) !== -1 && e.categorie !== "savoir"; });
+      ouvrirDlg('<div class="dialog__inner">' + teteDlg(a.label + " · " + st.cal.annees[aid], s === "faite" ? "Ce que tu as fait" : "Ce que tu fais cette année") +
+        '<p class="sub">Un oubli ? Ajoute-le : chaque expérience, formation ou rencontre compte dans ton parcours et dans l\'avis Hive.' + (session ? "" : " En visite, c'est gardé sur cet appareil seulement.") + "</p>" +
+        Object.keys(CATEGORIES).map(function (cat) {
+          var C = CATEGORIES[cat], list = els.filter(function (e) { return e.categorie === cat; });
+          return '<section class="histo"><div class="histo__tete">' + ico(C.icone) + "<h3>" + esc(C.nom) + "</h3>" +
+            '<button type="button" class="link-btn link-btn--dark" data-ajout="' + cat + '" data-annee="' + aid + '">' + ico("plus") + "Ajouter</button></div>" +
+            (list.length ? '<ul class="histo__liste">' + list.map(function (e) {
+              return '<li><div><strong>' + esc(e.titre) + "</strong>" + (resumeLigne(e) ? '<span class="muted">' + esc(resumeLigne(e)) + "</span>" : "") +
+                (e.detail ? '<span class="muted">' + esc(e.detail) + "</span>" : "") + "</div>" +
+                '<div class="histo__actions"><button type="button" class="link-btn link-btn--dark" data-modifier="' + esc(e.id) + '">Modifier</button>' +
+                '<button type="button" class="link-btn link-btn--danger" data-retirer="' + esc(e.id) + '" data-annee="' + aid + '">Retirer</button></div></li>';
+            }).join("") + "</ul>" : '<p class="muted histo__vide">Rien pour l\'instant.</p>') + "</section>";
+        }).join("") + "</div>");
+    }
+
+    function formElement(cat, per, e, prefill) {
+      var C = CATEGORIES[cat], a = anneeDe(per) || ANNEES_PARCOURS[1];
+      e = e || {}; prefill = prefill || {};
+      var pers = a.periodes.filter(function (p) { return p !== "CDI"; });
+      var val2 = function (v) { return v ? ' value="' + esc(v) + '"' : ""; };
+      ouvrirDlg('<form class="dialog__inner" id="form-element" novalidate data-cat="' + cat + '" data-id="' + esc(e.id || "") + '" data-retour-annee="' + (prefill.depuisAction ? "" : a.id) + '">' +
+        teteDlg(a.label + " · " + st.cal.annees[a.id], (e.id ? "Modifier " : "Ajouter ") + C.un) +
+        '<div class="form-grid">' +
+        champ("Type", sel("sous_type", C.types, e.sous_type || prefill.sous_type || C.types[0])) +
+        (pers.length > 1 ? champ("Période", sel("periode", pers.map(function (p) { return [p, PERIODES[p].court]; }), e.periode || per)) : '<input type="hidden" name="periode" value="' + esc(pers[0] || per) + '">') +
+        "</div>" +
+        champ(C.titre, '<input name="titre" required maxlength="200"' + val2(e.titre || prefill.titre) + ">") +
+        champ(C.structure, '<input name="structure" maxlength="200"' + val2(e.structure) + ">") +
+        (cat === "stage" ? champ("Ce poste ressemble le plus à", '<select name="poste_id"><option value="">Je ne sais pas</option>' + CARR.familles.map(function (fa) {
+          return '<optgroup label="' + esc(fa.nom) + '">' + fa.postes.map(function (x) { return '<option value="' + esc(x[0]) + '"' + ((e.poste_id || prefill.poste_id) === x[0] ? " selected" : "") + ">" + esc(x[1]) + "</option>"; }).join("") + "</optgroup>";
+        }).join("") + "</select>") + '<p class="help">Sert à l\'avis Hive : une expérience proche de ton objectif compte davantage.</p>' : "") +
+        (cat === "networking" ? champ("Nombre de personnes rencontrées", '<input name="personnes" type="number" min="1" max="1000" inputmode="numeric"' + val2(String(e.personnes || prefill.personnes || 1)) + ">") : "") +
+        champ(C.detail, '<textarea name="detail" maxlength="1000">' + esc(e.detail || "") + "</textarea>") + zoneDictee() +
+        '<p class="form-error" role="alert" id="element-erreur"></p>' +
+        '<div class="pack__actions"><button type="submit" class="btn">Enregistrer</button><button type="button" class="btn btn--ghost" ' + (prefill.depuisAction ? "data-fermer" : 'data-revenir="' + a.id + '"') + ">" + (prefill.depuisAction ? "Annuler" : "Retour") + "</button></div></form>");
+      dlg.querySelector('[name="titre"]').focus();
+    }
+
+    function ouvrirSignal(zone) {
+      if (!session) { toast("Connecte-toi pour envoyer un signalement."); return; }
+      ouvrirDlg('<form class="dialog__inner" id="form-signal" data-type="erreur" data-element="' + esc(zone) + '">' + teteDlg(zone, "Signaler une erreur") +
+        '<p class="sub">Une info fausse, un conseil qui ne colle pas, un bouton qui ne marche pas : dis-le, l\'équipe Hive corrige.</p>' +
+        champ("Qu'est-ce qui ne va pas ? *", '<textarea name="message" required maxlength="2000"></textarea>') + zoneDictee() +
+        '<div class="pack__actions"><button type="submit" class="btn">Envoyer</button><button type="button" class="btn btn--ghost" data-fermer>Annuler</button></div></form>');
+    }
+    function ouvrirRetour(per) {
+      if (!session) { toast("Connecte-toi pour faire un retour sur ton parcours."); return; }
+      var choixR = ["Ma période se passe ailleurs (ville, pays)", "Les dates sont différentes", "Je suis en alternance", "Pas de stage sur cette période", "Autre"];
+      ouvrirDlg('<form class="dialog__inner" id="form-signal" data-type="retour" data-element="' + esc(PERIODES[per].label) + '">' + teteDlg(PERIODES[per].label + " · " + st.cal.periodes[per], "Ta période ne se passe pas comme prévu ?") +
+        '<p class="sub">Dis-nous ce qui change : l\'équipe Hive ajuste ton programme.</p>' +
+        '<fieldset class="choices"><legend>Ce qui change</legend><div class="pills">' + choixR.map(function (x, i) {
+          return '<label class="pill-check"><input type="radio" name="motif" value="' + esc(x) + '"' + (i === 0 ? " checked" : "") + "><span>" + esc(x) + "</span></label>";
+        }).join("") + "</div></fieldset>" +
+        champ("Précise (lieu, dates, entreprise, rythme)", '<textarea name="message" maxlength="1800"></textarea>') + zoneDictee() +
+        '<div class="pack__actions"><button type="submit" class="btn">Envoyer mon retour</button><button type="button" class="btn btn--ghost" data-fermer>Annuler</button></div></form>');
+    }
+
+    dlg.addEventListener("click", async function (e) {
+      if (e.target === dlg || e.target.closest("[data-fermer]")) { fermerDlg(); return; }
+      var rv = e.target.closest("[data-revenir]");
+      if (rv) { resumeAnnee(rv.getAttribute("data-revenir")); return; }
+      var aj = e.target.closest("[data-ajout]");
+      if (aj) {
+        var an = ANNEES_PARCOURS.filter(function (x) { return x.id === aj.getAttribute("data-annee"); })[0];
+        formElement(aj.getAttribute("data-ajout"), an.periodes[0]);
+        return;
+      }
+      var md = e.target.closest("[data-modifier]");
+      if (md) {
+        var el = st.elements.filter(function (x) { return String(x.id) === md.getAttribute("data-modifier"); })[0];
+        if (el) formElement(el.categorie, el.periode, el);
+        return;
+      }
+      var rt = e.target.closest("[data-retirer]");
+      if (rt) {
+        await retirerElement(rt.getAttribute("data-retirer"));
+        renderAll();
+        resumeAnnee(rt.getAttribute("data-annee"));
+        toast("Retiré de ton parcours.");
+      }
+    });
+    dlg.addEventListener("submit", async function (e) {
+      e.preventDefault();
+      var f = e.target, btn = f.querySelector('[type="submit"]');
+      if (!f.checkValidity()) { f.reportValidity(); return; }
+      btn.disabled = true;
+      if (f.id === "form-signal") {
+        var type = f.getAttribute("data-type"), msg = f.message.value.trim();
+        if (type === "retour") msg = f.motif.value + (msg ? " : " + msg : "");
+        var ins = await c.from("signalements").insert({ type: type, page: "parcours", element: f.getAttribute("data-element"), message: msg.slice(0, 2000) });
+        btn.disabled = false;
+        if (ins.error) { toast("Ça n'a pas marché : " + ins.error.message); return; }
+        if (type === "retour") st.retours[f.getAttribute("data-element")] = true;
+        fermerDlg();
+        renderAnnees();
+        toast(type === "retour" ? "Merci, ton retour est envoyé : l'équipe Hive ajuste ton programme." : "Merci, c'est noté : l'équipe Hive regarde.");
+        track(type === "retour" ? "parcours_retour" : "signalement");
+        return;
+      }
+      var cat = f.getAttribute("data-cat"), id = f.getAttribute("data-id") || null;
+      var obj = { categorie: cat, periode: f.periode.value, sous_type: f.sous_type.value || null, titre: f.titre.value.trim(), structure: f.structure.value.trim() || null, detail: f.detail.value.trim() || null };
+      if (cat === "stage") obj.poste_id = f.poste_id.value || null;
+      if (cat === "networking") obj.personnes = Math.max(1, Math.min(1000, Number(f.personnes.value) || 1));
+      var ok = await enregistrerElement(obj, id);
+      btn.disabled = false;
+      if (!ok) return;
+      renderAll();
+      var ra = f.getAttribute("data-retour-annee");
+      if (ra) resumeAnnee(ra); else fermerDlg();
+      toast(id ? "Modifié." : "Ajouté à ton parcours.");
+      track("parcours_ajout_" + cat);
+    });
+
+    /* Interactions de la page */
     $("#annees").addEventListener("click", function (e) {
       var b = e.target.closest("[data-periode]");
       if (b) {
@@ -2335,65 +2721,100 @@
         if (window.innerWidth < 1024) $("#options").scrollIntoView({ behavior: "smooth", block: "start" });
         return;
       }
-      if (e.target.closest("[data-figee]")) toast("Année terminée : elle reste figée, même si tu changes de métier.");
+      var y = e.target.closest("[data-annee]");
+      if (y) resumeAnnee(y.getAttribute("data-annee"));
+    });
+    $("#annees").addEventListener("keydown", function (e) {
+      var y = e.target.closest("[data-annee]");
+      if (y && e.target === y && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); resumeAnnee(y.getAttribute("data-annee")); }
     });
     $("#options").addEventListener("click", function (e) {
       var b = e.target.closest("[data-choix]");
-      if (!b) return;
-      setChoix(st.sel, Number(b.getAttribute("data-choix")));
-      renderAnnees(); renderOptions();
+      if (b) { setChoix(st.sel, Number(b.getAttribute("data-choix"))); renderAnnees(); renderOptions(); renderActions(); return; }
+      var r = e.target.closest("[data-retour-periode]");
+      if (r) ouvrirRetour(r.getAttribute("data-retour-periode"));
     });
-    function onObjectif(e) {
-      var k = e.target.getAttribute("data-objectif");
-      if (!k) return;
-      var f = faits().filter(function (x) { return x !== k; });
-      if (e.target.checked) f.push(k);
-      store.set("parcours.objectifs", f);
-      e.target.closest(".action").classList.toggle("is-done", e.target.checked);
-      if (e.target.checked) toast("Objectif fait. Le suivant prend sa place.");
-      setTimeout(renderActions, e.target.closest("#actions") ? 450 : 0);
-    }
-    $("#actions").addEventListener("change", onObjectif);
-    $("#objectifs").addEventListener("change", onObjectif);
-    $("#voir-objectifs").addEventListener("click", function () {
-      var l = $("#objectifs");
-      l.hidden = !l.hidden;
-      this.setAttribute("aria-expanded", String(!l.hidden));
-      renderActions();
+    $("#maintenant").addEventListener("click", async function (e) {
+      if (e.target.closest("#voir-objectifs")) { st.toutes = !st.toutes; renderActions(); return; }
+      var b = e.target.closest("[data-action-faite]");
+      if (!b) return;
+      var x = st.recos[Number(b.getAttribute("data-action-faite"))];
+      if (!x) return;
+      if (x.cat === "savoir") {
+        var sv = savoirs().filter(function (s) { return s.titre === x.savoir; })[0];
+        await enregistrerElement({ categorie: "savoir", titre: x.savoir, statut: "maitrise", periode: null }, sv && sv.id);
+        renderAll();
+        toast("Bravo : « " + x.savoir + " » est maîtrisé.");
+        return;
+      }
+      if (x.cat === "stage") {
+        var po = POSTES[st.poste], o = cible(x.per), pid = Object.keys(POSTES).filter(function (k) { return POSTES[k].libelle === o; })[0];
+        formElement("stage", x.per === "CDI" ? "M2" : x.per, null, { titre: o, poste_id: pid || (po && o === po.libelle ? po.id : ""), depuisAction: true });
+        return;
+      }
+      if (x.cat === "networking") { formElement("networking", curPeriode(), null, { personnes: x.nb, depuisAction: true }); return; }
+      if (x.cat === "formation") { formElement("formation", curPeriode(), null, { titre: x.prefill, sous_type: x.sous === "Livre" ? "Livre" : "Formation payante", depuisAction: true }); return; }
+      if (x.cat === "certificat") formElement("certificat", curPeriode(), null, { titre: x.prefill, sous_type: x.sous, depuisAction: true });
+    });
+    function curPeriode() { return st.annee === "diplome" ? "M2" : st.annee; }
+    $("#savoirs").addEventListener("click", async function (e) {
+      var b = e.target.closest("[data-savoir]");
+      if (!b) return;
+      var sv = savoirs()[Number(b.getAttribute("data-savoir"))];
+      if (!sv || sv.statut === b.getAttribute("data-statut")) return;
+      var ok = await enregistrerElement({ categorie: "savoir", titre: sv.titre, statut: b.getAttribute("data-statut"), periode: null }, sv.id);
+      if (ok) renderAll();
     });
 
-    /* Modifier ma trajectoire : métier visé et année d'entrée. Les années terminées ne bougent pas. */
+    /* Boutons « Signaler une erreur » sur chaque bloc (phase de test) */
+    $$("[data-zone]").forEach(function (z) {
+      z.insertAdjacentHTML("beforeend", '<button type="button" class="signaler" data-signaler="' + esc(z.getAttribute("data-zone")) + '" title="Signaler une erreur" aria-label="Signaler une erreur : ' + esc(z.getAttribute("data-zone")) + '">' + svg("flag", 15) + "</button>");
+    });
+    document.addEventListener("click", function (e) {
+      var s = e.target.closest("[data-signaler]");
+      if (s) ouvrirSignal(s.getAttribute("data-signaler"));
+    });
+
+    /* Modifier ma trajectoire : poste visé et année actuelle, avec l'avis Hive en direct */
     var panel = $("#trajectoire"), openBtn = $("[data-traj-open]");
     $("#choix-metier").innerHTML = CARR.familles.map(function (fa) {
       return '<optgroup label="' + esc(fa.nom + (fa.fonctionnel ? " · parcours complet" : " · parcours théorique")) + '">' + fa.postes.map(function (x) {
         return '<option value="' + esc(x[0]) + '">' + esc(x[1]) + "</option>";
       }).join("") + "</optgroup>";
     }).join("");
-    function closePanel() { panel.hidden = true; openBtn.setAttribute("aria-expanded", "false"); }
-    openBtn.addEventListener("click", function () {
-      if (!panel.hidden) { closePanel(); return; }
+    $("#choix-annee").innerHTML = ANNEE_ACTUELLE.map(function (x) { return '<option value="' + x[0] + '">' + esc(x[1]) + "</option>"; }).join("");
+    function majJaugeChoix() {
+      $("#jauge-choix").innerHTML = jaugeHtml(avisObjectif(POSTES[$("#choix-metier").value], groupe, $("#choix-annee").value, st.elements, savoirs()), true);
+    }
+    function ouvrirPanel() {
       $("#choix-metier").value = st.poste;
-      $("#choix-entree").value = st.entree;
+      $("#choix-annee").value = st.annee;
+      majJaugeChoix();
       panel.hidden = false;
       openBtn.setAttribute("aria-expanded", "true");
-      $("#choix-metier").focus();
-    });
-    panel.addEventListener("click", function (e) {
+    }
+    function closePanel() { panel.hidden = true; openBtn.setAttribute("aria-expanded", "false"); }
+    openBtn.addEventListener("click", function () { if (!panel.hidden) closePanel(); else { ouvrirPanel(); $("#choix-metier").focus(); } });
+    panel.addEventListener("change", function (e) { if (e.target.id === "choix-metier" || e.target.id === "choix-annee") majJaugeChoix(); });
+    panel.addEventListener("click", async function (e) {
       if (e.target.closest("[data-traj-close]")) closePanel();
       if (!e.target.closest("[data-recalc]")) return;
-      var avant = st.poste;
+      var avant = st.poste, avantA = st.annee;
       st.poste = $("#choix-metier").value;
-      st.entree = $("#choix-entree").value;
+      st.annee = $("#choix-annee").value;
       store.set("parcours.poste", st.poste);
-      store.set("parcours.entree", st.entree);
-      st.track = trackPour(st.poste, groupe);
-      st.metier = st.track.theorique ? st.poste : "ma";
+      store.set("parcours.annee", st.annee);
+      if (session && c) {
+        var maj = { annee_actuelle: st.annee, metier_vise: POSTES[st.poste].libelle };
+        var u = await c.from("profils").update(maj).eq("id", pr.id);
+        if (!u.error) { Object.assign(pr, maj); store.set("parcours.depuis", maj.metier_vise); }
+      }
       inconnu = null;
-      st.sel = "p1";
+      st.sel = null;
       closePanel();
       renderAll();
-      track(st.track.theorique ? "parcours_theorique" : "parcours_ma");
-      toast(avant !== st.poste ? "Parcours recalculé " + pourTrack(st.track) + ". Tes années terminées et tes acquis sont conservés." : "Parcours mis à jour.");
+      track(M().theorique ? "parcours_theorique" : "parcours_ma");
+      toast(avant !== st.poste ? "Parcours recalculé " + pourTrack(M()) + ". Ce que tu as déjà fait est conservé." : (avantA !== st.annee ? "Programme adapté à ton année : " + ANNEE_COURT[st.annee] + "." : "Parcours mis à jour."));
     });
 
     /* Stage signé : point définitif qui déclenche la recherche de logement */
@@ -2432,7 +2853,12 @@
       toast("Stage enregistré. Hive te prévient dès qu'un logement correspond.");
     });
 
+    await chargerHistorique();
     renderAll(); renderStage();
+    if (session && !pr.annee_actuelle) {
+      $("#traj-aide").textContent = "Dis-nous où tu en es : ton programme s'adapte à ton année, même si tu découvres Hive en M2.";
+      ouvrirPanel();
+    }
   }
 
   /* ---------- Explorer ---------- */

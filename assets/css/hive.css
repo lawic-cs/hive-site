@@ -797,3 +797,79 @@ button.item { width: 100%; text-align: left; cursor: pointer; color: var(--encre
 .cand.is-replie { display: none; }
 .voir-plus { display: block; margin: 10px auto 0; padding: 8px 18px; border: 1px solid var(--trait); border-radius: 999px; background: rgba(255, 255, 255, 0.6); color: var(--encre); font: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer; }
 .voir-plus:hover { background: rgba(255, 255, 255, 0.9); }
+
+/* ---------- Mon parcours v3 : actions en tête, avis Hive, historique par année ---------- */
+.maintenant { position: relative; display: flex; flex-direction: column; gap: 12px; padding: 18px 20px 20px; border-radius: var(--rayon); background: var(--moka); color: var(--ivoire); box-shadow: 0 18px 40px rgba(20, 18, 16, 0.18); }
+.maintenant .eyebrow { color: rgba(245, 245, 242, 0.7); }
+.maintenant h2 { margin: 2px 0 0; font-size: 22px; color: var(--ivoire); }
+.maintenant__tete { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding-right: 36px; }
+.maintenant__charge { font-size: 12.5px; padding: 5px 11px; border-radius: 14px; background: rgba(245, 245, 242, 0.12); color: rgba(245, 245, 242, 0.9); }
+.maintenant .objectifs-btn { align-self: flex-start; }
+.action-carte { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 16px; background: rgba(245, 245, 242, 0.08); border: 1px solid rgba(245, 245, 242, 0.16); }
+.actions--toutes .action-carte { grid-template-columns: minmax(0, 1fr) auto auto; }
+.action-carte__num { width: 30px; height: 30px; border-radius: 15px; background: var(--ivoire); color: var(--moka); display: flex; align-items: center; justify-content: center; font-family: var(--titre); font-weight: 600; }
+.action-carte__texte { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.action-carte__texte strong { font-size: 15px; line-height: 20px; font-weight: 600; color: var(--ivoire); }
+.action-carte__texte .muted { color: rgba(245, 245, 242, 0.75); font-size: 12.5px; line-height: 17px; }
+.action-carte__quand { font-size: 12px; color: rgba(245, 245, 242, 0.75); white-space: nowrap; }
+@media (max-width: 719px) {
+  .action-carte, .actions--toutes .action-carte { grid-template-columns: auto minmax(0, 1fr); }
+  .actions--toutes .action-carte { grid-template-columns: minmax(0, 1fr); }
+  .action-carte__quand, .action-carte .btn { grid-column: 2; justify-self: start; }
+  .actions--toutes .action-carte__quand, .actions--toutes .action-carte .btn { grid-column: 1; }
+}
+
+.jauge-avis { display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; border-radius: 18px; background: rgba(255, 255, 255, 0.7); border: 1px solid var(--glass-bord); }
+.jauge-avis__haut { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.jauge-avis__niveau { display: inline-flex; align-items: baseline; gap: 8px; }
+.jauge-avis__niveau strong { font-family: var(--titre); font-size: 17px; font-weight: 600; }
+.jauge-avis__niveau .muted { font-size: 12.5px; }
+.jauge-avis__barre { height: 10px; border-radius: 5px; background: rgba(90, 86, 79, 0.16); overflow: hidden; }
+.jauge-avis__barre div { height: 10px; border-radius: 5px; background: linear-gradient(90deg, var(--taupe), var(--moka)); transition: width .3s; }
+.jauge-avis__texte { margin: 0; font-size: 14px; line-height: 20px; font-weight: 500; }
+.jauge-avis__reseau { display: flex; gap: 8px; align-items: flex-start; margin: 0; font-size: 13px; line-height: 18px; color: var(--galet); }
+.jauge-avis__note { margin: 0; font-size: 12px; color: var(--galet); }
+.jauge-avis__details summary { cursor: pointer; font-size: 13px; font-weight: 500; }
+.jauge-avis__details ul { margin: 8px 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
+.jauge-avis__details li { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; line-height: 18px; }
+.jauge-avis__details li b { font-weight: 600; white-space: nowrap; }
+.jauge-avis--compact { background: rgba(255, 255, 255, 0.85); }
+
+[data-zone] { position: relative; }
+.goal[data-zone] .goal__top, .glass.card[data-zone] > h2, .glass.card[data-zone] > .section-head, #options-contenu > .section-head, #savoirs-contenu > h2 { padding-right: 36px; }
+.signaler { position: absolute; top: 10px; right: 10px; width: 30px; height: 30px; border-radius: 15px; border: 1px solid var(--trait); background: rgba(255, 255, 255, 0.75); color: var(--galet); display: flex; align-items: center; justify-content: center; cursor: pointer; opacity: 0.75; }
+.signaler:hover, .signaler:focus-visible { opacity: 1; color: var(--encre); }
+.maintenant .signaler { background: rgba(245, 245, 242, 0.12); border-color: rgba(245, 245, 242, 0.25); color: var(--ivoire); }
+
+.annees-aide { margin: 0; font-size: 12.5px; color: var(--galet); }
+.year--faite { background: rgba(225, 213, 201, 0.45); }
+.year--faite .year__status { background: var(--taupe); color: var(--encre); }
+.year--ouvrable { cursor: pointer; transition: box-shadow .15s, transform .15s; }
+.year--ouvrable:hover, .year--ouvrable:focus-visible { box-shadow: 0 8px 22px rgba(20, 18, 16, 0.10); outline: none; }
+.year--en-cours.year--ouvrable:hover { box-shadow: inset 0 0 0 2px var(--moka), 0 8px 22px rgba(20, 18, 16, 0.10); }
+.year__ouvrir { display: inline-flex; align-items: center; gap: 4px; margin-top: auto; font-size: 12.5px; font-weight: 600; color: var(--moka); }
+.year__ouvrir .ico svg { width: 14px; height: 14px; }
+.year__resume { font-size: 12px; color: var(--galet); }
+.brick--vide { border-style: dashed; background: transparent; }
+.tag--retour { margin-top: 4px; align-self: flex-start; background: rgba(217, 120, 45, 0.12); border-color: var(--orange); color: #8A4512; }
+.options-pied { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+
+.histo { display: flex; flex-direction: column; gap: 8px; padding-top: 12px; border-top: 1px solid rgba(90, 86, 79, 0.15); }
+.histo__tete { display: flex; align-items: center; gap: 8px; }
+.histo__tete h3 { margin: 0; flex: 1; font-size: 15px; }
+.histo__tete .link-btn { display: inline-flex; align-items: center; gap: 4px; text-decoration: none; font-weight: 600; }
+.histo__liste { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }
+.histo__liste li { display: flex; justify-content: space-between; gap: 12px; padding: 10px 12px; border-radius: 14px; background: rgba(255, 255, 255, 0.7); }
+.histo__liste li > div:first-child { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.histo__liste .muted { font-size: 12.5px; }
+.histo__actions { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; flex: none; }
+.histo__vide { margin: 0; font-size: 13px; }
+
+.savoirs { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 10px; }
+.savoirs li { display: flex; flex-direction: column; gap: 6px; }
+.savoirs__nom { font-size: 13.5px; font-weight: 500; line-height: 18px; }
+.savoirs__choix { display: flex; gap: 4px; flex-wrap: wrap; }
+.savoir-btn { min-height: 30px; padding: 0 10px; border-radius: 15px; border: 1px solid var(--trait); background: rgba(255, 255, 255, 0.6); font-size: 12px; cursor: pointer; }
+.savoir-btn[aria-pressed="true"] { background: var(--moka); border-color: var(--moka); color: var(--ivoire); }
+.savoir-btn[data-statut="en_cours"][aria-pressed="true"] { background: var(--taupe); border-color: var(--taupe); color: var(--encre); }
+[data-jauge-form]:empty { display: none; }

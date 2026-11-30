@@ -90,7 +90,10 @@ window.HIVE_DATA = {
           ["large", "M&A large cap", "Banques françaises, boutiques d'élite (Rothschild & Co, Lazard), bulge brackets (Goldman Sachs, J.P. Morgan)"]
         ],
         cibleEchelle: "mid",
+        /* Savoir-faire attendus en entretien (en plus de l'anglais, de l'orthographe, du CV et du pitch) */
+        savoirs: ["Valorisation : DCF, comparables, transactions", "Modélisation LBO", "Analyse des états financiers", "Tests en ligne : raisonnement, Excel, PowerPoint", "Questions fit : pourquoi le M&A, pourquoi cette banque"],
         options: {
+          l3: [["Boutique de conseil financier", "Une première expérience proche des transactions."], ["Direction financière d'une PME ou ETI", "Recommandé : un premier élément crédible en finance."], ["Cabinet d'expertise comptable", "Pour sécuriser une première expérience financière."]],
           p1: {
             avecExp: [["M&A small/mid cap", "Ta première expérience te permet de viser l'M&A dès la P1."], ["Transaction Services · Big Four", "La voie la plus sûre vers l'M&A."], ["Audit · Big Four", "Monter en prestige dans le même métier."]],
             sansExp: [["Transaction Services · Big Four", "Possible sans expérience si tes entretiens techniques sont solides."], ["Audit · Big Four", "La porte d'entrée classique de la finance d'entreprise."], ["Audit · cabinet tier 2", "Pour sécuriser une première expérience."]]

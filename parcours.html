@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Outfit:wght@400;500;600&display=swap">
-  <link rel="stylesheet" href="assets/css/hive.css?v=20261130l">
+  <link rel="stylesheet" href="assets/css/hive.css?v=20261130m">
 </head>
 <body data-page="parcours">
 <div class="app">
@@ -19,7 +19,7 @@
         <div>
           <div class="eyebrow" id="eyebrow-metier">Mon orientation</div>
           <h1>Mon parcours</h1>
-          <p class="sub">De ton entrée à KEDGE jusqu'à ton premier emploi</p>
+          <p class="sub">De ton année actuelle jusqu'à ton premier poste</p>
         </div>
         <div class="page-head__actions">
           <a class="btn btn--ghost" href="explorer.html"><span class="ico" data-icon="search"></span>Explorer le catalogue</a>
@@ -29,28 +29,37 @@
 
       <section class="glass card" id="trajectoire" hidden aria-labelledby="trajectoire-titre">
         <h2 id="trajectoire-titre">Modifier ma trajectoire</h2>
+        <p class="sub" id="traj-aide">Change de poste visé ou dis-nous où tu en es : ton programme s'adapte, même si tu découvres Hive en M2.</p>
         <div class="form-grid">
-          <label class="field-l">Métier visé
-            <select id="choix-metier">
-              <option value="ma">M&amp;A</option>
-              <option value="trading">Trading</option>
-            </select>
+          <label class="field-l">Poste visé à la sortie de l'école
+            <select id="choix-metier"></select>
           </label>
-          <label class="field-l">Entrée à KEDGE
-            <select id="choix-entree">
-              <option value="L3">En L3</option>
-              <option value="M1">En M1</option>
-            </select>
+          <label class="field-l">Où en es-tu aujourd'hui ?
+            <select id="choix-annee"></select>
           </label>
         </div>
-        <p class="sub">Tes années terminées restent figées. Ton parcours est recalculé à partir de l'année en cours, en gardant tes acquis.</p>
+        <div id="jauge-choix" aria-live="polite"></div>
+        <p class="sub">Ce que tu as déjà fait reste enregistré. Le programme repart de ton année actuelle.</p>
         <div class="pack__actions">
           <button type="button" class="btn" data-recalc>Recalculer mon parcours</button>
           <button type="button" class="btn btn--ghost" data-traj-close>Annuler</button>
         </div>
       </section>
 
-      <section class="goal glass" aria-labelledby="metier">
+      <section class="maintenant" id="maintenant" data-zone="Les 3 actions qui comptent maintenant" aria-labelledby="actions-titre">
+        <div class="maintenant__tete">
+          <div>
+            <div class="eyebrow">Tes prochaines étapes</div>
+            <h2 id="actions-titre">Les 3 actions qui comptent maintenant</h2>
+          </div>
+          <span class="maintenant__charge" id="charge"></span>
+        </div>
+        <div class="actions" id="actions" aria-live="polite"></div>
+        <div class="actions actions--toutes" id="objectifs" hidden></div>
+        <button type="button" class="btn btn--light btn--sm objectifs-btn" id="voir-objectifs" aria-expanded="false" aria-controls="objectifs">Voir toutes les recommandations</button>
+      </section>
+
+      <section class="goal glass" data-zone="Objectif et avis Hive" aria-labelledby="metier">
         <div class="goal__top">
           <div>
             <div class="eyebrow">Objectif · premier emploi</div>
@@ -59,33 +68,27 @@
           </div>
           <div class="stats" id="stats"></div>
         </div>
+        <div id="jauge"></div>
+        <p class="annees-aide">Clique sur une année faite ou en cours pour voir et compléter ce que tu as fait.</p>
         <div class="years" id="annees"></div>
       </section>
 
-      <section class="glass card" id="options" aria-live="polite"></section>
+      <section class="glass card" id="options" data-zone="Options de la période" aria-live="polite"><div id="options-contenu"></div></section>
 
       <div class="cols">
         <div class="cols__main">
-          <section class="card glass" aria-labelledby="actions-titre">
-            <div class="section-head"><h2 id="actions-titre">Les 3 actions qui comptent maintenant</h2><span class="muted" id="semestre"></span></div>
-            <div class="progress" id="semestre-barre" role="progressbar" aria-label="Objectifs du semestre faits" aria-valuemin="0"><div></div></div>
-            <div class="actions" id="actions" aria-live="polite"></div>
-            <div class="actions" id="objectifs" hidden></div>
-            <button type="button" class="btn btn--ghost btn--sm objectifs-btn" id="voir-objectifs" aria-expanded="false" aria-controls="objectifs">Voir tous les objectifs du semestre</button>
-          </section>
-
-          <section class="glass card" aria-labelledby="echelle-titre">
+          <section class="glass card" data-zone="Échelle d'accès" aria-labelledby="echelle-titre">
             <div class="section-head"><h2 id="echelle-titre">L'échelle d'accès</h2><span class="muted">Du plus accessible au plus sélectif</span></div>
             <ol class="ladder" id="echelle"></ol>
           </section>
         </div>
 
         <aside class="cols__side">
-          <section class="glass card" id="acquis"></section>
+          <section class="glass card" id="savoirs" data-zone="Savoir-faire pour les entretiens" aria-labelledby="savoirs-titre"><div id="savoirs-contenu"></div></section>
 
           <section class="dark" id="stage" aria-live="polite"></section>
 
-          <section class="glass card" aria-labelledby="dates-titre">
+          <section class="glass card" data-zone="Prochaines dates" aria-labelledby="dates-titre">
             <h2 id="dates-titre">Prochaines dates</h2>
             <div class="dates" id="dates"></div>
           </section>
@@ -95,8 +98,8 @@
   </main>
 </div>
 <script src="assets/vendor/supabase.js"></script>
-<script src="assets/js/data.js?v=20261130l"></script>
-<script src="assets/js/carriere.js?v=20261130l"></script>
-<script src="assets/js/app.js?v=20261130l"></script>
+<script src="assets/js/data.js?v=20261130m"></script>
+<script src="assets/js/carriere.js?v=20261130m"></script>
+<script src="assets/js/app.js?v=20261130m"></script>
 </body>
 </html>
