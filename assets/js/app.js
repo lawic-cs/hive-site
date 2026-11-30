@@ -1055,8 +1055,9 @@
       POSTE_PAR_LIBELLE[norm(po.libelle)] = po;
     });
   });
+  function metierRenseigne(m) { return !!(m && String(m).trim() && m !== "Autre"); }
   function posteDe(metier) {
-    if (!metier) return null;
+    if (!metierRenseigne(metier)) return null;
     var a = CARR.alias && CARR.alias[metier];
     return (a && POSTES[a]) || POSTES[metier] || POSTE_PAR_LIBELLE[norm(metier)] || null;
   }
@@ -1252,6 +1253,7 @@
   }
   function formParcours(p) {
     var mv = p.metier_vise || "", pv = posteDe(mv), autre = mv !== "" && !pv;
+    if (mv === "Autre") mv = "";
     var fam = pv ? pv.famille.id : (autre ? "autre" : "");
     return '<p class="sub">Hive construit ta track sur mesure à partir de ton objectif et de ton LinkedIn : stages, formations et étapes, période par période.</p>' +
       '<div class="form-grid">' +
@@ -1799,7 +1801,7 @@
 
         '<section class="glass card" id="a-valider"><div class="section-head"><h2>Comptes à valider</h2><span class="muted">' + attente.length + "</span></div>" +
         (attente.length ? attente.map(function (p) {
-          var pvA = posteDe(p.metier_vise), nonListe = p.metier_vise && !pvA;
+          var pvA = posteDe(p.metier_vise), nonListe = metierRenseigne(p.metier_vise) && !pvA;
           return '<article class="admin-row admin-row--col"><div><strong>' + esc(nom(p)) + '</strong><span class="muted">' + esc([p.email, p.programme, (campusDe[p.campus_id] || {}).nom].filter(Boolean).join(" · ")) + "</span>" +
             '<span class="tags-ligne"><span class="tag">' + esc(({ logement: "Logement", parcours: "Parcours", "les deux": "Logement et parcours" })[p.motif] || "Motif non précisé") + "</span>" +
             (nonListe ? '<span class="tag tag--alerte">Parcours à créer : ' + esc(p.metier_vise) + "</span>" : (pvA && !pvA.famille.fonctionnel ? '<span class="tag">Parcours théorique</span>' : "")) + (dossierIncomplet(p) ? '<span class="tag tag--alerte">Dossier incomplet</span>' : "") + "</span></div>" +
@@ -2136,7 +2138,7 @@
   /* ---------- Parcours : de l'entrée à KEDGE au premier emploi ---------- */
   /* Poste suivi dans Mon parcours : le choix fait sur la page, sinon le métier visé du profil, sinon la démo M&A */
   function posteCourant(pr) {
-    if (pr && pr.metier_vise && store.get("parcours.depuis", null) !== pr.metier_vise) {
+    if (pr && metierRenseigne(pr.metier_vise) && store.get("parcours.depuis", null) !== pr.metier_vise) {
       var pv = posteDe(pr.metier_vise);
       store.set("parcours.depuis", pr.metier_vise);
       store.set("parcours.poste", pv ? pv.id : null);
@@ -2152,7 +2154,7 @@
     var P = D.parcours;
     var pr = ctx && ctx.m && ctx.m.profil;
     var groupe = groupeEcole(ctx && (ctx.campus || ctx.campusVu));
-    var inconnu = pr && pr.metier_vise && !posteDe(pr.metier_vise) ? pr.metier_vise : null;
+    var inconnu = pr && metierRenseigne(pr.metier_vise) && !posteDe(pr.metier_vise) ? pr.metier_vise : null;
     var st = {
       poste: posteCourant(pr),
       entree: store.get("parcours.entree", P.entree),
