@@ -889,3 +889,18 @@ button.item { width: 100%; text-align: left; cursor: pointer; color: var(--encre
 .dark .field select { width: 100%; margin-top: 6px; }
 .brick--signe { border: 1px solid var(--moka); }
 .brick--signe .brick__level { background: var(--moka); color: var(--ivoire) !important; }
+
+/* Espace Hive : parcours de l'élève */
+.admin-parcours { margin-top: 14px; padding: 14px 16px; border-radius: 16px; background: rgba(255, 255, 255, 0.55); border: 1px solid var(--glass-bord); }
+.admin-parcours h3 { font-family: var(--titre); font-size: 17px; font-weight: 500; margin: 0 0 8px; }
+.admin-parcours h4 { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--galet); margin: 14px 0 4px; }
+.admin-parcours p, .admin-parcours li { font-size: 14px; margin: 0; }
+.admin-parcours ul, .admin-parcours ol { margin: 0; padding-left: 18px; }
+.admin-parcours li + li { margin-top: 4px; }
+.admin-parcours__annees > li { list-style: none; margin-left: -18px; }
+.admin-parcours__annees > li > ul { margin-top: 2px; }
+.admin-parcours__avis { margin-top: 8px !important; }
+.admin-parcours .btn { margin-top: 8px; }
+#metiers .admin-row, #metiers .admin-row > * { min-width: 0; }
+#metiers .pack__actions { flex-wrap: wrap; }
+#metiers select { flex: 1 1 220px; width: 100%; max-width: 100%; min-width: 0; }

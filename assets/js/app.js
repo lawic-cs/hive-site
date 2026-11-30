@@ -1218,6 +1218,8 @@
     var a = CARR.alias && CARR.alias[metier];
     return (a && POSTES[a]) || POSTES[metier] || POSTE_PAR_LIBELLE[norm(metier)] || null;
   }
+  var STATUTS_POSTE = { complet: ["Parcours complet", "Complet"], relu: ["Parcours relu par des professionnels", "Relu"], theorique: ["Parcours théorique, à ajuster", "Théorique"] };
+  function statutPoste(po) { return po ? ((CARR.statuts && CARR.statuts[po.id]) || (po.famille.fonctionnel ? "complet" : "theorique")) : null; }
   function motsEcole(t) { return " " + norm(t || "").replace(/[^a-z0-9]+/g, " ").trim() + " "; }
   /* Règle du 30/11 : une école susceptible d'appartenir à un groupe y est classée */
   function groupeEcole(cp) {
@@ -1926,6 +1928,7 @@
       }).join("") + "</dl>";
     }
     function lien(url, txt) { return '<a href="' + esc(url) + '" target="_blank" rel="noopener">' + esc(txt) + "</a>"; }
+    var triCourant = [];
 
     async function charger() {
       var res = await Promise.all([
@@ -1936,10 +1939,13 @@
         c.from("logements_proposes").select("*").order("created_at", { ascending: false }),
         c.from("campus").select("*").order("created_at", { ascending: false }),
         c.from("interets").select("rubrique"),
-        c.from("signalements").select("*").order("created_at", { ascending: false })
+        c.from("signalements").select("*").order("created_at", { ascending: false }),
+        c.from("parcours_elements").select("*").order("created_at")
       ]);
       var profils = res[0].data || [], cands = res[1].data || [], logs = res[2].data || [], props = res[3].data || [];
       var offres = res[4].data || [], campus = res[5].data || [], clics = res[6].data || [], signaux = res[7].data || [];
+      var elementsDe = {};
+      (res[8].data || []).forEach(function (x) { (elementsDe[x.user_id] = elementsDe[x.user_id] || []).push(x); });
       var signauxNouv = signaux.filter(function (x) { return x.statut === "nouveau"; });
       var campusDe = {};
       campus.forEach(function (x) { campusDe[x.id] = x; });
@@ -1963,7 +1969,7 @@
           ["Entrée", dateFr(p.date_entree)], ["Durée", p.duree], ["Quartiers", p.quartiers],
           ["Garantie", (p.garantie || "") + (p.visale_visa ? " · visa " + p.visale_visa : "")], ["Première location", p.premiere_location ? "Oui" : "Non"],
           ["DossierFacile", p.dossier_lien ? lien(p.dossier_lien, "Ouvrir le dossier") : "", true],
-          ["Métier visé", p.metier_vise], ["Année actuelle", ({ L3: "L3", M1: "M1", C1: "Césure P1", C2: "Césure P2", M2: "M2", diplome: "Diplômé·e" })[p.annee_actuelle] || ""], ["Stage signé", p.stage_debut ? [p.stage_entreprise, p.stage_lieu, "dès le " + dateFr(p.stage_debut)].filter(Boolean).join(" · ") : ""],
+          ["Métier visé", p.metier_vise], ["Saisi à l'inscription", p.metier_autre && p.metier_autre !== p.metier_vise ? p.metier_autre + " (rattaché par l'équipe)" : ""], ["Année actuelle", ({ L3: "L3", M1: "M1", C1: "Césure P1", C2: "Césure P2", M2: "M2", diplome: "Diplômé·e" })[p.annee_actuelle] || ""], ["Stage signé", p.stage_debut ? [p.stage_entreprise, p.stage_lieu, "dès le " + dateFr(p.stage_debut)].filter(Boolean).join(" · ") : ""],
           ["Zone de recherche", p.zone_type === "stage" ? "Autour du stage · " + (p.zone_rayon_km || 12) + " km" : (p.zone_type === "autre" ? (p.zone_label || "Autre endroit") + " · " + (p.zone_rayon_km || 12) + " km" : (p.zone_rayon_km ? "Campus · " + p.zone_rayon_km + " km" : ""))],
           ["Rappel hebdo", p.rappel_hebdo ? "Activé" : ""], ["LinkedIn", p.linkedin_url ? lien(p.linkedin_url, "Profil LinkedIn") : "", true], ["Objectif", p.objectif],
           ["Ce qui l'amène", ({ logement: "Logement", parcours: "Parcours", "les deux": "Logement et parcours" })[p.motif] || ""],
@@ -1971,16 +1977,75 @@
         ]);
       }
 
+      /* Parcours de l'élève, tel qu'il le voit : historique par année, savoir-faire, options, actions, plan Explorer, difficultés */
+      var NIV = (D.parcours && D.parcours.niveaux) || ["Haut", "Cible", "Sécurité"];
+      var LIB_OPTION = { l3: "Stage de L3", p1: "Césure P1", p2: "Césure P2", fe: "Fin d'études", emploi: "Premier emploi" };
+      function parcoursAdmin(p) {
+        var els = elementsDe[p.id] || [], po = posteDe(p.metier_vise), cp = campusDe[p.campus_id], g = groupeEcole(cp || ctx.campusVu);
+        var difficultes = signaux.filter(function (x) { return x.user_id === p.id && x.type === "retour"; });
+        if (!po && !els.length && !p.annee_actuelle && !difficultes.length) return "";
+        var sp = statutPoste(po), tr = po ? trackPour(po.id, g) : null, h = "";
+        var noms = tr ? (tr.savoirs || tr.manque || []).concat(SAVOIRS_COMMUNS) : SAVOIRS_COMMUNS;
+        var sav = noms.map(function (n) { var e = els.filter(function (x) { return x.categorie === "savoir" && x.titre === n; })[0]; return { titre: n, statut: e ? e.statut : "a_travailler" }; });
+        h += '<div class="tags-ligne">' + (po ? '<span class="tag' + (sp === "complet" ? " tag--fill" : "") + '">' + esc(STATUTS_POSTE[sp][0]) + "</span>" : (metierRenseigne(p.metier_vise) ? '<span class="tag tag--alerte">Parcours à créer</span>' : '<span class="tag">Métier non renseigné</span>')) +
+          (p.annee_actuelle ? '<span class="tag">' + esc(libAnnee(p.annee_actuelle)) + "</span>" : "") + '<span class="tag">École : ' + esc(libGroupe(g)) + "</span></div>";
+        if (po && p.annee_actuelle) {
+          var av = avisObjectif(po, g, p.annee_actuelle, els, sav);
+          h += '<p class="admin-parcours__avis"><strong>Avis Hive : ' + esc(av.niveau) + "</strong> · " + av.score + "/100</p>";
+        }
+        var annees = ANNEES_PARCOURS.map(function (a) {
+          var x = els.filter(function (e) { return a.periodes.indexOf(e.periode) !== -1 && e.categorie !== "savoir"; });
+          if (!x.length) return "";
+          return "<li><strong>" + esc(a.label) + "</strong><ul>" + x.map(function (e) {
+            var cat = CATEGORIES[e.categorie] || { nom: e.categorie };
+            return "<li>" + esc([e.sous_type || cat.nom, e.titre, e.structure, e.categorie === "networking" && e.personnes ? e.personnes + " personne(s)" : ""].filter(Boolean).join(" · ")) +
+              (e.detail ? ' <span class="muted">« ' + esc(e.detail) + " »</span>" : "") + "</li>";
+          }).join("") + "</ul></li>";
+        }).join("");
+        h += "<h4>Ce qu'il a fait</h4>" + (annees ? '<ul class="admin-parcours__annees">' + annees + "</ul>" : '<p class="muted">Rien d\'enregistré pour l\'instant.</p>');
+        var maitrise = sav.filter(function (x) { return x.statut === "maitrise"; }), enCours = sav.filter(function (x) { return x.statut === "en_cours"; });
+        h += "<h4>Savoir-faire</h4><p>" + maitrise.length + " maîtrisé(s) sur " + sav.length + (maitrise.length ? " : " + esc(maitrise.map(function (x) { return x.titre; }).join(", ")) : "") +
+          (enCours.length ? '<br><span class="muted">En cours : ' + esc(enCours.map(function (x) { return x.titre; }).join(", ")) + "</span>" : "") + "</p>";
+        var cleM = tr && tr.theorique ? po.id : "ma", ch = (p.parcours_choix || {})[cleM] || {};
+        var opts = Object.keys(LIB_OPTION).filter(function (k) { return ch[k] !== undefined; }).map(function (k) { return LIB_OPTION[k] + " : " + (NIV[ch[k]] || "?"); });
+        h += "<h4>Options choisies</h4><p>" + (opts.length ? esc(opts.join(" · ")) : '<span class="muted">Options par défaut (Cible partout)</span>') + "</p>";
+        var af = Array.isArray(p.parcours_a_faire) ? p.parcours_a_faire : [];
+        h += "<h4>Ses 3 actions du moment</h4>" + (af.length ? "<ol>" + af.slice(0, 3).map(function (x) { return "<li>" + esc(x.titre) + (x.quand ? ' <span class="muted">· ' + esc(x.quand) + "</span>" : "") + "</li>"; }).join("") + "</ol>" +
+          '<p class="help">Calculées à sa dernière visite sur Mon parcours' + (p.rappel_hebdo ? " ; reprises dans son mail du lundi" : "") + ".</p>" : '<p class="muted">Pas encore calculées (il n\'a pas ouvert Mon parcours depuis la mise à jour).</p>');
+        var plan = Array.isArray(p.explorer_plan) ? p.explorer_plan : [];
+        if (plan.length) h += "<h4>Plan Explorer</h4><ul>" + plan.map(function (id) {
+          var it = D.catalogue.filter(function (x) { return x.id === id; })[0];
+          return "<li>" + esc(it ? it.titre : "Ressource de la base théorique") + "</li>";
+        }).join("") + "</ul>";
+        if (difficultes.length) h += "<h4>Difficultés signalées</h4><ul>" + difficultes.map(function (x) {
+          return "<li><strong>" + esc(x.element || "") + "</strong> · " + esc(dateFr(x.created_at)) + ' · <span class="muted">' + esc(x.statut) + "</span><br>« " + esc(x.message) + " »</li>";
+        }).join("") + "</ul>" + (p.email ? '<a class="btn btn--ghost btn--sm" href="mailto:' + esc(p.email) + '?subject=' + encodeURIComponent("Ton parcours Hive") + '">Lui répondre</a>' : "");
+        return '<div class="admin-parcours"><h3>Parcours</h3>' + h + "</div>";
+      }
+
+      /* Métiers saisis dans « Autre » : à rattacher à un poste de la base, ou à créer (tri du lundi) */
+      var aTrier = {};
+      actifs.forEach(function (p) {
+        if (!metierRenseigne(p.metier_vise) || posteDe(p.metier_vise)) return;
+        var k = norm(p.metier_vise).trim();
+        (aTrier[k] = aTrier[k] || { libelle: p.metier_vise, eleves: [] }).eleves.push(p);
+      });
+      var groupesTri = Object.keys(aTrier).map(function (k) { return aTrier[k]; }).sort(function (a, b) { return b.eleves.length - a.eleves.length || a.libelle.localeCompare(b.libelle); });
+      var optionsPostes = CARR.familles.map(function (f) {
+        return '<optgroup label="' + esc(f.nom) + '">' + f.postes.map(function (x) { return '<option value="' + esc(x[0]) + '">' + esc(x[1]) + "</option>"; }).join("") + "</optgroup>";
+      }).join("");
+
+      triCourant = groupesTri;
       root.innerHTML =
         '<div class="stat-chips">' + chip(attente.length, " compte(s) à valider", "a-valider") + chip(candsNouv.length, " candidature(s) nouvelle(s)", "candidatures") +
-        chip(offresNouv.length, " logement(s) proposé(s)", "offres") + chip(campusProp.length, " campus à valider", "campus") + chip(archives.length, " demande(s) de suppression", "suppressions") + chip(signauxNouv.length, " signalement(s) à traiter", "signalements") + "</div>" +
+        chip(offresNouv.length, " logement(s) proposé(s)", "offres") + chip(campusProp.length, " campus à valider", "campus") + chip(archives.length, " demande(s) de suppression", "suppressions") + chip(signauxNouv.length, " signalement(s) à traiter", "signalements") + chip(groupesTri.length, " métier(s) à trier", "metiers") + "</div>" +
 
         '<section class="glass card" id="a-valider"><div class="section-head"><h2>Comptes à valider</h2><span class="muted">' + attente.length + "</span></div>" +
         (attente.length ? attente.map(function (p) {
           var pvA = posteDe(p.metier_vise), nonListe = metierRenseigne(p.metier_vise) && !pvA;
           return '<article class="admin-row admin-row--col"><div><strong>' + esc(nom(p)) + '</strong><span class="muted">' + esc([p.email, p.programme, (campusDe[p.campus_id] || {}).nom].filter(Boolean).join(" · ")) + "</span>" +
             '<span class="tags-ligne"><span class="tag">' + esc(({ logement: "Logement", parcours: "Parcours", "les deux": "Logement et parcours" })[p.motif] || "Motif non précisé") + "</span>" +
-            (nonListe ? '<span class="tag tag--alerte">Parcours à créer : ' + esc(p.metier_vise) + "</span>" : (pvA && !pvA.famille.fonctionnel ? '<span class="tag">Parcours théorique</span>' : "")) + (dossierIncomplet(p) ? '<span class="tag tag--alerte">Dossier incomplet</span>' : "") + "</span></div>" +
+            (nonListe ? '<span class="tag tag--alerte">Parcours à créer : ' + esc(p.metier_vise) + "</span>" : (pvA && statutPoste(pvA) !== "complet" ? '<span class="tag">Parcours ' + (statutPoste(pvA) === "relu" ? "relu" : "théorique") + "</span>" : "")) + (dossierIncomplet(p) ? '<span class="tag tag--alerte">Dossier incomplet</span>' : "") + "</span></div>" +
             '<details><summary>Voir la fiche complète</summary>' + fiche(p) + "</details>" +
             '<div class="pack__actions"><button type="button" class="btn btn--sm" data-valider="' + p.id + '">Valider</button><button type="button" class="btn btn--ghost btn--sm" data-refuser="' + p.id + '">Refuser</button></div></article>';
         }).join("") : '<p class="sub">Aucun compte en attente.</p>') +
@@ -2042,14 +2107,22 @@
         '<section class="glass card" id="eleves"><div class="section-head"><h2>Élèves</h2><span class="muted">' + actifs.length + "</span></div>" +
         (actifs.length ? actifs.map(function (p) {
           return '<details class="eleve"><summary><span><strong>' + esc(nom(p)) + '</strong><span class="muted">' + esc([p.statut_compte, (campusDe[p.campus_id] || {}).nom, p.programme].filter(Boolean).join(" · ")) + "</span></span></summary>" +
-            fiche(p) + "</details>";
+            fiche(p) + parcoursAdmin(p) + "</details>";
         }).join("") : '<p class="sub">Aucun élève inscrit.</p>') + "</section>" +
 
-        '<section class="glass card" id="signalements"><div class="section-head"><h2>Signalements et retours</h2><span class="muted">' + signaux.length + "</span></div>" +
-        '<p class="help">Erreurs signalées par les élèves pendant les tests, et retours sur une période de leur parcours (lieu, dates, alternance).</p>' +
+        '<section class="glass card" id="metiers"><div class="section-head"><h2>Métiers à trier</h2><span class="muted">' + groupesTri.length + "</span></div>" +
+        '<p class="help">Métiers saisis dans « Autre », du plus demandé au moins demandé. Tri du lundi : rattacher à un poste proche (l\'élève voit aussitôt ce parcours, sa saisie reste dans sa fiche), ou noter le métier à créer dans la base.</p>' +
+        (groupesTri.length ? groupesTri.map(function (gx, i) {
+          return '<article class="admin-row admin-row--col"><div><strong>' + esc(gx.libelle) + '</strong><span class="muted">' + gx.eleves.length + " élève(s) : " + esc(gx.eleves.map(nom).join(", ")) + "</span></div>" +
+            '<div class="pack__actions"><select data-rattacher-poste="' + i + '" aria-label="Poste de la base"><option value="">Rattacher à un poste…</option>' + optionsPostes + "</select>" +
+            '<button type="button" class="btn btn--sm" data-rattacher="' + i + '">Rattacher</button></div></article>';
+        }).join("") : '<p class="sub">Rien à trier : tous les métiers visés sont dans la base.</p>') + "</section>" +
+
+        '<section class="glass card" id="signalements"><div class="section-head"><h2>Signalements et difficultés</h2><span class="muted">' + signaux.length + "</span></div>" +
+        '<p class="help">Erreurs signalées par les élèves pendant les tests, et difficultés expliquées sur une période de leur parcours (le site leur promet une réponse par mail).</p>' +
         (signaux.length ? signaux.map(function (x) {
           var el = profils.filter(function (p) { return p.id === x.user_id; })[0];
-          return '<article class="admin-row admin-row--col"><div><strong>' + esc((x.type === "retour" ? "Retour · " : "Erreur · ") + (x.element || x.page || "")) + '</strong><span class="muted">' + esc([el ? nom(el) : "", el ? el.email : "", dateFr(x.created_at)].filter(Boolean).join(" · ")) + "</span>" +
+          return '<article class="admin-row admin-row--col"><div><strong>' + esc((x.type === "retour" ? "Difficulté · " : "Erreur · ") + (x.element || x.page || "")) + '</strong><span class="muted">' + esc([el ? nom(el) : "", el ? el.email : "", dateFr(x.created_at)].filter(Boolean).join(" · ")) + "</span>" +
             '<span class="muted">« ' + esc(x.message) + " »</span></div>" +
             '<select data-statut-signal="' + x.id + '" aria-label="Statut">' + ["nouveau", "traité"].map(function (sx) { return "<option" + (x.statut === sx ? " selected" : "") + ">" + sx + "</option>"; }).join("") + "</select></article>";
         }).join("") : '<p class="sub">Aucun signalement pour le moment.</p>') + "</section>" +
@@ -2071,6 +2144,23 @@
         }
         var uc = await c.from("campus").update(maj).eq("id", cid);
         toast(uc.error ? "Ça n'a pas marché : " + uc.error.message : (co ? (maj.lat ? "Campus validé et placé sur la carte." : "Campus validé, mais l'adresse n'a pas été trouvée sur la carte.") : "Campus refusé."));
+        charger();
+        return;
+      }
+      var rat = e.target.closest("[data-rattacher]");
+      if (rat) {
+        var i = rat.getAttribute("data-rattacher"), sel = root.querySelector('[data-rattacher-poste="' + i + '"]'), cible = POSTES[sel && sel.value];
+        if (!cible) { toast("Choisis d'abord le poste de la base."); return; }
+        var gx = triCourant[i];
+        if (!gx) return;
+        rat.disabled = true;
+        var erreurs = 0;
+        for (var k = 0; k < gx.eleves.length; k++) {
+          var el = gx.eleves[k];
+          var ur = await c.from("profils").update({ metier_vise: cible.libelle, metier_autre: el.metier_autre || el.metier_vise }).eq("id", el.id);
+          if (ur.error) erreurs++;
+        }
+        toast(erreurs ? "Ça n'a pas marché pour " + erreurs + " élève(s)." : "« " + gx.libelle + " » rattaché à " + cible.libelle + " pour " + gx.eleves.length + " élève(s).");
         charger();
         return;
       }
@@ -2463,9 +2553,13 @@
     var st = {
       poste: posteCourant(pr),
       annee: (pr && pr.annee_actuelle) || store.get("parcours.annee", "M1"),
-      choix: store.get("parcours.choix", {}),
+      choix: (session && pr.parcours_choix) || store.get("parcours.choix", {}),
       elements: [], retours: {}, sel: null, toutes: false
     };
+    /* Premier passage depuis la mise à jour : les choix gardés dans le navigateur passent dans le profil */
+    if (session && c && !pr.parcours_choix && Object.keys(st.choix).length) {
+      c.from("profils").update({ parcours_choix: st.choix }).eq("id", pr.id).then(function (r) { if (!r.error) pr.parcours_choix = st.choix; });
+    }
 
     /* Historique : la base pour un élève connecté, le navigateur pour un visiteur (exemple de démonstration) */
     async function chargerHistorique() {
@@ -2531,6 +2625,9 @@
       st.choix[st.metier] = st.choix[st.metier] || {};
       st.choix[st.metier][PERIODE_OPTION[per]] = i;
       store.set("parcours.choix", st.choix);
+      if (session && c) c.from("profils").update({ parcours_choix: st.choix }).eq("id", pr.id).then(function (r) {
+        if (r.error) toast("Ton choix n'a pas pu être enregistré : " + r.error.message); else pr.parcours_choix = st.choix;
+      });
     }
     function cible(per) { var o = options(per); return o.length ? o[choix(per)][0] : ""; }
     function savoirs() {
@@ -2611,6 +2708,10 @@
       if (inconnu && !store.get("parcours.poste", null)) {
         b.innerHTML = '<span class="bubble">' + svg("hourglass", 22) + "</span><div><strong>Ton parcours « " + esc(inconnu) + " » arrive bientôt</strong>" +
           '<span class="muted">L\'équipe Hive le prépare avec toi. En attendant, voici le parcours M&A pour découvrir comment ça marche.</span></div><span class="soon-tag">Démo</span>';
+        b.hidden = false;
+      } else if (t.theorique && statutPoste(POSTES[st.poste]) === "relu") {
+        b.innerHTML = '<span class="bubble">' + svg("check", 22) + "</span><div><strong>Parcours relu par des professionnels</strong>" +
+          '<span class="muted">Les moments et les voies d\'accès ont été validés par des professionnels du métier, pour une école du ' + esc(libGroupe(groupe)) + ". Les dates clés détaillées arrivent : l'équipe Hive l'affine avec toi.</span></div><span class=\"soon-tag\">Relu</span>";
         b.hidden = false;
       } else if (t.theorique) {
         b.innerHTML = '<span class="bubble">' + svg("info", 22) + "</span><div><strong>Parcours théorique, à ajuster</strong>" +
@@ -2697,7 +2798,7 @@
       if (!o.length) return "";
       return '<button type="button" class="brick brick--plan" data-periode="' + p + '" aria-pressed="' + (st.sel === p) + '">' +
         "<small>" + esc(PERIODES[p].label) + "</small><strong>" + esc(o[i][0]) + "</strong><span>" + esc(st.cal.periodes[p]) + "</span>" +
-        '<span class="brick__level">' + esc(P.niveaux[i]) + "</span>" + (st.retours[PERIODES[p].label] ? '<span class="tag tag--retour">Retour envoyé</span>' : "") + "</button>";
+        '<span class="brick__level">' + esc(P.niveaux[i]) + "</span>" + (st.retours[PERIODES[p].label] ? '<span class="tag tag--retour">Message envoyé</span>' : "") + "</button>";
     }
 
     function renderOptions() {
@@ -2815,14 +2916,10 @@
     }
     function ouvrirRetour(per) {
       if (!session) { toast("Connecte-toi pour faire un retour sur ton parcours."); return; }
-      var choixR = ["Ma période se passe ailleurs (ville, pays)", "Les dates sont différentes", "Je suis en alternance", "Pas de stage sur cette période", "Autre"];
       ouvrirDlg('<form class="dialog__inner" id="form-signal" data-type="retour" data-element="' + esc(PERIODES[per].label) + '">' + teteDlg(PERIODES[per].label + " · " + st.cal.periodes[per], "Ta période ne se passe pas comme prévu ?") +
-        '<p class="sub">Dis-nous ce qui change : l\'équipe Hive ajuste ton programme.</p>' +
-        '<fieldset class="choices"><legend>Ce qui change</legend><div class="pills">' + choixR.map(function (x, i) {
-          return '<label class="pill-check"><input type="radio" name="motif" value="' + esc(x) + '"' + (i === 0 ? " checked" : "") + "><span>" + esc(x) + "</span></label>";
-        }).join("") + "</div></fieldset>" +
-        champ("Précise (lieu, dates, entreprise, rythme)", '<textarea name="message" maxlength="1800"></textarea>') + zoneDictee() +
-        '<div class="pack__actions"><button type="submit" class="btn">Envoyer mon retour</button><button type="button" class="btn btn--ghost" data-fermer>Annuler</button></div></form>');
+        '<p class="sub">Explique ta difficulté en quelques lignes. Hive lit chaque message et revient vers toi par mail pour voir comment adapter ton programme.</p>' +
+        champ("Ta difficulté", '<textarea name="message" maxlength="1800" required placeholder="Par exemple : pas de stage trouvé pour juillet, alternance à la place, dates décalées, autre ville…"></textarea>') + zoneDictee() +
+        '<div class="pack__actions"><button type="submit" class="btn">Envoyer mon message</button><button type="button" class="btn btn--ghost" data-fermer>Annuler</button></div></form>');
     }
 
     dlg.addEventListener("click", async function (e) {
@@ -2856,14 +2953,13 @@
       btn.disabled = true;
       if (f.id === "form-signal") {
         var type = f.getAttribute("data-type"), msg = f.message.value.trim();
-        if (type === "retour") msg = f.motif.value + (msg ? " : " + msg : "");
         var ins = await c.from("signalements").insert({ type: type, page: "parcours", element: f.getAttribute("data-element"), message: msg.slice(0, 2000) });
         btn.disabled = false;
         if (ins.error) { toast("Ça n'a pas marché : " + ins.error.message); return; }
         if (type === "retour") st.retours[f.getAttribute("data-element")] = true;
         fermerDlg();
         renderAnnees();
-        toast(type === "retour" ? "Merci, ton retour est envoyé : l'équipe Hive ajuste ton programme." : "Merci, c'est noté : l'équipe Hive regarde.");
+        toast(type === "retour" ? "Merci, ton message est envoyé : Hive revient vers toi par mail." : "Merci, c'est noté : l'équipe Hive regarde.");
         track(type === "retour" ? "parcours_retour" : "signalement");
         return;
       }
@@ -3120,9 +3216,11 @@
   }
 
   /* ---------- Explorer ---------- */
-  function pageExplorer() {
+  function pageExplorer(ctx) {
     var state = { type: "Tout", prix: "Tout", format: "Tout", rencontres: false, q: "" };
-    var plan = store.get("plan", []);
+    var pr = ctx && ctx.m && ctx.m.session && ctx.m.profil, c = sb();
+    var plan = (pr && pr.explorer_plan) || store.get("plan", []);
+    if (pr && c && !pr.explorer_plan && plan.length) c.from("profils").update({ explorer_plan: plan }).eq("id", pr.id).then(function (r) { if (!r.error) pr.explorer_plan = plan; });
 
     var po = POSTES[metierCourant()] || POSTES["ma-mid"];
     var tr = trackPour(po.id, groupeEcole(CTX && (CTX.campus || CTX.campusVu)));
@@ -3184,6 +3282,9 @@
       plan = was ? plan.filter(function (x) { return x !== id; }) : plan.concat([id]);
       store.set("plan", plan);
       render();
+      if (pr && c) c.from("profils").update({ explorer_plan: plan }).eq("id", pr.id).then(function (r) {
+        if (r.error) toast("Ton plan n'a pas pu être enregistré : " + r.error.message); else pr.explorer_plan = plan;
+      });
       if (!was) toast("Ajouté à ton plan d'orientation.");
     });
     $("#recherche").addEventListener("input", function (e) { state.q = e.target.value.trim(); render(); });

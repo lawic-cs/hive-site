@@ -183,22 +183,25 @@ async function construire(type: string, id: string): Promise<{ sujet: string; ht
     const { data: p } = x.user_id ? await sb.from("profils").select("prenom, nom, email, metier_vise, annee_actuelle").eq("id", x.user_id).maybeSingle() : { data: null };
     const retour = x.type === "retour";
     return {
-      sujet: "[Hive] " + (retour ? "Retour sur un parcours" : "Erreur signalée") + " : " + (x.element || x.page || ""),
-      html: page(retour ? "Retour d'un étudiant sur son parcours" : "Erreur signalée sur le site", "",
+      sujet: "[Hive] " + (retour ? "Difficulté sur un parcours" : "Erreur signalée") + " : " + (x.element || x.page || ""),
+      html: page(retour ? "Un étudiant explique une difficulté sur son parcours" : "Erreur signalée sur le site", retour ? "Le site lui a promis une réponse par mail." : "",
         '<p style="padding:10px 12px;background:#f3eee8;border-radius:10px;margin:0 0 12px">« ' + esc(x.message) + " »</p>" +
         lignes([["Page", x.page], ["Élément", x.element], ["Étudiant", p ? nom(p) : ""], ["Métier visé", p?.metier_vise], ["Année", p?.annee_actuelle], ["Envoyé le", heureFr(x.created_at)]]) +
-        bouton(ADMIN + "#signalements", "Voir dans l'Espace Hive"), p?.email),
+        (retour && p?.email ? bouton("mailto:" + p.email + "?subject=" + encodeURIComponent("Ton parcours Hive : " + (x.element || "")), "Lui répondre") : "") +
+        bouton(ADMIN + "#signalements", "Voir dans l'Espace Hive", retour && !!p?.email), p?.email),
     };
   }
   if (type === "recap") {
     const hier = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
-    const [att, cand, off, camp, sup, sig] = await Promise.all([
+    const lundi = new Date().toLocaleDateString("fr-FR", { weekday: "long", timeZone: "Europe/Paris" }) === "lundi";
+    const [att, cand, off, camp, sup, sig, met] = await Promise.all([
       sb.from("profils").select("prenom, nom, email, updated_at, motif").eq("statut_compte", "en attente").eq("etape", "en attente"),
       sb.from("candidatures").select("created_at, profils(prenom, nom, email), logements(titre)").eq("statut", "envoyée").lt("created_at", hier),
       sb.from("logements_proposes").select("source, ville, type, nom, created_at").eq("statut", "nouveau"),
       sb.from("campus").select("nom").eq("statut", "proposé"),
       sb.from("profils").select("prenom, nom, email, suppression_demandee_le").eq("statut_compte", "archivé"),
       sb.from("signalements").select("type, element, message").eq("statut", "nouveau"),
+      lundi ? sb.from("profils").select("metier_vise").neq("statut_compte", "archivé").not("metier_vise", "is", null) : Promise.resolve({ data: [] }),
     ]);
     const blocs: string[] = [];
     function bloc(titre: string, items: string[], ancre: string) { if (items.length) blocs.push('<h2 style="font-size:16px;margin:18px 0 6px">' + esc(titre) + " (" + items.length + ')</h2><ul style="margin:0;padding-left:18px">' + items.map((i) => "<li>" + i + "</li>").join("") + "</ul>" + bouton(ADMIN + "#" + ancre, "Ouvrir", true)); }
@@ -206,7 +209,15 @@ async function construire(type: string, id: string): Promise<{ sujet: string; ht
     bloc("Candidatures sans suite depuis plus de 24 h", (cand.data || []).map((c: any) => esc(nom(c.profils)) + " → " + esc(c.logements?.titre || "") + " · " + esc(heureFr(c.created_at))), "candidatures");
     bloc("Logements proposés à traiter", (off.data || []).map((o: any) => esc(SOURCE[o.source]) + " · " + esc([o.type, o.ville].filter(Boolean).join(", ")) + " · " + esc(o.nom)), "offres");
     bloc("Campus à valider", (camp.data || []).map((x: any) => esc(x.nom)), "campus");
-    bloc("Signalements et retours à traiter", (sig.data || []).map((x: any) => esc((x.type === "retour" ? "Retour" : "Erreur") + " · " + (x.element || "") + " · " + String(x.message).slice(0, 80))), "signalements");
+    bloc("Signalements et difficultés à traiter", (sig.data || []).map((x: any) => esc((x.type === "retour" ? "Difficulté" : "Erreur") + " · " + (x.element || "") + " · " + String(x.message).slice(0, 80))), "signalements");
+    const trier: Record<string, { libelle: string; n: number }> = {};
+    (met.data || []).forEach((p: any) => {
+      const m = String(p.metier_vise || "").trim();
+      if (!m || m.toLowerCase() === "autre" || etatParcours(m) !== " (parcours à créer)") return;
+      const k = m.toLowerCase();
+      (trier[k] = trier[k] || { libelle: m, n: 0 }).n++;
+    });
+    bloc("Métiers « Autre » à trier (tri du lundi)", Object.values(trier).sort((a, b) => b.n - a.n).map((x) => esc(x.libelle) + " · " + x.n + " élève" + (x.n > 1 ? "s" : "")), "metiers");
     bloc("Données à effacer (suppression demandée)", (sup.data || []).map((p: any) => esc(nom(p)) + " · demandé le " + esc(heureFr(p.suppression_demandee_le))), "suppressions");
     if (!blocs.length) return null;
     return { sujet: "[Hive] Ce qui t'attend ce matin", html: page("Ce qui t'attend ce matin", "Le point quotidien sur ce qui n'a pas encore été traité.", blocs.join("")) };

@@ -24,6 +24,11 @@ window.HIVE_DATA.carriere = {
   groupeDefaut: "top20",
 
   /* Anciennes valeurs du formulaire d'inscription → poste correspondant */
+  /* Statut de chaque parcours, affiché à l'élève et dans l'Espace Hive.
+     Par défaut : « complet » pour la famille fonctionnelle (M&A), « theorique » pour les autres.
+     Passer un poste à « relu » quand 2 ou 3 professionnels ont validé ses moments et voies d'accès, par exemple : "audit-b4": "relu". */
+  statuts: {},
+
   alias: { "M&A": "ma-mid", "Trading": "trading", "Audit": "audit-b4", "Transaction Services": "ts-b4", "Conseil": "management", "Marketing": "brand" },
 
   familles: [
