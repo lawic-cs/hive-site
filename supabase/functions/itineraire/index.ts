@@ -30,11 +30,22 @@ Deno.serve(async (req: Request) => {
   const { profil, depart, arrivee } = corps || {};
   if (!profil || !PROFILS.has(profil) || !pointValide(depart) || !pointValide(arrivee)) return json({ erreur: "parametres" }, 400);
 
-  const r = await fetch(`https://api.openrouteservice.org/v2/directions/${profil}/geojson`, {
-    method: "POST",
-    headers: { Authorization: cle, "Content-Type": "application/json", Accept: "application/geo+json" },
-    body: JSON.stringify({ coordinates: [depart, arrivee] }),
-  });
+  // api.openrouteservice.org est remplacé par api.heigit.org/openrouteservice (l'ancienne adresse répond 410).
+  const delai = new AbortController();
+  const minuteur = setTimeout(() => delai.abort(), 9000);
+  let r: Response;
+  try {
+    r = await fetch(`https://api.heigit.org/openrouteservice/v2/directions/${profil}/geojson`, {
+      method: "POST",
+      headers: { Authorization: cle, "Content-Type": "application/json", Accept: "application/geo+json" },
+      body: JSON.stringify({ coordinates: [depart, arrivee] }),
+      signal: delai.signal,
+    });
+  } catch {
+    return json({ erreur: "ors_injoignable" }, 504);
+  } finally {
+    clearTimeout(minuteur);
+  }
   if (!r.ok) return json({ erreur: "ors", statut: r.status }, r.status === 429 ? 429 : 502);
   const g = await r.json();
   const f = g && g.features && g.features[0];
