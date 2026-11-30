@@ -73,6 +73,11 @@ Tout passe par la base Supabase du projet **hive** (organisation ride-safe Org, 
 - Marché et Investir : grisés pour les étudiants (les clics sont comptés dans la table `interets`), visibles pour l'équipe Hive.
 - Espace Hive : compteurs, fiche complète de chaque étudiant, mail « compte validé » prêt à envoyer, logements proposés, campus à valider, demandes de suppression, clics sur les rubriques à venir.
 
+**Ajouts du 30/11 (suite)** :
+- Inscription courte : écran « Bienvenue » (identité, campus, ce qui t'amène : logement, parcours ou les deux), puis seulement les étapes utiles. Le dossier peut se faire plus tard : la carte profil passe en orange tant qu'il manque (si l'étudiant cherche). Jauge « Profil complété à X % » et invitations à compléter l'autre partie.
+- Parcours : accès direct ; si le métier visé n'a pas encore de parcours, version démo avec « arrive bientôt » (l'Espace Hive affiche « Parcours à créer »).
+- Itinéraires : OpenRouteService via la fonction Supabase `itineraire` (code dans `supabase/functions/itineraire`). La clé se pose dans Supabase : Edge Functions, Secrets, nom `ORS_API_KEY`. Sans clé, le site utilise le routeur OpenStreetMap.
+
 **Mesure d'audience** : Microsoft Clarity, chargé seulement si le visiteur accepte. Projet Clarity « Hive » (identifiant `zl6fhuk9cv`, dans `clarity` de `assets/js/data.js`), à côté de Ride Safe sur le même compte. Le tableau de bord : https://clarity.microsoft.com/projects/view/zl6fhuk9cv/dashboard. Vider `clarity` coupe la mesure et le bandeau.
 
 **Données personnelles** : renseigner l'adresse de contact de Hive dans `contact` (`assets/js/data.js`).

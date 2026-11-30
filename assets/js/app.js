@@ -9,6 +9,7 @@
   var I = {
     check: '<circle cx="12" cy="12" r="8.5"/><path d="m8.5 12.2 2.4 2.4 4.6-5"/>',
     back: '<path d="M15 5l-7 7 7 7"/>',
+    hourglass: '<path d="M7 3.5h10M7 20.5h10M8 3.5c0 4.5 4 5.5 4 8.5s-4 4-4 8.5M16 3.5c0 4.5-4 5.5-4 8.5s4 4 4 8.5"/>',
     food: '<path d="M7 3v7a2 2 0 0 0 2 2v9M7 3v4M10 3v4M10 7a2 2 0 0 1-2 2M17 3c-1.7 0-3 2.2-3 5.5S15.3 13 17 13v8"/>',
     key: '<circle cx="8" cy="15" r="4"/><path d="m11 12 8.5-8.5M16 7l2.5 2.5M14 9l2 2"/>',
     mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/>',
@@ -177,6 +178,7 @@
 
   /* ---------- Base de données (Supabase) ---------- */
   var RECUPERATION = /type=recovery/.test(window.location.hash);
+  var AJOUT = new URLSearchParams(window.location.search).get("ajout");
   var sbClient = null;
   function sb() {
     if (!sbClient && window.supabase && D.supabase) {
@@ -243,8 +245,18 @@
     var sous = p ? (p.statut_compte === "validé" ? (ctx.campus ? campusCourt(ctx.campus) : (p.programme || "Compte validé")) : (p.statut_compte === "archivé" ? "Compte archivé" : "Inscription en cours")) : "Se connecter";
     $$("[data-profil-nom]").forEach(function (el) { el.textContent = nom || (s ? s.user.email : "Mon compte"); });
     $$("[data-profil-sous]").forEach(function (el) { el.textContent = s ? sous : "Se connecter ou créer un compte"; });
-    if (s) $$("[data-avatar]").forEach(function (el) { el.textContent = initiales(p || { email: s.user.email }); el.classList.add("avatar--init"); });
+    $$("[data-avatar]").forEach(function (el) {
+      if (s) { el.textContent = initiales(p || { email: s.user.email }); el.classList.add("avatar--init"); }
+      else { el.innerHTML = svg("me", 18); el.classList.remove("avatar--init"); }
+    });
     $$('[data-nav-label="moi"]').forEach(function (el) { el.textContent = p && p.prenom ? p.prenom : (s ? "Compte" : "Connexion"); });
+    var alerte = dossierIncomplet(p);
+    $$("[data-profil-carte], [data-avatar]").forEach(function (el) { el.classList.toggle("is-alerte", alerte); });
+    if (!alerte) $$("[data-profil-carte], .avatar--top").forEach(function (el) { el.removeAttribute("title"); });
+    if (alerte) {
+      $$("[data-profil-sous]").forEach(function (el) { el.textContent = "Dossier à compléter"; });
+      $$("[data-profil-carte], .avatar--top").forEach(function (el) { el.setAttribute("title", "Ton dossier est à compléter"); });
+    }
     if (ctx.admin) $$("[data-bientot]").forEach(function (a) {
       a.removeAttribute("data-bientot"); a.removeAttribute("aria-disabled"); a.removeAttribute("title"); a.classList.remove("is-soon");
       var t = a.querySelector(".soon-tag"); if (t) t.remove();
@@ -342,6 +354,11 @@
       return '<section class="lock glass"><span class="bubble">' + svg("lock", 20) + "</span><div><strong>Crée ton compte pour tout voir</strong>" +
         '<span class="muted">Adresse, toutes les photos, distances et le bouton pour postuler. Validation sous 24\u00a0h.</span></div>' +
         '<a class="btn" href="compte.html">Créer mon compte</a></section>';
+    }
+    if (!estValide(m) && m.profil && m.profil.motif === "parcours") {
+      return '<section class="lock glass"><span class="bubble">' + svg("home", 20) + "</span><div><strong>Tu cherches aussi un logement ?</strong>" +
+        '<span class="muted">1 minute pour indiquer tes critères et accéder aux annonces vérifiées.</span></div>' +
+        '<a class="btn" href="compte.html?ajout=logement">Ajouter mes critères</a></section>';
     }
     if (!estValide(m)) {
       var fini = m.profil && m.profil.etape === "en attente";
@@ -590,7 +607,26 @@
   }
 
   /* ---------- Trajet perso : deux points, à pied, à vélo ou en voiture (OpenStreetMap) ---------- */
-  var MODES_TRAJET = { pied: ["routed-foot", "à pied"], velo: ["routed-bike", "à vélo"], voiture: ["routed-car", "en voiture, sans trafic"] };
+  var MODES_TRAJET = { pied: ["foot-walking", "routed-foot", "à pied"], velo: ["cycling-regular", "routed-bike", "à vélo"], voiture: ["driving-car", "routed-car", "en voiture, sans trafic"] };
+  var ORS_DISPO = true;
+  /* Itinéraire entre deux points {lat, lon} : OpenRouteService (fonction Supabase « itineraire », clé côté serveur),
+     avec repli sur le routeur OpenStreetMap si la clé n'est pas encore posée ou si le service ne répond pas. */
+  async function itineraire(mode, a, b) {
+    var c = sb();
+    if (c && ORS_DISPO) {
+      try {
+        var r = await c.functions.invoke("itineraire", { body: { profil: MODES_TRAJET[mode][0], depart: [a.lon, a.lat], arrivee: [b.lon, b.lat] } });
+        if (!r.error && r.data && r.data.duree != null) return { duree: r.data.duree, distance: r.data.distance, geometrie: r.data.geometrie, source: "ors" };
+        var st = r.error && r.error.context && r.error.context.status;
+        if (st === 503 || st === 401 || st === 404) ORS_DISPO = false;
+      } catch (e) { /* repli plus bas */ }
+    }
+    var rr = await fetch("https://routing.openstreetmap.de/" + MODES_TRAJET[mode][1] + "/route/v1/driving/" + a.lon + "," + a.lat + ";" + b.lon + "," + b.lat + "?overview=full&geometries=geojson");
+    var j = await rr.json(), route = j.routes && j.routes[0];
+    if (!route) throw new Error("pas de trajet");
+    return { duree: route.duration, distance: route.distance, geometrie: route.geometry, source: "osm" };
+  }
+  function creditTrajet(src) { return src === "ors" ? '<span class="credit">Itinéraire : <a href="https://openrouteservice.org/" target="_blank" rel="noopener">openrouteservice</a>, données OpenStreetMap</span>' : '<span class="credit">Itinéraire : OpenStreetMap</span>'; }
   function trajetHtml() {
     return '<form class="trajet" data-trajet novalidate>' +
       '<h3 class="mini">Tester un trajet</h3>' +
@@ -660,16 +696,14 @@
       btn.disabled = true; btn.textContent = "Calcul…";
       try {
         var a = pts.depart, b = pts.arrivee;
-        var r = await fetch("https://routing.openstreetmap.de/" + MODES_TRAJET[mode][0] + "/route/v1/driving/" + a.lon + "," + a.lat + ";" + b.lon + "," + b.lat + "?overview=full&geometries=geojson");
-        var j = await r.json(), route = j.routes && j.routes[0];
-        if (!route) throw new Error("pas de trajet");
-        ligne = window.L.geoJSON(route.geometry, { style: { color: "#3B2F27", weight: 5, opacity: 0.85 } }).addTo(map);
+        var route = await itineraire(mode, a, b);
+        ligne = window.L.geoJSON(route.geometrie, { style: { color: "#3B2F27", weight: 5, opacity: 0.85 } }).addTo(map);
         map.fitBounds(ligne.getBounds(), { padding: [30, 30], maxZoom: 16 });
-        var min = Math.max(1, Math.round(route.duration / 60)), km = route.distance;
+        var min = Math.max(1, Math.round(route.duree / 60)), km = route.distance;
         var gm = "https://www.google.com/maps/dir/?api=1&travelmode=transit&origin=" + a.lat.toFixed(5) + "," + a.lon.toFixed(5) + "&destination=" + b.lat.toFixed(5) + "," + b.lon.toFixed(5);
-        res.innerHTML = "<strong>" + esc(minutesTxt(min) + " " + MODES_TRAJET[mode][1]) + "</strong> · " +
+        res.innerHTML = "<strong>" + esc(minutesTxt(min) + " " + MODES_TRAJET[mode][2]) + "</strong> · " +
           esc(km >= 1000 ? String((km / 1000).toFixed(1)).replace(".", ",") + " km" : Math.round(km) + " m") +
-          ' · <a href="' + gm + '" target="_blank" rel="noopener">Voir en transports en commun</a>';
+          ' · <a href="' + gm + '" target="_blank" rel="noopener">Voir en transports en commun</a>' + creditTrajet(route.source);
         track("trajet_perso");
       } catch (err) {
         res.textContent = "Le calcul n'a pas marché. Réessaie dans un instant.";
@@ -682,7 +716,7 @@
   async function tempsCampus(l, cp) {
     var el = $("[data-trajet-campus] .muted");
     if (!el || !cp || !cp.lat || !l.lat) return;
-    var cle = "trajet." + l.id + "." + (cp.id || "defaut"), memo = store.get(cle, null);
+    var cle = "trajet2." + l.id + "." + (cp.id || "defaut"), memo = store.get(cle, null);
     var gm = "https://www.google.com/maps/dir/?api=1&travelmode=transit&origin=" + l.lat + "," + l.lon + "&destination=" + cp.lat + "," + cp.lon;
     function afficher(t) {
       el.innerHTML = esc(kmTxt(distanceM([l.lat, l.lon], [cp.lat, cp.lon]))) +
@@ -690,16 +724,13 @@
         ' · <a href="' + gm + '" target="_blank" rel="noopener">en transports en commun</a>';
     }
     if (memo) { afficher(memo); return; }
-    async function duree(profil) {
-      try {
-        var r = await fetch("https://routing.openstreetmap.de/" + profil + "/route/v1/driving/" + l.lon + "," + l.lat + ";" + cp.lon + "," + cp.lat + "?overview=false");
-        var j = await r.json();
-        return j.routes && j.routes[0] ? Math.max(1, Math.round(j.routes[0].duration / 60)) : null;
-      } catch (e) { return null; }
+    async function duree(mode) {
+      try { var r = await itineraire(mode, { lat: l.lat, lon: l.lon }, { lat: cp.lat, lon: cp.lon }); return Math.max(1, Math.round(r.duree / 60)); }
+      catch (e) { return null; }
     }
-    var res = await Promise.all([duree("routed-bike"), duree("routed-car")]);
+    var res = await Promise.all([duree("velo"), duree("voiture")]);
     var t = { velo: res[0], voiture: res[1] };
-    if (t.velo || t.voiture) store.set(cle, t);
+    if ((t.velo || t.voiture) && ORS_DISPO) store.set(cle, t);
     afficher(t);
   }
 
@@ -819,7 +850,8 @@
         '<div class="dialog__head"><div><div class="eyebrow">' + esc(l.titre) + "</div><h2>" + (type === "candidature" ? "Postuler pour ce logement" : "Demander une visite") + "</h2></div>" +
         '<button type="button" class="icon-btn" data-fermer aria-label="Fermer">' + svg("close", 18) + "</button></div>" +
         (type === "candidature"
-          ? '<p class="sub">Hive envoie ton dossier ' + (m.profil.dossier_lien ? "(lien DossierFacile) " : "") + "et tes critères " + esc(l.agence ? "à " + l.agence : "au propriétaire") + ".</p>"
+          ? '<p class="sub">Hive envoie ton dossier ' + (m.profil.dossier_lien ? "(lien DossierFacile) " : "") + "et tes critères " + esc(l.agence ? "à " + l.agence : "au propriétaire") + ".</p>" +
+            (dossierIncomplet(m.profil) ? '<p class="alerte-ligne">' + ico("info") + '<span>Ton dossier n\'est pas complet : les agences étudient d\'abord les dossiers complets. <a href="compte.html">Compléter mon dossier</a></span></p>' : "")
           : '<label class="field-l">Tes disponibilités *<textarea name="disponibilites" required maxlength="500" placeholder="Ex. mardi après 18 h, samedi matin, ou en visio"></textarea></label>' + zoneDictee()) +
         '<label class="field-l">Message (facultatif)<textarea name="message" maxlength="2000" placeholder="' + (type === "candidature" ? "Ton stage, tes dates, ce qui te plaît dans ce logement" : "Une question sur le logement ?") + '"></textarea></label>' + zoneDictee() +
         '<p class="form-error" role="alert" id="demande-erreur"></p>' +
@@ -867,7 +899,34 @@
   }
 
   /* ---------- Compte élève : inscription, critères, dossier, parcours, attente, mon espace ---------- */
-  var ETAPES = [["criteres", "Critères"], ["dossier", "Dossier"], ["parcours", "Parcours"], ["en attente", "Validation"]];
+  var MOTIFS = [["logement", "Je cherche un logement", "Annonces vérifiées, dossier, candidature"], ["parcours", "Je prépare mon parcours", "Stages, formations, premier emploi"], ["les deux", "Les deux", "Logement et parcours, au même endroit"]];
+  var METIERS_LISTES = { "M&A": "ma", "Trading": "trading" };
+  function etapesDe(p) { var m = p.motif || "les deux"; return m === "logement" ? ["criteres", "dossier"] : (m === "parcours" ? ["parcours"] : ["criteres", "dossier", "parcours"]); }
+  function etapeFaite(p, e) {
+    if (e === "criteres") return !!(p.budget_max && p.date_entree);
+    if (e === "dossier") return !!p.garantie;
+    if (e === "parcours") return !!(p.metier_vise && p.linkedin_url);
+    return false;
+  }
+  function etapeSuivante(p, etape) {
+    var e = etapesDe(p), i = e.indexOf(etape);
+    for (var k = i + 1; k < e.length; k++) if (!etapeFaite(p, e[k])) return e[k];
+    return "en attente";
+  }
+  function etapePrecedente(p, etape) { var e = etapesDe(p), i = e.indexOf(etape); return i > 0 ? e[i - 1] : "bienvenue"; }
+  function veutLogement(p) { return !!p && p.motif !== "parcours"; }
+  function enBienvenue(p) { return !p.motif && p.etape === "criteres" && p.statut_compte === "en attente"; }
+  function dossierIncomplet(p) { return !!p && !!p.motif && veutLogement(p) && p.statut_recherche !== "logé" && p.statut_compte !== "archivé" && (!p.garantie || !p.dossier_lien); }
+  function completion(p) {
+    var parts = [
+      ["infos", "Tes infos et ton campus", !!(p.prenom && p.nom && p.programme && p.campus_id)],
+      ["criteres", "Tes critères de logement", etapeFaite(p, "criteres")],
+      ["dossier", "Ton dossier (garantie et DossierFacile)", !!(p.garantie && p.dossier_lien)],
+      ["parcours", "Ton parcours (métier visé et LinkedIn)", etapeFaite(p, "parcours")]
+    ];
+    var faits = parts.filter(function (x) { return x[2]; }).length;
+    return { pct: Math.round(faits / parts.length * 100), manque: parts.filter(function (x) { return !x[2]; }) };
+  }
   var AMELIORATIONS = ["Moins cher", "Plus grand", "Plus proche du campus", "Mieux équipé", "Plus calme"];
   var METIERS = ["M&A", "Trading", "Audit", "Transaction Services", "Conseil", "Marketing", "Autre"];
 
@@ -879,23 +938,40 @@
       return '<option value="' + esc(v) + '"' + (cur === v ? " selected" : "") + ">" + esc(t) + "</option>";
     }).join("") + "</select>";
   }
-  function stepper(etape) {
-    var i = ETAPES.map(function (e) { return e[0]; }).indexOf(etape);
-    return '<ol class="stepper">' + ETAPES.map(function (e, k) {
-      return '<li class="' + (k < i ? "is-done" : (k === i ? "is-now" : "")) + '"><span>' + (k < i ? svg("check", 14) : k + 1) + "</span>" + esc(e[1]) + "</li>";
+  function stepper(p, etape) {
+    var LIB = { bienvenue: "Bienvenue", criteres: "Critères", dossier: "Dossier", parcours: "Parcours", "en attente": veutLogement(p) ? "Validation" : "C'est prêt" };
+    var liste = ["bienvenue"].concat(p.motif ? etapesDe(p) : []).concat(["en attente"]);
+    var i = liste.indexOf(etape);
+    return '<ol class="stepper">' + liste.map(function (e, k) {
+      return '<li class="' + (k < i ? "is-done" : (k === i ? "is-now" : "")) + '"><span>' + (k < i ? svg("check", 14) : k + 1) + "</span>" + esc(LIB[e]) + "</li>";
     }).join("") + "</ol>";
   }
   function contactTxt() { return D.contact ? '<a href="mailto:' + esc(D.contact) + '">' + esc(D.contact) + "</a>" : "Hive"; }
 
-  function formCriteres(p) {
-    var a = p.ameliorations || [];
-    return '<div class="form-grid">' +
+  function formBienvenue(p, avecMotif) {
+    return (avecMotif ? '<fieldset class="choices motifs"><legend>Qu\'est-ce qui t\'amène sur Hive ? *</legend>' + MOTIFS.map(function (o) {
+        return '<label class="choice choice--carte"><input type="radio" name="motif" value="' + o[0] + '" required' + (p.motif === o[0] ? " checked" : "") + "><span><strong>" + o[1] + '</strong><span class="muted">' + o[2] + "</span></span></label>";
+      }).join("") + "</fieldset>" : "") +
+      '<div class="form-grid">' +
       champ("Prénom *", '<input name="prenom" required maxlength="80" autocomplete="given-name"' + val(p.prenom) + ">") +
       champ("Nom *", '<input name="nom" required maxlength="80" autocomplete="family-name"' + val(p.nom) + ">") +
       champ("Téléphone", '<input name="telephone" type="tel" maxlength="30" autocomplete="tel"' + val(p.telephone) + ">") +
       champ("Programme *", '<input name="programme" required maxlength="120" placeholder="M1 PGE Finance"' + val(p.programme) + ">") +
-      "</div>" + champCampus(p) +
-      '<fieldset class="choices"><legend>Où en es-tu ?</legend>' +
+      "</div>" + champCampus(p);
+  }
+  function lireBienvenue(f) {
+    var d = {
+      prenom: f.prenom.value.trim(), nom: f.nom.value.trim(), telephone: f.telephone.value.trim() || null, programme: f.programme.value.trim(),
+      campus_id: f.campus_id.value && f.campus_id.value !== "autre" ? f.campus_id.value : null,
+      _campusAutre: f.campus_id.value === "autre" ? { nom: f.campus_nom.value.trim(), lieu: f.campus_lieu.value.trim() } : null
+    };
+    var mo = f.querySelector('[name="motif"]:checked');
+    if (mo) d.motif = mo.value;
+    return d;
+  }
+  function formCriteres(p) {
+    var a = p.ameliorations || [];
+    return '<fieldset class="choices"><legend>Où en es-tu ?</legend>' +
       [["je recherche", "Je cherche un logement"], ["en veille", "Je suis logé·e, mais je regarde s'il y a mieux"], ["logé", "Je suis logé·e, je ne cherche pas pour l'instant"]].map(function (o) {
         return '<label class="choice"><input type="radio" name="statut_recherche" value="' + o[0] + '"' + ((p.statut_recherche || "je recherche") === o[0] ? " checked" : "") + "><span>" + o[1] + "</span></label>";
       }).join("") + "</fieldset>" +
@@ -926,12 +1002,9 @@
     var a = $$('[name="ameliorations"]:checked', f).map(function (x) { return x.value; });
     var n = function (k) { return f[k].value ? Number(f[k].value) : null; };
     return {
-      prenom: f.prenom.value.trim(), nom: f.nom.value.trim(), telephone: f.telephone.value.trim() || null, programme: f.programme.value.trim(),
       statut_recherche: (f.querySelector('[name="statut_recherche"]:checked') || {}).value || "je recherche",
       ameliorations: a, budget_max: n("budget_max"), surface_min: n("surface_min"), meuble: f.meuble.value || null,
-      date_entree: f.date_entree.value || null, duree: f.duree.value || null, quartiers: f.quartiers.value.trim() || null,
-      campus_id: f.campus_id.value && f.campus_id.value !== "autre" ? f.campus_id.value : null,
-      _campusAutre: f.campus_id.value === "autre" ? { nom: f.campus_nom.value.trim(), lieu: f.campus_lieu.value.trim() } : null
+      date_entree: f.date_entree.value || null, duree: f.duree.value || null, quartiers: f.quartiers.value.trim() || null
     };
   }
   function formDossier(p) {
@@ -1040,6 +1113,8 @@
     async function afficher() {
       if (!CTX) await contexte();
       var m = await moi();
+      CTX.m = m;
+      majShell(CTX);
       if (recuperation && m.session) return ecranNouveauMotDePasse();
       if (!m.session) return ecranConnexion();
       if (!m.profil) { root.innerHTML = '<p class="empty glass">Ton compte se prépare… Recharge la page dans quelques secondes.</p>'; return; }
@@ -1047,6 +1122,11 @@
       if (p.statut_compte === "archivé") return ecranMessage("Ton compte est en cours de suppression",
         "Ta demande a été enregistrée le " + new Date(p.suppression_demandee_le || Date.now()).toLocaleDateString("fr-FR") + ". L'équipe Hive supprime tes données dans un délai d'un mois au plus. Si c'est une erreur, écris à " + contactTxt() + ".");
       if (p.statut_compte === "refusé") return ecranMessage("Ton compte n'a pas été validé", "Hive n'a pas pu valider ton inscription. Pour en savoir plus, écris à " + contactTxt() + ".", m);
+      if (AJOUT === "logement" && p.motif === "parcours" && p.statut_compte !== "validé") {
+        AJOUT = null;
+        await c.from("profils").update({ motif: "les deux", etape: "criteres" }).eq("id", p.id);
+        return afficher();
+      }
       if (p.statut_compte === "validé") return monEspace(m);
       if (p.etape === "en attente") return ecranAttente(m);
       return ecranEtape(m);
@@ -1110,19 +1190,27 @@
     }
 
     function ecranEtape(m) {
-      var p = m.profil, etape = p.etape;
-      var titres = { criteres: ["Tes critères de recherche", "Pour que Hive te propose les bons logements."], dossier: ["Ton dossier", "Ce que les propriétaires demandent, et comment le préparer."], parcours: ["Ton parcours", "Ton objectif et ton LinkedIn, pour construire ta track sur mesure."] };
-      var corps = etape === "criteres" ? formCriteres(p) : (etape === "dossier" ? formDossier(p) : formParcours(p));
-      root.innerHTML = stepper(etape) + '<section class="glass card"><h2>' + titres[etape][0] + '</h2><p class="sub">' + titres[etape][1] + "</p>" +
+      var p = m.profil, etape = enBienvenue(p) ? "bienvenue" : p.etape;
+      var titres = {
+        bienvenue: ["Bienvenue sur Hive", "Deux minutes pour te présenter. Tu pourras compléter le reste quand tu veux."],
+        criteres: ["Tes critères de recherche", "Pour que Hive te propose les bons logements."],
+        dossier: ["Ton dossier", "Ce que les propriétaires demandent, et comment le préparer. Tu peux aussi le faire plus tard."],
+        parcours: ["Ton parcours", "Ton métier visé et ton LinkedIn, pour construire ta track sur mesure."]
+      };
+      var corps = etape === "bienvenue" ? formBienvenue(p, true) : (etape === "criteres" ? formCriteres(p) : (etape === "dossier" ? formDossier(p) : formParcours(p)));
+      var derniere = etape !== "bienvenue" && etapeSuivante(p, etape) === "en attente";
+      root.innerHTML = stepper(p, etape) + '<section class="glass card"><h2>' + titres[etape][0] + '</h2><p class="sub">' + titres[etape][1] + "</p>" +
         '<form id="form-etape" class="stack" novalidate>' + corps +
         '<p class="form-error" role="alert" id="etape-erreur"></p><div class="pack__actions">' +
-        (etape !== "criteres" ? '<button type="button" class="btn btn--ghost" data-retour>Retour</button>' : "") +
-        '<button type="submit" class="btn">' + (etape === "parcours" ? "Envoyer mon inscription" : "Continuer") + "</button></div></form></section>" +
+        (etape !== "bienvenue" ? '<button type="button" class="btn btn--ghost" data-retour>Retour</button>' : "") +
+        '<button type="submit" class="btn">' + (derniere ? "Terminer mon inscription" : "Continuer") + "</button>" +
+        (etape === "dossier" ? '<button type="button" class="link-btn link-btn--dark" data-plus-tard>Je le ferai plus tard</button>' : "") +
+        "</div></form></section>" +
         piedCompte();
-      brancherFormulaire(m);
+      brancherFormulaire(m, null, etape);
     }
-    function brancherFormulaire(m, apres) {
-      var f = $("#form-etape"), etape = m.profil.etape;
+    function brancherFormulaire(m, apres, etapeVue) {
+      var f = $("#form-etape"), etape = etapeVue || m.profil.etape;
       var am = f.querySelector("[data-ameliorations]");
       function majAm() { if (am) am.hidden = (f.querySelector('[name="statut_recherche"]:checked') || {}).value !== "en veille"; }
       majAm();
@@ -1141,17 +1229,27 @@
       });
       var r = f.querySelector("[data-retour]");
       if (r) r.addEventListener("click", async function () {
-        var prev = { dossier: "criteres", parcours: "dossier" }[etape];
-        await c.from("profils").update({ etape: prev }).eq("id", m.profil.id);
+        var prev = etapePrecedente(m.profil, etape);
+        await c.from("profils").update(prev === "bienvenue" ? { motif: null, etape: "criteres" } : { etape: prev }).eq("id", m.profil.id);
+        afficher();
+      });
+      var pt = f.querySelector("[data-plus-tard]");
+      if (pt) pt.addEventListener("click", async function () {
+        await c.from("profils").update({ etape: etapeSuivante(m.profil, "dossier") }).eq("id", m.profil.id);
+        track("dossier_plus_tard");
         afficher();
       });
       f.addEventListener("submit", async function (e) {
         e.preventDefault();
         var cible = apres ? apres.etape : etape;
-        var data = cible === "criteres" ? lireCriteres(f) : (cible === "dossier" ? lireDossier(f) : lireParcours(f));
+        var data = cible === "bienvenue" || cible === "infos" ? lireBienvenue(f) : (cible === "criteres" ? lireCriteres(f) : (cible === "dossier" ? lireDossier(f) : lireParcours(f)));
         var ok = verifier(f, data);
         if (ok !== true) { if (ok) $("#etape-erreur").textContent = ok; return; }
-        if (!apres) data.etape = { criteres: "dossier", dossier: "parcours", parcours: "en attente" }[etape];
+        if (apres && apres.motif) data.motif = apres.motif;
+        if (!apres) {
+          var futur = Object.assign({}, m.profil, data);
+          data.etape = cible === "bienvenue" ? (etapesDe(futur).filter(function (e) { return !etapeFaite(futur, e); })[0] || "en attente") : etapeSuivante(futur, cible);
+        }
         var btn = f.querySelector('[type="submit"]');
         btn.disabled = true;
         if (data._campusAutre) {
@@ -1164,7 +1262,7 @@
         var u = await c.from("profils").update(data).eq("id", m.profil.id);
         btn.disabled = false;
         if (u.error) { $("#etape-erreur").textContent = "L'enregistrement n'a pas marché. Vérifie tes réponses et réessaie."; return; }
-        track(apres ? "profil_modifie" : ({ criteres: "criteres_ok", dossier: "dossier_ok", parcours: "inscription_envoyee" }[etape]));
+        track(apres ? "profil_modifie" : (data.etape === "en attente" ? "inscription_envoyee" : cible + "_ok"));
         if (apres) toast("C'est enregistré.");
         afficher();
       });
@@ -1172,7 +1270,8 @@
 
     function recap(p) {
       return '<dl class="costs costs--recap">' +
-        [["Recherche", p.statut_recherche === "je recherche" ? "Je cherche un logement" : (p.statut_recherche === "en veille" ? "Logé·e, je regarde s'il y a mieux" + (p.ameliorations && p.ameliorations.length ? " (" + p.ameliorations.join(", ").toLowerCase() + ")" : "") : "Logé·e, pas de recherche")],
+        [["Ce qui t'amène", ({ logement: "Logement", parcours: "Parcours", "les deux": "Logement et parcours" })[p.motif] || "—"],
+         ["Recherche", p.statut_recherche === "je recherche" ? "Je cherche un logement" : (p.statut_recherche === "en veille" ? "Logé·e, je regarde s'il y a mieux" + (p.ameliorations && p.ameliorations.length ? " (" + p.ameliorations.join(", ").toLowerCase() + ")" : "") : "Logé·e, pas de recherche")],
          ["Budget", p.budget_max ? euros(p.budget_max) + " /mois CC" : "—"], ["Surface", p.surface_min ? p.surface_min + " m² et plus" : "—"],
          ["Meublé", { oui: "Oui", non: "Non", "indifférent": "Peu importe" }[p.meuble] || "—"],
          ["Entrée", p.date_entree ? new Date(p.date_entree + "T12:00:00").toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" }) : "—"],
@@ -1182,13 +1281,18 @@
         ].map(function (x) { return "<div><dt>" + esc(x[0]) + "</dt><dd>" + esc(x[1]) + "</dd></div>"; }).join("") + "</dl>";
     }
     function ecranAttente(m) {
-      root.innerHTML = stepper("en attente") + '<section class="glass card wait"><span class="bubble">' + svg("cal", 22) + "</span><h2>Merci " + esc(m.profil.prenom || "") + ", c'est envoyé</h2>" +
-        '<p class="sub">Tu auras accès à tout le site d\'ici 24 h, nous t\'enverrons un mail pour te prévenir.</p></section>' +
+      var p = m.profil;
+      root.innerHTML = stepper(p, "en attente") + (veutLogement(p)
+        ? '<section class="glass card wait"><span class="bubble">' + svg("cal", 22) + "</span><h2>Merci " + esc(p.prenom || "") + ", c'est envoyé</h2>" +
+          '<p class="sub">Tu auras accès à tout le site d\'ici 24 h, nous t\'enverrons un mail pour te prévenir.</p></section>'
+        : '<section class="glass card wait"><span class="bubble">' + svg("route", 22) + "</span><h2>C'est prêt, " + esc(p.prenom || "") + "</h2>" +
+          '<p class="sub">Ton parcours t\'attend.</p><a class="btn" href="parcours.html">Voir mon parcours</a></section>') +
+        blocsProfil(p) +
         actionsCompte() +
         '<section class="glass card"><div class="section-head"><h2>Ton inscription</h2><button type="button" class="btn btn--ghost btn--sm" data-modifier>Modifier</button></div>' + recap(m.profil) + "</section>" +
         piedCompte();
       $("[data-modifier]").addEventListener("click", async function () {
-        await c.from("profils").update({ etape: "criteres" }).eq("id", m.profil.id);
+        await c.from("profils").update({ etape: etapesDe(m.profil)[0] }).eq("id", m.profil.id);
         afficher();
       });
     }
@@ -1208,8 +1312,24 @@
         afficher();
       });
     }
+    function blocsProfil(p) {
+      var cp = completion(p), html = "";
+      if (cp.pct < 100) html += '<section class="glass card jauge"><div class="section-head"><h2>Profil complété à ' + cp.pct + " %</h2></div>" +
+        '<div class="jauge__barre" role="progressbar" aria-valuenow="' + cp.pct + '" aria-valuemin="0" aria-valuemax="100"><span style="width:' + cp.pct + '%"></span></div>' +
+        '<div class="jauge__manque">' + cp.manque.map(function (x) {
+          var motif = (x[0] === "parcours" && p.motif === "logement") || ((x[0] === "criteres" || x[0] === "dossier") && p.motif === "parcours") ? ' data-motif="les deux"' : "";
+          return '<button type="button" class="pill-btn" data-completer="' + x[0] + '"' + motif + ">" + ico("plus") + esc(x[1]) + "</button>";
+        }).join("") + "</div></section>";
+      if (dossierIncomplet(p)) html += '<section class="glass card alerte-dossier"><div><strong>Ton dossier n\'est pas complet</strong><span class="muted">Les agences étudient d\'abord les dossiers complets : ajoute ta garantie et ton lien DossierFacile.</span></div>' +
+        '<button type="button" class="btn btn--sm" data-completer="dossier">Compléter mon dossier</button></section>';
+      if (p.motif === "parcours") html += '<section class="glass card incitation"><div><strong>Tu cherches aussi un logement ?</strong><span class="muted">1 minute pour indiquer tes critères et accéder aux annonces vérifiées.</span></div>' +
+        '<button type="button" class="btn btn--ghost btn--sm" data-completer="criteres" data-motif="les deux">Ajouter mes critères</button></section>';
+      if (p.motif === "logement") html += '<section class="glass card incitation"><div><strong>Prépare aussi ton parcours</strong><span class="muted">2 minutes pour recevoir des stages et des formations adaptés à ton métier visé.</span></div>' +
+        '<button type="button" class="btn btn--ghost btn--sm" data-completer="parcours" data-motif="les deux">Préparer mon parcours</button></section>';
+      return html;
+    }
     function actionsCompte() {
-      return '<section class="glass card depart"><div><strong>Tu quittes ton logement ?</strong><span class="muted">Signale-le : Hive peut le proposer à un autre étudiant, et ton propriétaire retrouve vite un locataire.</span></div>' +
+      return '<section class="glass card depart"><div><strong>Tu quittes ton logement ?</strong><span class="muted">Signale-le : Hive pourra le proposer à un étudiant qui cherche. Un vrai coup de main pour celui qui arrive.</span></div>' +
         '<button type="button" class="btn" data-depart>Je quitte mon logement</button></section>';
     }
     function piedCompte() {
@@ -1234,7 +1354,7 @@
     function ouvrirDepart(m) {
       var p = m.profil;
       ouvrirC('<form class="dialog__inner" id="form-depart" novalidate>' + teteDlg("Je quitte mon logement", "Ton logement va se libérer") +
-        '<p class="sub">Hive peut le proposer à un étudiant qui cherche. Tu aides ton propriétaire, et le suivant évite la galère.</p>' +
+        '<p class="sub">Hive pourra le proposer à un étudiant qui cherche : tu lui évites la galère d\'une recherche à distance.</p>' +
         '<div class="form-grid">' +
         champ("Date de départ *", '<input name="dispo_le" type="date" required>') +
         champ("Ville *", '<input name="ville" required maxlength="80" placeholder="Marseille">') +
@@ -1303,14 +1423,15 @@
         [["je recherche", "Je cherche"], ["en veille", "Je regarde s'il y a mieux"], ["logé", "Je ne cherche pas"]].map(function (o) {
           return '<button type="button" class="pill-btn" data-statut="' + o[0] + '" aria-pressed="' + (p.statut_recherche === o[0]) + '">' + o[1] + "</button>";
         }).join("") + "</div></fieldset></section>" +
+        blocsProfil(p) +
         actionsCompte() +
         '<section class="glass card"><h2>Mes candidatures</h2>' + (cands.length ? '<div class="cand-list">' + cands.map(function (x) {
           var l = x.logements || {};
           return '<a class="cand" href="logement.html?id=' + esc(l.id || "") + '"><span><strong>' + esc(l.titre || "Logement") + '</strong><span class="muted">' + esc((l.arrondissement || "") + " · " + (x.type === "visite" ? "Demande de visite" : "Candidature") + " du " + new Date(x.created_at).toLocaleDateString("fr-FR")) + "</span></span>" +
             '<span class="tag' + (x.statut === "acceptée" ? " tag--fill" : "") + '">' + esc(x.statut) + "</span></a>";
         }).join("") + "</div>" : '<p class="sub">Pas encore de candidature. <a href="index.html">Voir les logements</a></p>') + "</section>" +
-        '<section class="glass card"><div class="section-head"><h2>Mes critères et mon dossier</h2><button type="button" class="btn btn--ghost btn--sm" data-edit="criteres">Modifier mes critères</button></div>' + recap(p) +
-        '<div class="pack__actions"><button type="button" class="btn btn--ghost btn--sm" data-edit="dossier">Modifier mon dossier</button><button type="button" class="btn btn--ghost btn--sm" data-edit="parcours">Modifier mon parcours</button></div></section>' +
+        '<section class="glass card"><div class="section-head"><h2>Mon profil</h2><button type="button" class="btn btn--ghost btn--sm" data-edit="infos">Modifier mes infos</button></div>' + recap(p) +
+        '<div class="pack__actions"><button type="button" class="btn btn--ghost btn--sm" data-edit="criteres">Modifier mes critères</button><button type="button" class="btn btn--ghost btn--sm" data-edit="dossier">Modifier mon dossier</button><button type="button" class="btn btn--ghost btn--sm" data-edit="parcours">Modifier mon parcours</button></div></section>' +
         '<div id="edition"></div>' +
         piedCompte();
       root.querySelector("[data-statut]").parentNode.addEventListener("click", async function (e) {
@@ -1324,17 +1445,18 @@
         toast("Statut mis à jour.");
         track("statut_" + v.replace(" ", "_"));
       });
-      $$("[data-edit]").forEach(function (b) {
-        b.addEventListener("click", function () {
-          var et = b.getAttribute("data-edit");
-          var corps = et === "criteres" ? formCriteres(p) : (et === "dossier" ? formDossier(p) : formParcours(p));
-          $("#edition").innerHTML = '<section class="glass card"><h2>' + { criteres: "Mes critères", dossier: "Mon dossier", parcours: "Mon parcours" }[et] + "</h2>" +
-            '<form id="form-etape" class="stack" novalidate>' + corps + '<p class="form-error" role="alert" id="etape-erreur"></p>' +
-            '<div class="pack__actions"><button type="submit" class="btn">Enregistrer</button></div></form></section>';
-          brancherFormulaire(m, { etape: et });
-          $("#edition").scrollIntoView({ behavior: "smooth", block: "start" });
-        });
+      function editer(et, motif) {
+        var corps = et === "infos" ? formBienvenue(p, false) : (et === "criteres" ? formCriteres(p) : (et === "dossier" ? formDossier(p) : formParcours(p)));
+        $("#edition").innerHTML = '<section class="glass card"><h2>' + { infos: "Mes infos", criteres: "Mes critères", dossier: "Mon dossier", parcours: "Mon parcours" }[et] + "</h2>" +
+          '<form id="form-etape" class="stack" novalidate>' + corps + '<p class="form-error" role="alert" id="etape-erreur"></p>' +
+          '<div class="pack__actions"><button type="submit" class="btn">Enregistrer</button></div></form></section>';
+        brancherFormulaire(m, { etape: et, motif: motif || null });
+        $("#edition").scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+      $$("[data-edit]", root).forEach(function (bt) {
+        bt.addEventListener("click", function () { editer(bt.getAttribute("data-edit"), bt.getAttribute("data-motif")); });
       });
+      if (AJOUT === "logement" && p.motif === "parcours") { AJOUT = null; editer("criteres", "les deux"); }
     }
 
     root.addEventListener("click", async function (e) {
@@ -1345,6 +1467,20 @@
         afficher();
       }
       if (e.target.closest("[data-supprimer]")) ouvrirSuppression();
+      var comp = e.target.closest("[data-completer]");
+      if (comp) {
+        var mm = await moi(), quoi = comp.getAttribute("data-completer"), mot = comp.getAttribute("data-motif");
+        if (mm.profil.statut_compte === "validé") {
+          var ed = root.querySelector('[data-edit="' + quoi + '"]');
+          if (ed) { if (mot) ed.setAttribute("data-motif", mot); ed.click(); if (mot) ed.removeAttribute("data-motif"); }
+          return;
+        }
+        var maj = { etape: quoi === "infos" ? "criteres" : quoi };
+        if (quoi === "infos") maj.motif = null;
+        if (mot) maj.motif = mot;
+        await c.from("profils").update(maj).eq("id", mm.profil.id);
+        afficher();
+      }
       if (e.target.closest("[data-depart]")) ouvrirDepart(await moi());
     });
     afficher();
@@ -1416,6 +1552,7 @@
           ["Garantie", (p.garantie || "") + (p.visale_visa ? " · visa " + p.visale_visa : "")], ["Première location", p.premiere_location ? "Oui" : "Non"],
           ["DossierFacile", p.dossier_lien ? lien(p.dossier_lien, "Ouvrir le dossier") : "", true],
           ["Métier visé", p.metier_vise], ["LinkedIn", p.linkedin_url ? lien(p.linkedin_url, "Profil LinkedIn") : "", true], ["Objectif", p.objectif],
+          ["Ce qui l'amène", ({ logement: "Logement", parcours: "Parcours", "les deux": "Logement et parcours" })[p.motif] || ""],
           ["Inscrit le", dateFr(p.created_at)], ["Validé le", dateFr(p.valide_le)], ["Statut", p.statut_compte + " · étape " + p.etape]
         ]);
       }
@@ -1426,7 +1563,10 @@
 
         '<section class="glass card" id="a-valider"><div class="section-head"><h2>Comptes à valider</h2><span class="muted">' + attente.length + "</span></div>" +
         (attente.length ? attente.map(function (p) {
-          return '<article class="admin-row admin-row--col"><div><strong>' + esc(nom(p)) + '</strong><span class="muted">' + esc([p.email, p.programme, (campusDe[p.campus_id] || {}).nom].filter(Boolean).join(" · ")) + "</span></div>" +
+          var nonListe = p.metier_vise && !METIERS_LISTES[p.metier_vise];
+          return '<article class="admin-row admin-row--col"><div><strong>' + esc(nom(p)) + '</strong><span class="muted">' + esc([p.email, p.programme, (campusDe[p.campus_id] || {}).nom].filter(Boolean).join(" · ")) + "</span>" +
+            '<span class="tags-ligne"><span class="tag">' + esc(({ logement: "Logement", parcours: "Parcours", "les deux": "Logement et parcours" })[p.motif] || "Motif non précisé") + "</span>" +
+            (nonListe ? '<span class="tag tag--alerte">Parcours à créer : ' + esc(p.metier_vise) + "</span>" : "") + (dossierIncomplet(p) ? '<span class="tag tag--alerte">Dossier incomplet</span>' : "") + "</span></div>" +
             '<details><summary>Voir la fiche complète</summary>' + fiche(p) + "</details>" +
             '<div class="pack__actions"><button type="button" class="btn btn--sm" data-valider="' + p.id + '">Valider</button><button type="button" class="btn btn--ghost btn--sm" data-refuser="' + p.id + '">Refuser</button></div></article>';
         }).join("") : '<p class="sub">Aucun compte en attente.</p>') +
@@ -1767,8 +1907,21 @@
   function metierCourant() { return store.get("parcours.metier", D.parcours.metier); }
   function enMetier(id) { return id === "ma" ? "en M&A" : "en trading"; }
 
-  function pageParcours() {
+  function pageParcours(ctx) {
     var P = D.parcours;
+    var pr = ctx && ctx.m && ctx.m.profil;
+    if (pr && pr.metier_vise) {
+      var cle = METIERS_LISTES[pr.metier_vise];
+      if (cle && !store.get("parcours.metier", null)) store.set("parcours.metier", cle);
+      if (!cle) {
+        var head = $(".page-head");
+        if (head) head.insertAdjacentHTML("afterend", '<section class="glass card demo-bandeau"><span class="bubble">' + svg("hourglass", 22) + "</span>" +
+          "<div><strong>Ton parcours « " + esc(pr.metier_vise) + " » arrive bientôt</strong>" +
+          '<span class="muted">L\'équipe Hive le prépare avec toi. En attendant, voici une version démo pour découvrir comment ça marche.</span></div>' +
+          '<span class="soon-tag">Démo</span></section>');
+        track("parcours_demo");
+      }
+    }
     var st = {
       metier: metierCourant(),
       entree: store.get("parcours.entree", P.entree),
