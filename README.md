@@ -78,6 +78,8 @@ Tout passe par la base Supabase du projet **hive** (organisation ride-safe Org, 
 - Parcours : accès direct ; si le métier visé n'a pas encore de parcours, version démo avec « arrive bientôt » (l'Espace Hive affiche « Parcours à créer »).
 - Itinéraires : OpenRouteService via la fonction Supabase `itineraire` (code dans `supabase/functions/itineraire`). La clé se pose dans Supabase : Edge Functions, Secrets, nom `ORS_API_KEY`. Sans clé, le site utilise le routeur OpenStreetMap.
 
+**Alertes équipe (30/11)** : des déclencheurs de la base appellent la fonction Supabase `notifier` (code dans `supabase/functions/notifier`), qui envoie un mail via l'API Brevo à loic.mellifere@outlook.fr : nouveau compte, inscription terminée, candidature (avec un bouton « Transmettre à l'agence » qui prépare le mail pour l'agence), « non » à une proposition, logement proposé, étudiant qui part, campus à valider, dossier complété, demande de suppression. Récap chaque matin vers 8 h 30 de ce qui reste à traiter. Une seule alerte par événement (table `notifications`). Secret nécessaire dans Supabase : `BREVO_API_KEY`.
+
 **Mesure d'audience** : Microsoft Clarity, chargé seulement si le visiteur accepte. Projet Clarity « Hive » (identifiant `zl6fhuk9cv`, dans `clarity` de `assets/js/data.js`), à côté de Ride Safe sur le même compte. Le tableau de bord : https://clarity.microsoft.com/projects/view/zl6fhuk9cv/dashboard. Vider `clarity` coupe la mesure et le bandeau.
 
 **Données personnelles** : renseigner l'adresse de contact de Hive dans `contact` (`assets/js/data.js`).

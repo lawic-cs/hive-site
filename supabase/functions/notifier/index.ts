@@ -1,0 +1,171 @@
+// Alertes mail pour l'équipe Hive : appelée par la base (déclencheurs et récap du matin), envoie via l'API Brevo.
+// Secret nécessaire : BREVO_API_KEY. Chaque alerte n'est envoyée qu'une fois (table public.notifications).
+import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { createClient } from "npm:@supabase/supabase-js@2";
+
+const DESTINATAIRE = "loic.mellifere@outlook.fr";
+const EXPEDITEUR = { name: "Hive", email: "loic.mellifere@outlook.fr" };
+const SITE = "https://lawic-cs.github.io/hive-site/";
+const ADMIN = SITE + "admin.html";
+const METIERS_LISTES = ["M&A", "Trading"];
+const TYPES = new Set(["compte_cree", "inscription_terminee", "suppression", "dossier_complete", "candidature", "proposition_non", "logement_propose", "campus_propose", "recap"]);
+
+const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
+
+function json(d: unknown, s = 200) { return new Response(JSON.stringify(d), { status: s, headers: { "Content-Type": "application/json" } }); }
+function esc(t: unknown) { return String(t ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
+function dateFr(d?: string | null) { return d ? new Date(d.length === 10 ? d + "T12:00:00" : d).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Paris" }) : ""; }
+function heureFr(d?: string | null) { return d ? new Date(d).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Paris" }) : ""; }
+function nom(p: any) { return ((p?.prenom || "") + " " + (p?.nom || "")).trim() || p?.email || "Étudiant"; }
+const MOTIF: Record<string, string> = { logement: "Logement", parcours: "Parcours", "les deux": "Logement et parcours" };
+const SOURCE: Record<string, string> = { proprietaire: "un propriétaire", agence: "une agence", eleve: "un étudiant qui part" };
+
+function lignes(l: [string, string | null | undefined, boolean?][]) {
+  return '<table style="border-collapse:collapse;width:100%;font-size:14px">' + l.filter((x) => x[1]).map((x) =>
+    '<tr><td style="padding:6px 10px 6px 0;color:#6b645c;vertical-align:top;white-space:nowrap">' + esc(x[0]) + '</td><td style="padding:6px 0;color:#1f1b17">' + (x[2] ? x[1] : esc(x[1])) + "</td></tr>").join("") + "</table>";
+}
+function bouton(href: string, txt: string, clair = false) {
+  return '<a href="' + esc(href) + '" style="display:inline-block;margin:4px 8px 4px 0;padding:10px 16px;border-radius:20px;text-decoration:none;font-weight:600;font-size:14px;' +
+    (clair ? "border:1px solid #3b2f27;color:#3b2f27" : "background:#3b2f27;color:#fff") + '">' + esc(txt) + "</a>";
+}
+function lien(href: string | null | undefined, txt: string) { return href ? '<a href="' + esc(href) + '">' + esc(txt) + "</a>" : ""; }
+function page(titre: string, intro: string, corps: string) {
+  return '<div style="font-family:Arial,Helvetica,sans-serif;max-width:600px;margin:0 auto;padding:20px;color:#1f1b17">' +
+    '<div style="font-size:12px;letter-spacing:.08em;color:#8a8178;text-transform:uppercase">Hive · alerte équipe</div>' +
+    '<h1 style="font-size:20px;margin:6px 0 4px">' + esc(titre) + "</h1>" + (intro ? '<p style="margin:0 0 14px;color:#4b443d">' + intro + "</p>" : "") + corps +
+    '<p style="margin-top:22px;font-size:12px;color:#8a8178">Envoyé automatiquement par le site Hive. Espace Hive : <a href="' + ADMIN + '">' + ADMIN + "</a></p></div>";
+}
+async function campusNom(id?: string | null) {
+  if (!id) return "";
+  const { data } = await sb.from("campus").select("nom, statut").eq("id", id).maybeSingle();
+  return data ? data.nom + (data.statut === "proposé" ? " (à valider)" : "") : "";
+}
+function ficheEtudiant(p: any, campus: string) {
+  const nonListe = p.metier_vise && !METIERS_LISTES.includes(p.metier_vise);
+  return lignes([
+    ["Email", p.email ? '<a href="mailto:' + esc(p.email) + '">' + esc(p.email) + "</a>" : "", true],
+    ["Téléphone", p.telephone ? '<a href="tel:' + esc(p.telephone) + '">' + esc(p.telephone) + "</a>" : "", true],
+    ["Programme", p.programme], ["Campus", campus], ["Ce qui l'amène", MOTIF[p.motif] || ""],
+    ["Recherche", p.motif === "parcours" ? "" : p.statut_recherche],
+    ["Budget max", p.budget_max ? p.budget_max + " € CC" : ""], ["Entrée", dateFr(p.date_entree)], ["Durée", p.duree],
+    ["Garantie", (p.garantie || "") + (p.visale_visa ? " · visa " + p.visale_visa : "")],
+    ["Dossier", p.dossier_lien ? lien(p.dossier_lien, "Ouvrir le DossierFacile") : (p.motif === "parcours" ? "" : "pas encore de DossierFacile"), true],
+    ["Métier visé", (p.metier_vise || "") + (nonListe ? " (parcours à créer)" : "")],
+    ["LinkedIn", lien(p.linkedin_url, "Voir le profil"), true], ["Objectif", p.objectif],
+  ]);
+}
+
+async function construire(type: string, id: string): Promise<{ sujet: string; html: string } | null> {
+  if (["compte_cree", "inscription_terminee", "suppression", "dossier_complete"].includes(type)) {
+    const { data: p } = await sb.from("profils").select("*").eq("id", id).maybeSingle();
+    if (!p) return null;
+    const campus = await campusNom(p.campus_id);
+    if (type === "compte_cree") return { sujet: "[Hive] Nouveau compte : " + p.email, html: page("Nouveau compte créé", "Quelqu'un vient de créer son compte. L'inscription n'est pas encore terminée.", lignes([["Email", p.email], ["Créé le", heureFr(p.created_at)]]) + bouton(ADMIN + "#eleves", "Voir dans l'Espace Hive")) };
+    if (type === "inscription_terminee") return { sujet: "[Hive] À valider : " + nom(p) + (p.motif ? " (" + (MOTIF[p.motif] || p.motif) + ")" : ""), html: page("Inscription terminée : " + nom(p), "Le site lui a promis un accès sous 24 h.", ficheEtudiant(p, campus) + "<p>" + bouton(ADMIN + "#a-valider", "Valider dans l'Espace Hive") + "</p>") };
+    if (type === "suppression") return { sujet: "[Hive] Demande de suppression : " + nom(p), html: page("Demande de suppression de compte", "Le compte est déjà désactivé. Les données sont à effacer dans le mois (Supabase, Authentication, Users).", lignes([["Étudiant", nom(p)], ["Email", p.email], ["Demandé le", heureFr(p.suppression_demandee_le)]])) };
+    return { sujet: "[Hive] Dossier complété : " + nom(p), html: page("Dossier complété : " + nom(p), "Son lien DossierFacile vient d'être ajouté.", ficheEtudiant(p, campus) + bouton(ADMIN + "#eleves", "Voir dans l'Espace Hive")) };
+  }
+  if (type === "candidature") {
+    const { data: c } = await sb.from("candidatures").select("*").eq("id", id).maybeSingle();
+    if (!c) return null;
+    const [{ data: p }, { data: l }] = await Promise.all([
+      sb.from("profils").select("*").eq("id", c.user_id).maybeSingle(),
+      sb.from("logements").select("id, titre, prix, agence, agence_email, ref, lien, arrondissement").eq("id", c.logement_id).maybeSingle(),
+    ]);
+    if (!p || !l) return null;
+    const campus = await campusNom(p.campus_id);
+    const resume = "Bonjour,\n\nJe vous présente " + nom(p) + ", étudiant" + (p.programme ? " en " + p.programme : "") + (campus ? " (" + campus.replace(" (à valider)", "") + ")" : "") +
+      ", intéressé par votre annonce « " + l.titre + " »" + (l.ref ? " (réf. " + l.ref + ")" : "") + ".\n\n" +
+      (p.date_entree ? "Entrée souhaitée : " + dateFr(p.date_entree) + "\n" : "") + (p.duree ? "Durée : " + p.duree + "\n" : "") +
+      (p.garantie ? "Garantie : " + p.garantie + (p.visale_visa === "obtenu" ? " (visa obtenu)" : "") + "\n" : "") +
+      (p.dossier_lien ? "Dossier complet et vérifié (DossierFacile) : " + p.dossier_lien + "\n" : "") +
+      (p.telephone ? "Téléphone : " + p.telephone + "\n" : "") + "Email : " + p.email + "\n\n" +
+      (c.message ? "Son message : « " + c.message + " »\n\n" : "") + "Pouvez-vous me dire si une visite est possible ?\n\nBien cordialement,\nLoïc, Hive";
+    const transmettre = l.agence_email ? "mailto:" + l.agence_email + "?subject=" + encodeURIComponent("Candidature pour " + l.titre + (l.ref ? " (réf. " + l.ref + ")" : "") + " - " + nom(p)) + "&body=" + encodeURIComponent(resume) : "";
+    return {
+      sujet: "[Hive] " + (c.type === "visite" ? "Demande de visite" : "Candidature") + " : " + nom(p) + " → " + l.titre,
+      html: page((c.type === "visite" ? "Demande de visite" : "Nouvelle candidature") + " : " + nom(p), "Pour « " + esc(l.titre) + " » · " + esc(l.prix) + " € CC · " + esc(l.arrondissement || "") + " · " + esc(l.agence || "particulier") + (l.ref ? " · réf. " + esc(l.ref) : "") + (l.lien ? " · " + lien(l.lien, "annonce") : ""),
+        (c.message ? '<p style="padding:10px 12px;background:#f3eee8;border-radius:10px;margin:0 0 12px">« ' + esc(c.message) + " »</p>" : "") +
+        (c.disponibilites ? "<p>Disponibilités : " + esc(c.disponibilites) + "</p>" : "") + ficheEtudiant(p, campus) +
+        (!p.dossier_lien ? '<p style="color:#b45309"><strong>Dossier incomplet :</strong> pas encore de lien DossierFacile.</p>' : "") +
+        "<p>" + (transmettre ? bouton(transmettre, "Transmettre à " + (l.agence || "l'agence")) : "") + bouton(ADMIN + "#candidatures", "Suivre dans l'Espace Hive", !!transmettre) + "</p>"),
+    };
+  }
+  if (type === "proposition_non") {
+    const { data: x } = await sb.from("propositions").select("*").eq("id", id).maybeSingle();
+    if (!x) return null;
+    const [{ data: p }, { data: l }] = await Promise.all([sb.from("profils").select("*").eq("id", x.user_id).maybeSingle(), sb.from("logements").select("titre, prix").eq("id", x.logement_id).maybeSingle()]);
+    return { sujet: "[Hive] Non à ta proposition : " + nom(p) + " → " + (l?.titre || ""), html: page(nom(p) + " a dit non", "À ta proposition « " + esc(l?.titre || "") + " » (" + esc(l?.prix || "") + " € CC). Une autre idée à lui proposer ?", bouton(ADMIN, "Proposer autre chose")) };
+  }
+  if (type === "logement_propose") {
+    const { data: o } = await sb.from("logements_proposes").select("*").eq("id", id).maybeSingle();
+    if (!o) return null;
+    return {
+      sujet: "[Hive] Logement proposé par " + SOURCE[o.source] + " : " + [o.type, o.ville].filter(Boolean).join(", "),
+      html: page("Logement proposé par " + SOURCE[o.source], o.source === "eleve" ? "Un étudiant quitte son logement : un relais possible pour le suivant." : "", lignes([
+        ["Contact", o.nom + (o.agence ? " · " + o.agence : "")],
+        ["Email", o.email ? '<a href="mailto:' + esc(o.email) + '">' + esc(o.email) + "</a>" : "", true],
+        ["Téléphone", o.telephone ? '<a href="tel:' + esc(o.telephone) + '">' + esc(o.telephone) + "</a>" : "", true],
+        ["Ville", o.ville], ["Adresse", o.adresse], ["Type", o.type], ["Surface", o.surface ? o.surface + " m²" : ""], ["Loyer CC", o.loyer_cc ? o.loyer_cc + " €/mois" : ""],
+        ["Meublé", o.meuble], [o.source === "eleve" ? "Départ le" : "Disponible le", dateFr(o.dispo_le)],
+        ["Propriétaire ou agence", o.contact_proprio], ["Accord pour être contacté", o.source === "eleve" ? (o.proprio_ok ? "oui" : "pas encore") : ""], ["Message", o.message],
+      ]) + bouton(ADMIN + "#offres", "Voir dans l'Espace Hive")),
+    };
+  }
+  if (type === "campus_propose") {
+    const { data: x } = await sb.from("campus").select("*").eq("id", id).maybeSingle();
+    if (!x || x.statut !== "proposé") return null;
+    const { data: p } = x.propose_par ? await sb.from("profils").select("prenom, nom, email").eq("id", x.propose_par).maybeSingle() : { data: null };
+    return { sujet: "[Hive] Campus à valider : " + x.nom, html: page("Nouveau campus proposé", "", lignes([["Campus", x.nom], ["Lieu", x.lieu], ["Proposé par", p ? nom(p) : ""]]) + bouton(ADMIN + "#campus", "Valider dans l'Espace Hive")) };
+  }
+  if (type === "recap") {
+    const hier = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
+    const [att, cand, off, camp, sup] = await Promise.all([
+      sb.from("profils").select("prenom, nom, email, updated_at, motif").eq("statut_compte", "en attente").eq("etape", "en attente"),
+      sb.from("candidatures").select("created_at, profils(prenom, nom, email), logements(titre)").eq("statut", "envoyée").lt("created_at", hier),
+      sb.from("logements_proposes").select("source, ville, type, nom, created_at").eq("statut", "nouveau"),
+      sb.from("campus").select("nom").eq("statut", "proposé"),
+      sb.from("profils").select("prenom, nom, email, suppression_demandee_le").eq("statut_compte", "archivé"),
+    ]);
+    const blocs: string[] = [];
+    function bloc(titre: string, items: string[], ancre: string) { if (items.length) blocs.push('<h2 style="font-size:16px;margin:18px 0 6px">' + esc(titre) + " (" + items.length + ')</h2><ul style="margin:0;padding-left:18px">' + items.map((i) => "<li>" + i + "</li>").join("") + "</ul>" + bouton(ADMIN + "#" + ancre, "Ouvrir", true)); }
+    bloc("Comptes à valider", (att.data || []).map((p: any) => esc(nom(p)) + " · " + esc(MOTIF[p.motif] || "") + " · en attente depuis le " + esc(heureFr(p.updated_at))), "a-valider");
+    bloc("Candidatures sans suite depuis plus de 24 h", (cand.data || []).map((c: any) => esc(nom(c.profils)) + " → " + esc(c.logements?.titre || "") + " · " + esc(heureFr(c.created_at))), "candidatures");
+    bloc("Logements proposés à traiter", (off.data || []).map((o: any) => esc(SOURCE[o.source]) + " · " + esc([o.type, o.ville].filter(Boolean).join(", ")) + " · " + esc(o.nom)), "offres");
+    bloc("Campus à valider", (camp.data || []).map((x: any) => esc(x.nom)), "campus");
+    bloc("Données à effacer (suppression demandée)", (sup.data || []).map((p: any) => esc(nom(p)) + " · demandé le " + esc(heureFr(p.suppression_demandee_le))), "suppressions");
+    if (!blocs.length) return null;
+    return { sujet: "[Hive] Ce qui t'attend ce matin", html: page("Ce qui t'attend ce matin", "Le point quotidien sur ce qui n'a pas encore été traité.", blocs.join("")) };
+  }
+  return null;
+}
+
+Deno.serve(async (req: Request) => {
+  if (req.method !== "POST") return json({ erreur: "methode" }, 405);
+  let b: { type?: string; id?: string };
+  try { b = await req.json(); } catch { return json({ erreur: "requete" }, 400); }
+  const type = String(b?.type || ""), id = String(b?.id || "").slice(0, 64);
+  if (!TYPES.has(type) || !id) return json({ erreur: "parametres" }, 400);
+  const cleBrevo = Deno.env.get("BREVO_API_KEY");
+  if (!cleBrevo) return json({ erreur: "cle_absente" }, 503);
+
+  // Une seule alerte par événement
+  const cle = type + ":" + id;
+  const { data: reserve } = await sb.from("notifications").insert({ cle, type }).select("cle").maybeSingle();
+  if (!reserve) return json({ deja: true });
+
+  const mail = await construire(type, id);
+  if (!mail) { await sb.from("notifications").update({ envoye: false, erreur: "rien à envoyer" }).eq("cle", cle); return json({ rien: true }); }
+  const r = await fetch("https://api.brevo.com/v3/smtp/email", {
+    method: "POST",
+    headers: { "api-key": cleBrevo, "Content-Type": "application/json", Accept: "application/json" },
+    body: JSON.stringify({ sender: EXPEDITEUR, to: [{ email: DESTINATAIRE, name: "Équipe Hive" }], subject: mail.sujet, htmlContent: mail.html, tags: ["hive-alerte", type] }),
+  });
+  if (!r.ok) {
+    const t = await r.text();
+    await sb.from("notifications").delete().eq("cle", cle);
+    return json({ erreur: "brevo", statut: r.status, detail: t.slice(0, 300) }, 502);
+  }
+  await sb.from("notifications").update({ envoye: true }).eq("cle", cle);
+  return json({ envoye: true });
+});
