@@ -1495,12 +1495,6 @@
   }
 
   /* ---------- Espace Hive : comptes, logements proposés, campus, candidatures ---------- */
-  function mailValidation(p) {
-    var site = window.location.href.replace(/[^/]*$/, "");
-    var corps = "Bonjour " + (p.prenom || "") + ",\n\nTon compte Hive est validé : tu as maintenant accès à toutes les annonces, aux adresses et au bouton Postuler.\n\n" +
-      "Connecte-toi ici : " + site + "compte.html\n\nÀ bientôt,\nL'équipe Hive";
-    return "mailto:" + encodeURIComponent(p.email || "") + "?subject=" + encodeURIComponent("Ton compte Hive est validé") + "&body=" + encodeURIComponent(corps);
-  }
   async function pageAdmin(ctx) {
     var c = sb();
     var root = $("#admin");
@@ -1508,7 +1502,6 @@
     var m = ctx.m;
     if (!m.session) { root.innerHTML = '<p class="empty glass">Connecte-toi d\'abord. <a href="compte.html">Me connecter</a></p>'; return; }
     if (!ctx.admin) { root.innerHTML = '<p class="empty glass">Espace réservé à l\'équipe Hive.</p>'; return; }
-    var aPrevenir = {};
     var LIB_SOURCE = { proprietaire: "Propriétaire", agence: "Agence", eleve: "Étudiant qui part" };
     function dateFr(d) { return d ? new Date(String(d).length === 10 ? d + "T12:00:00" : d).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" }) : ""; }
     function dl(lignes) {
@@ -1571,10 +1564,7 @@
             '<details><summary>Voir la fiche complète</summary>' + fiche(p) + "</details>" +
             '<div class="pack__actions"><button type="button" class="btn btn--sm" data-valider="' + p.id + '">Valider</button><button type="button" class="btn btn--ghost btn--sm" data-refuser="' + p.id + '">Refuser</button></div></article>';
         }).join("") : '<p class="sub">Aucun compte en attente.</p>') +
-        (Object.keys(aPrevenir).length ? '<div class="prevenir"><strong>À prévenir par mail</strong>' + Object.keys(aPrevenir).map(function (id) {
-          var p = aPrevenir[id];
-          return '<div class="cand"><span><strong>' + esc(nom(p)) + '</strong><span class="muted">' + esc(p.email) + '</span></span><a class="btn btn--sm" href="' + mailValidation(p) + '" data-prevenu="' + id + '">Écrire le mail</a></div>';
-        }).join("") + "</div>" : "") + "</section>" +
+        '<p class="help">En validant, l\'élève reçoit automatiquement le mail « Ton compte Hive est validé ».</p></section>' +
 
         '<section class="glass card" id="offres"><div class="section-head"><h2>Logements proposés</h2><span class="muted">' + offres.length + "</span></div>" +
         '<p class="help">Propriétaires et agences (page « Proposer un logement ») et étudiants qui quittent leur logement.</p>' +
@@ -1632,7 +1622,7 @@
         '<section class="glass card" id="eleves"><div class="section-head"><h2>Élèves</h2><span class="muted">' + actifs.length + "</span></div>" +
         (actifs.length ? actifs.map(function (p) {
           return '<details class="eleve"><summary><span><strong>' + esc(nom(p)) + '</strong><span class="muted">' + esc([p.statut_compte, (campusDe[p.campus_id] || {}).nom, p.programme].filter(Boolean).join(" · ")) + "</span></span></summary>" +
-            fiche(p) + (p.statut_compte === "validé" && p.email ? '<a class="btn btn--ghost btn--sm" href="' + mailValidation(p) + '">Mail « compte validé »</a>' : "") + "</details>";
+            fiche(p) + "</details>";
         }).join("") : '<p class="sub">Aucun élève inscrit.</p>') + "</section>" +
 
         '<section class="glass card"><h2>Intérêt pour les rubriques à venir</h2><p class="sub">Clics des étudiants sur les rubriques grisées.</p>' +
@@ -1640,8 +1630,6 @@
     }
 
     root.addEventListener("click", async function (e) {
-      var pv = e.target.closest("[data-prevenu]");
-      if (pv) { delete aPrevenir[pv.getAttribute("data-prevenu")]; setTimeout(charger, 300); return; }
       var co = e.target.closest("[data-campus-ok]"), cn = e.target.closest("[data-campus-non]");
       if (co || cn) {
         var cid = (co || cn).getAttribute(co ? "data-campus-ok" : "data-campus-non"), maj = { statut: co ? "validé" : "refusé" };
@@ -1662,8 +1650,7 @@
       var id = (v || r).getAttribute(v ? "data-valider" : "data-refuser");
       var u = await c.from("profils").update({ statut_compte: v ? "validé" : "refusé" }).eq("id", id).select("id, prenom, nom, email").single();
       if (u.error) { toast("Ça n'a pas marché : " + u.error.message); return; }
-      if (v) aPrevenir[id] = u.data;
-      toast(v ? "Compte validé. Pense à prévenir l'élève par mail." : "Compte refusé.");
+      toast(v ? "Compte validé. " + (u.data.prenom || "L'élève") + " reçoit le mail de bienvenue automatiquement." : "Compte refusé.");
       charger();
     });
     root.addEventListener("change", async function (e) {

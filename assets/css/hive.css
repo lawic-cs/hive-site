@@ -727,7 +727,6 @@ button.item { width: 100%; text-align: left; cursor: pointer; color: var(--encre
 .costs--admin div { font-size: 13px; padding: 6px 0; }
 .costs--admin dd { white-space: normal; text-align: right; overflow-wrap: anywhere; }
 .costs--admin a { color: inherit; }
-.prevenir { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; padding-top: 12px; border-top: 1px solid rgba(90, 86, 79, 0.15); }
 .costs--recap dd { white-space: normal; text-align: right; overflow-wrap: anywhere; }
 
 /* Cartes de logement en colonne aussi sur téléphone : la photo en grand, le texte dessous */

@@ -8,7 +8,9 @@ const EXPEDITEUR = { name: "Hive", email: "loic.mellifere@outlook.fr" };
 const SITE = "https://lawic-cs.github.io/hive-site/";
 const ADMIN = SITE + "admin.html";
 const METIERS_LISTES = ["M&A", "Trading"];
-const TYPES = new Set(["compte_cree", "inscription_terminee", "suppression", "dossier_complete", "candidature", "proposition_non", "logement_propose", "campus_propose", "recap"]);
+const TYPES = new Set(["compte_cree", "inscription_terminee", "suppression", "dossier_complete", "candidature", "proposition_non", "logement_propose", "campus_propose", "recap", "compte_valide", "candidature_recue"]);
+// Mails envoyés à l'étudiant (les autres vont à l'équipe)
+const POUR_ETUDIANT = new Set(["compte_valide", "candidature_recue"]);
 
 const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
 
@@ -29,11 +31,18 @@ function bouton(href: string, txt: string, clair = false) {
     (clair ? "border:1px solid #3b2f27;color:#3b2f27" : "background:#3b2f27;color:#fff") + '">' + esc(txt) + "</a>";
 }
 function lien(href: string | null | undefined, txt: string) { return href ? '<a href="' + esc(href) + '">' + esc(txt) + "</a>" : ""; }
-function page(titre: string, intro: string, corps: string) {
+function page(titre: string, intro: string, corps: string, email?: string | null) {
   return '<div style="font-family:Arial,Helvetica,sans-serif;max-width:600px;margin:0 auto;padding:20px;color:#1f1b17">' +
     '<div style="font-size:12px;letter-spacing:.08em;color:#8a8178;text-transform:uppercase">Hive · alerte équipe</div>' +
+    (email ? '<p style="margin:8px 0 0;font-size:17px;font-weight:700"><a href="mailto:' + esc(email) + '" style="color:#3b2f27">' + esc(email) + "</a></p>" : "") +
     '<h1 style="font-size:20px;margin:6px 0 4px">' + esc(titre) + "</h1>" + (intro ? '<p style="margin:0 0 14px;color:#4b443d">' + intro + "</p>" : "") + corps +
     '<p style="margin-top:22px;font-size:12px;color:#8a8178">Envoyé automatiquement par le site Hive. Espace Hive : <a href="' + ADMIN + '">' + ADMIN + "</a></p></div>";
+}
+function pageEtudiant(titre: string, corps: string) {
+  return '<div style="font-family:Arial,Helvetica,sans-serif;max-width:600px;margin:0 auto;padding:20px;color:#1f1b17;font-size:15px;line-height:1.5">' +
+    '<div style="font-size:13px;letter-spacing:.12em;color:#8a8178;font-weight:700">HIVE</div>' +
+    '<h1 style="font-size:21px;margin:8px 0 12px">' + esc(titre) + "</h1>" + corps +
+    '<p style="margin-top:24px;font-size:12px;color:#8a8178">Tu reçois ce mail parce que tu as un compte sur Hive. Une question ? Réponds simplement à ce mail.</p></div>';
 }
 async function campusNom(id?: string | null) {
   if (!id) return "";
@@ -55,17 +64,25 @@ function ficheEtudiant(p: any, campus: string) {
   ]);
 }
 
-async function construire(type: string, id: string): Promise<{ sujet: string; html: string } | null> {
-  if (["compte_cree", "inscription_terminee", "suppression", "dossier_complete"].includes(type)) {
+async function construire(type: string, id: string): Promise<{ sujet: string; html: string; a?: string; email?: string } | null> {
+  if (["compte_cree", "inscription_terminee", "suppression", "dossier_complete", "compte_valide"].includes(type)) {
     const { data: p } = await sb.from("profils").select("*").eq("id", id).maybeSingle();
     if (!p) return null;
     const campus = await campusNom(p.campus_id);
-    if (type === "compte_cree") return { sujet: "[Hive] Nouveau compte : " + p.email, html: page("Nouveau compte créé", "Quelqu'un vient de créer son compte. L'inscription n'est pas encore terminée.", lignes([["Email", p.email], ["Créé le", heureFr(p.created_at)]]) + bouton(ADMIN + "#eleves", "Voir dans l'Espace Hive")) };
-    if (type === "inscription_terminee") return { sujet: "[Hive] À valider : " + nom(p) + (p.motif ? " (" + (MOTIF[p.motif] || p.motif) + ")" : ""), html: page("Inscription terminée : " + nom(p), "Le site lui a promis un accès sous 24 h.", ficheEtudiant(p, campus) + "<p>" + bouton(ADMIN + "#a-valider", "Valider dans l'Espace Hive") + "</p>") };
-    if (type === "suppression") return { sujet: "[Hive] Demande de suppression : " + nom(p), html: page("Demande de suppression de compte", "Le compte est déjà désactivé. Les données sont à effacer dans le mois (Supabase, Authentication, Users).", lignes([["Étudiant", nom(p)], ["Email", p.email], ["Demandé le", heureFr(p.suppression_demandee_le)]])) };
-    return { sujet: "[Hive] Dossier complété : " + nom(p), html: page("Dossier complété : " + nom(p), "Son lien DossierFacile vient d'être ajouté.", ficheEtudiant(p, campus) + bouton(ADMIN + "#eleves", "Voir dans l'Espace Hive")) };
+    if (type === "compte_cree") return { sujet: "[Hive] " + p.email + " · nouveau compte", html: page("Nouveau compte créé", "Quelqu'un vient de créer son compte. L'inscription n'est pas encore terminée.", lignes([["Créé le", heureFr(p.created_at)]]) + bouton(ADMIN + "#eleves", "Voir dans l'Espace Hive"), p.email) };
+    if (type === "inscription_terminee") return { sujet: "[Hive] À valider : " + nom(p) + (p.motif ? " (" + (MOTIF[p.motif] || p.motif) + ")" : ""), html: page("Inscription terminée : " + nom(p), "Le site lui a promis un accès sous 24 h.", ficheEtudiant(p, campus) + "<p>" + bouton(ADMIN + "#a-valider", "Valider dans l'Espace Hive") + "</p>", p.email) };
+    if (type === "suppression") return { sujet: "[Hive] Demande de suppression : " + nom(p), html: page("Demande de suppression de compte", "Le compte est déjà désactivé. Les données sont à effacer dans le mois (Supabase, Authentication, Users).", lignes([["Étudiant", nom(p)], ["Demandé le", heureFr(p.suppression_demandee_le)]]), p.email) };
+    if (type === "compte_valide") {
+      if (!p.email || p.statut_compte !== "validé") return null;
+      const parcours = p.motif === "parcours";
+      return { a: p.email, sujet: "Ton compte Hive est validé", html: pageEtudiant("Bienvenue sur Hive, " + (p.prenom || "") + " !",
+        "<p>Ton compte est validé. " + (parcours ? "Ton parcours t'attend, et tu as aussi accès à toutes les annonces de logement si tu en as besoin." : "Tu as maintenant accès à toutes les annonces, avec les adresses, les photos et le bouton Postuler.") + "</p>" +
+        (!parcours && !p.dossier_lien ? "<p>Pense à compléter ton dossier (garantie et lien DossierFacile) : les agences étudient d'abord les dossiers complets.</p>" : "") +
+        "<p>" + bouton(parcours ? SITE + "parcours.html" : SITE + "index.html", parcours ? "Voir mon parcours" : "Voir les logements") + "</p>") };
+    }
+    return { sujet: "[Hive] Dossier complété : " + nom(p), html: page("Dossier complété : " + nom(p), "Son lien DossierFacile vient d'être ajouté.", ficheEtudiant(p, campus) + bouton(ADMIN + "#eleves", "Voir dans l'Espace Hive"), p.email) };
   }
-  if (type === "candidature") {
+  if (type === "candidature" || type === "candidature_recue") {
     const { data: c } = await sb.from("candidatures").select("*").eq("id", id).maybeSingle();
     if (!c) return null;
     const [{ data: p }, { data: l }] = await Promise.all([
@@ -73,6 +90,15 @@ async function construire(type: string, id: string): Promise<{ sujet: string; ht
       sb.from("logements").select("id, titre, prix, agence, agence_email, ref, lien, arrondissement").eq("id", c.logement_id).maybeSingle(),
     ]);
     if (!p || !l) return null;
+    if (type === "candidature_recue") {
+      if (!p.email) return null;
+      const visite = c.type === "visite";
+      return { a: p.email, sujet: (visite ? "Ta demande de visite pour " : "Ta candidature pour ") + l.titre + " est bien reçue", html: pageEtudiant((visite ? "Demande de visite reçue" : "Candidature reçue") + ", " + (p.prenom || "") + " !",
+        "<p>Hive a bien reçu ta " + (visite ? "demande de visite" : "candidature") + " pour <strong>« " + esc(l.titre) + " »</strong> (" + esc(l.prix) + " € par mois charges comprises" + (l.arrondissement ? ", " + esc(l.arrondissement) : "") + ").</p>" +
+        "<p>Prochaine étape : Hive présente ton dossier " + (l.agence ? "à " + esc(l.agence) : "au propriétaire") + " et revient vers toi rapidement, en général sous 48 h.</p>" +
+        (!p.dossier_lien ? '<p style="padding:10px 12px;border:1px solid #d9782d;border-radius:10px">Ton dossier n\'est pas encore complet : ajoute ta garantie et ton lien DossierFacile pour que l\'agence puisse étudier ta candidature.</p>' : "") +
+        "<p>" + bouton(SITE + "compte.html", p.dossier_lien ? "Suivre ma candidature" : "Compléter mon dossier") + "</p>") };
+    }
     const campus = await campusNom(p.campus_id);
     const resume = "Bonjour,\n\nJe vous présente " + nom(p) + ", étudiant" + (p.programme ? " en " + p.programme : "") + (campus ? " (" + campus.replace(" (à valider)", "") + ")" : "") +
       ", intéressé par votre annonce « " + l.titre + " »" + (l.ref ? " (réf. " + l.ref + ")" : "") + ".\n\n" +
@@ -84,18 +110,19 @@ async function construire(type: string, id: string): Promise<{ sujet: string; ht
     const transmettre = l.agence_email ? "mailto:" + l.agence_email + "?subject=" + encodeURIComponent("Candidature pour " + l.titre + (l.ref ? " (réf. " + l.ref + ")" : "") + " - " + nom(p)) + "&body=" + encodeURIComponent(resume) : "";
     return {
       sujet: "[Hive] " + (c.type === "visite" ? "Demande de visite" : "Candidature") + " : " + nom(p) + " → " + l.titre,
+      email: p.email,
       html: page((c.type === "visite" ? "Demande de visite" : "Nouvelle candidature") + " : " + nom(p), "Pour « " + esc(l.titre) + " » · " + esc(l.prix) + " € CC · " + esc(l.arrondissement || "") + " · " + esc(l.agence || "particulier") + (l.ref ? " · réf. " + esc(l.ref) : "") + (l.lien ? " · " + lien(l.lien, "annonce") : ""),
         (c.message ? '<p style="padding:10px 12px;background:#f3eee8;border-radius:10px;margin:0 0 12px">« ' + esc(c.message) + " »</p>" : "") +
         (c.disponibilites ? "<p>Disponibilités : " + esc(c.disponibilites) + "</p>" : "") + ficheEtudiant(p, campus) +
         (!p.dossier_lien ? '<p style="color:#b45309"><strong>Dossier incomplet :</strong> pas encore de lien DossierFacile.</p>' : "") +
-        "<p>" + (transmettre ? bouton(transmettre, "Transmettre à " + (l.agence || "l'agence")) : "") + bouton(ADMIN + "#candidatures", "Suivre dans l'Espace Hive", !!transmettre) + "</p>"),
+        "<p>" + (transmettre ? bouton(transmettre, "Transmettre à " + (l.agence || "l'agence")) : "") + bouton(ADMIN + "#candidatures", "Suivre dans l'Espace Hive", !!transmettre) + "</p>", p.email),
     };
   }
   if (type === "proposition_non") {
     const { data: x } = await sb.from("propositions").select("*").eq("id", id).maybeSingle();
     if (!x) return null;
     const [{ data: p }, { data: l }] = await Promise.all([sb.from("profils").select("*").eq("id", x.user_id).maybeSingle(), sb.from("logements").select("titre, prix").eq("id", x.logement_id).maybeSingle()]);
-    return { sujet: "[Hive] Non à ta proposition : " + nom(p) + " → " + (l?.titre || ""), html: page(nom(p) + " a dit non", "À ta proposition « " + esc(l?.titre || "") + " » (" + esc(l?.prix || "") + " € CC). Une autre idée à lui proposer ?", bouton(ADMIN, "Proposer autre chose")) };
+    return { sujet: "[Hive] Non à ta proposition : " + nom(p) + " → " + (l?.titre || ""), html: page(nom(p) + " a dit non", "À ta proposition « " + esc(l?.titre || "") + " » (" + esc(l?.prix || "") + " € CC). Une autre idée à lui proposer ?", bouton(ADMIN, "Proposer autre chose"), p?.email) };
   }
   if (type === "logement_propose") {
     const { data: o } = await sb.from("logements_proposes").select("*").eq("id", id).maybeSingle();
@@ -109,14 +136,14 @@ async function construire(type: string, id: string): Promise<{ sujet: string; ht
         ["Ville", o.ville], ["Adresse", o.adresse], ["Type", o.type], ["Surface", o.surface ? o.surface + " m²" : ""], ["Loyer CC", o.loyer_cc ? o.loyer_cc + " €/mois" : ""],
         ["Meublé", o.meuble], [o.source === "eleve" ? "Départ le" : "Disponible le", dateFr(o.dispo_le)],
         ["Propriétaire ou agence", o.contact_proprio], ["Accord pour être contacté", o.source === "eleve" ? (o.proprio_ok ? "oui" : "pas encore") : ""], ["Message", o.message],
-      ]) + bouton(ADMIN + "#offres", "Voir dans l'Espace Hive")),
+      ]) + bouton(ADMIN + "#offres", "Voir dans l'Espace Hive"), o.email),
     };
   }
   if (type === "campus_propose") {
     const { data: x } = await sb.from("campus").select("*").eq("id", id).maybeSingle();
     if (!x || x.statut !== "proposé") return null;
     const { data: p } = x.propose_par ? await sb.from("profils").select("prenom, nom, email").eq("id", x.propose_par).maybeSingle() : { data: null };
-    return { sujet: "[Hive] Campus à valider : " + x.nom, html: page("Nouveau campus proposé", "", lignes([["Campus", x.nom], ["Lieu", x.lieu], ["Proposé par", p ? nom(p) : ""]]) + bouton(ADMIN + "#campus", "Valider dans l'Espace Hive")) };
+    return { sujet: "[Hive] Campus à valider : " + x.nom, html: page("Nouveau campus proposé", "", lignes([["Campus", x.nom], ["Lieu", x.lieu], ["Proposé par", p ? nom(p) : ""]]) + bouton(ADMIN + "#campus", "Valider dans l'Espace Hive"), p?.email) };
   }
   if (type === "recap") {
     const hier = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
@@ -159,7 +186,12 @@ Deno.serve(async (req: Request) => {
   const r = await fetch("https://api.brevo.com/v3/smtp/email", {
     method: "POST",
     headers: { "api-key": cleBrevo, "Content-Type": "application/json", Accept: "application/json" },
-    body: JSON.stringify({ sender: EXPEDITEUR, to: [{ email: DESTINATAIRE, name: "Équipe Hive" }], subject: mail.sujet, htmlContent: mail.html, tags: ["hive-alerte", type] }),
+    body: JSON.stringify({
+      sender: EXPEDITEUR,
+      to: [POUR_ETUDIANT.has(type) && mail.a ? { email: mail.a } : { email: DESTINATAIRE, name: "Équipe Hive" }],
+      replyTo: { email: DESTINATAIRE, name: "Hive" },
+      subject: mail.sujet, htmlContent: mail.html, tags: [POUR_ETUDIANT.has(type) ? "hive-etudiant" : "hive-alerte", type],
+    }),
   });
   if (!r.ok) {
     const t = await r.text();
