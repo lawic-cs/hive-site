@@ -1045,7 +1045,82 @@
 
   /* ---------- Compte élève : inscription, critères, dossier, parcours, attente, mon espace ---------- */
   var MOTIFS = [["logement", "Je cherche un logement", "Annonces vérifiées, dossier, candidature"], ["parcours", "Je prépare mon parcours", "Stages, formations, premier emploi"], ["les deux", "Les deux", "Logement et parcours, au même endroit"]];
-  var METIERS_LISTES = { "M&A": "ma", "Trading": "trading" };
+  /* ---------- Métiers : base théorique (carriere.js) ; seule la track M&A est fonctionnelle ---------- */
+  var CARR = D.carriere || { familles: [], groupes: [], ecoles: {}, alias: {} };
+  var POSTES = {}, POSTE_PAR_LIBELLE = {};
+  CARR.familles.forEach(function (fa) {
+    fa.postes.forEach(function (x) {
+      var po = { id: x[0], libelle: x[1], moments: String(x[2]).split(",").map(function (v) { return v.trim(); }), voies: x[3] || null, famille: fa };
+      POSTES[po.id] = po;
+      POSTE_PAR_LIBELLE[norm(po.libelle)] = po;
+    });
+  });
+  function posteDe(metier) {
+    if (!metier) return null;
+    var a = CARR.alias && CARR.alias[metier];
+    return (a && POSTES[a]) || POSTES[metier] || POSTE_PAR_LIBELLE[norm(metier)] || null;
+  }
+  function motsEcole(t) { return " " + norm(t || "").replace(/[^a-z0-9]+/g, " ").trim() + " "; }
+  /* Règle du 30/11 : une école susceptible d'appartenir à un groupe y est classée */
+  function groupeEcole(cp) {
+    var n = motsEcole(cp && cp.nom);
+    for (var i = 0; i < CARR.groupes.length; i++) {
+      var g = CARR.groupes[i][0];
+      if ((CARR.ecoles[g] || []).some(function (k) { return n.indexOf(motsEcole(k)) !== -1; })) return g;
+    }
+    return CARR.groupeDefaut || "top20";
+  }
+  function libGroupe(g) { var x = CARR.groupes.filter(function (y) { return y[0] === g; })[0]; return x ? x[1] : g; }
+  var ORDRE_ETAPES = { L3: 0, M1: 1, C1: 2, C2: 3, M2: 4, CDI: 5, "1-3": 6, "—": 7 };
+  var MOMENT_TXT = { L3: "dès le stage de L3", M1: "dès le M1", C1: "dès la césure P1", C2: "à la césure P2", M2: "au stage de fin d'études", CDI: "au premier emploi", "1-3": "après 1 à 3 ans d'expérience", "—": "hors parcours classique" };
+  function momentPour(po, g) { var i = CARR.groupes.map(function (x) { return x[0]; }).indexOf(g); return po.moments[i < 0 ? 2 : i] || "—"; }
+  function accesTxt(code, g) { return (code === "—" ? "Très atypique" : "Réaliste " + MOMENT_TXT[code]) + " depuis une école du " + libGroupe(g); }
+  function niveauDe(code) { var k = ORDRE_ETAPES[code]; return k === undefined || k >= 4 ? "Très ambitieux" : (k === 3 ? "Ambitieux" : "Accessible"); }
+  /* Parcours généré pour un poste sans track écrite à la main : même forme que parcours.metiers.ma */
+  function trackTheorique(po, g) {
+    var fa = po.famille, N = po.libelle, code = momentPour(po, g), A = ORDRE_ETAPES[code] === undefined ? 7 : ORDRE_ETAPES[code];
+    var V = (po.voies || []).concat(fa.voies || []).filter(function (v, i, arr) { return v && v !== N && arr.indexOf(v) === i; }).slice(0, 4);
+    while (V.length < 3) V.push(V.length ? V[V.length - 1] : "Stage dans le domaine");
+    var haut = N + " · structure très sélective";
+    function opts(k) {
+      if (k >= A) return [[haut, "Les structures les plus sélectives du métier."], [N, k === A ? "Le moment où ce poste devient réaliste depuis ton école." : "Rester dans le métier et monter en gamme."], [V[0], "Une voie plus sûre, avec passerelle vers ce poste."]];
+      if (k === A - 1) return [[N, "Tenter directement : sélectif à ce stade."], [V[0], "Recommandé : la voie d'accès qui prépare ce poste."], [V[1], "Pour sécuriser une expérience dans le bon domaine."]];
+      return [[V[0], "La meilleure voie d'accès à ce stade."], [V[1], "Recommandé : une expérience utile pour la suite."], [V[2], "Pour sécuriser une première expérience."]];
+    }
+    var emploi = A <= 5 ? [[haut, "Les recrutements les plus disputés."], [N, "Ton objectif de premier emploi."], [V[0], "Repli, avec passerelle possible vers ce poste."]]
+      : [[N, A === 6 ? "Recrutement direct rare depuis ton école." : "Parcours très atypique depuis ton école."], [V[0], A === 6 ? "Recommandé : un premier poste qui y mène après 1 à 3 ans." : "Recommandé : un premier poste dans le domaine."], [V[1], "Pour sécuriser un premier emploi."]];
+    var p1 = opts(2), r = fa.ressources || {}, comp = fa.competences || [];
+    return {
+      theorique: true, poste: po, groupe: g, moment: code, niveau: niveauDe(code),
+      nom: N, titre: N, repli: V[0], salaire: null,
+      echelle: [["v2", V[2], "Voie d'accès"], ["v1", V[1], "Voie d'accès"], ["v0", V[0], "La voie d'accès la plus directe"], ["cible", N, accesTxt(code, g)]],
+      cibleEchelle: "cible",
+      options: { p1: { avecExp: p1, sansExp: p1 }, p2: opts(3), fe: opts(4), emploi: emploi },
+      utiles: {},
+      manque: comp,
+      objectifs: [
+        ["t-cv", "Mettre mon CV au standard du secteur", "Une page, expériences chiffrées", "M1"],
+        ["t-reseau", "Contacter 5 anciens de mon école dans ce métier", "Comprendre le poste et ses recrutements", "M1"],
+        ["t-cibles", "Lister 20 structures à viser pour ma césure P1", "Cible recommandée : " + p1[1][0], "M1"],
+        ["t-competences", "Travailler : " + comp.slice(0, 2).join(", "), "Les bases attendues en entretien", "M1"],
+        ["t-livre", "Lire " + (r.livre || "le livre de référence du secteur"), "Le livre de référence du secteur", "M1"],
+        ["t-formation", "Suivre " + (r.fr || "une formation reconnue"), "Formation française reconnue", "M1"],
+        ["t-candid", "Envoyer 15 candidatures de césure P1", "Vers : " + p1[1][0], "M1"],
+        ["t-certif", "Préparer " + (r.intl || "une certification reconnue"), "Pour te différencier", "Césure"]
+      ],
+      dates: []
+    };
+  }
+  /* Track d'un poste : M&A = track écrite à la main (fonctionnelle) ; autres postes = track théorique */
+  function trackPour(posteId, g) {
+    var po = POSTES[posteId];
+    if (!po || po.famille.fonctionnel) {
+      var ma = D.parcours.metiers.ma;
+      return Object.assign({}, ma, { titre: po ? po.libelle : ma.titre, poste: po || POSTES["ma-mid"] || null, fonctionnel: true });
+    }
+    return trackTheorique(po, g);
+  }
+  function pourTrack(t) { return t && t.theorique ? "pour " + t.nom : "en M&A"; }
   function etapesDe(p) { var m = p.motif || "les deux"; return m === "logement" ? ["criteres", "dossier"] : (m === "parcours" ? ["parcours"] : ["criteres", "dossier", "parcours"]); }
   function etapeFaite(p, e) {
     if (e === "criteres") return !!(p.budget_max && p.date_entree);
@@ -1073,7 +1148,6 @@
     return { pct: Math.round(faits / parts.length * 100), manque: parts.filter(function (x) { return !x[2]; }) };
   }
   var AMELIORATIONS = ["Moins cher", "Plus grand", "Plus proche du campus", "Mieux équipé", "Plus calme"];
-  var METIERS = ["M&A", "Trading", "Audit", "Transaction Services", "Conseil", "Marketing", "Autre"];
 
   function champ(label, html, cls) { return '<label class="field-l' + (cls ? " " + cls : "") + '">' + label + html + "</label>"; }
   function val(v) { return v === null || v === undefined ? "" : ' value="' + esc(v) + '"'; }
@@ -1170,24 +1244,35 @@
     return { garantie: f.garantie.value || null, visale_visa: f.garantie.value === "Visale" ? (f.visale_visa.value || null) : null,
       dossier_lien: f.dossier_lien.value.trim() || null, premiere_location: f.premiere_location.checked };
   }
+  function selectPostes(fam, cur) {
+    var fa = CARR.familles.filter(function (x) { return x.id === fam; })[0];
+    return '<select name="metier_vise"' + (fa ? " required" : "") + '><option value="">Choisir</option>' + (fa ? fa.postes.map(function (x) {
+      return '<option value="' + esc(x[0]) + '"' + (cur === x[0] ? " selected" : "") + ">" + esc(x[1]) + "</option>";
+    }).join("") : "") + "</select>";
+  }
   function formParcours(p) {
-    var mv = p.metier_vise || "";
-    var autre = mv !== "" && (mv === "Autre" || METIERS.indexOf(mv) === -1);
+    var mv = p.metier_vise || "", pv = posteDe(mv), autre = mv !== "" && !pv;
+    var fam = pv ? pv.famille.id : (autre ? "autre" : "");
     return '<p class="sub">Hive construit ta track sur mesure à partir de ton objectif et de ton LinkedIn : stages, formations et étapes, période par période.</p>' +
       '<div class="form-grid">' +
-      champ("Métier visé à la sortie de l'école *", sel("metier_vise", METIERS, autre ? "Autre" : mv, "Choisir").replace("<select", "<select required")) +
-      champ("Ton profil LinkedIn *", '<input name="linkedin_url" type="url" required maxlength="300" placeholder="https://www.linkedin.com/in/..."' + val(p.linkedin_url) + ">") +
+      champ("Domaine visé *", '<select name="domaine" required><option value="">Choisir</option>' + CARR.familles.map(function (fa) {
+        return '<option value="' + fa.id + '"' + (fam === fa.id ? " selected" : "") + ">" + esc(fa.nom) + "</option>";
+      }).join("") + '<option value="autre"' + (fam === "autre" ? " selected" : "") + ">Autre domaine</option></select>") +
+      '<div data-poste' + (fam && fam !== "autre" ? "" : " hidden") + ">" + champ("Poste visé à la sortie de l'école *", selectPostes(fam, pv ? pv.id : "")) + "</div>" +
       "</div>" +
-      '<div class="stack-sm" data-metier-autre' + (autre ? "" : " hidden") + ">" +
-      champ("Quel métier vises-tu à la sortie de l'école ? *", '<input name="metier_autre" maxlength="80" placeholder="Ex. Private equity, contrôle de gestion"' + (autre ? " required" : "") + val(autre && mv !== "Autre" ? mv : null) + ">") +
-      '<p class="help">Le métier de ton premier emploi après le diplôme, pas celui de ton prochain stage.</p></div>' +
+      '<div class="stack-sm" data-metier-autre' + (fam === "autre" ? "" : " hidden") + ">" +
+      champ("Quel métier vises-tu à la sortie de l'école ? *", '<input name="metier_autre" maxlength="80" placeholder="Ex. juriste d\'affaires, chef de projet événementiel"' + (fam === "autre" ? " required" : "") + val(autre ? mv : null) + ">") + "</div>" +
+      '<p class="help">Le métier de ton premier emploi après le diplôme, pas celui de ton prochain stage. Seul le parcours M&A est complet aujourd\'hui ; pour les autres postes, Hive te montre un parcours théorique qu\'elle ajuste avec toi.</p>' +
+      champ("Ton profil LinkedIn *", '<input name="linkedin_url" type="url" required maxlength="300" placeholder="https://www.linkedin.com/in/..."' + val(p.linkedin_url) + ">") +
       champ("Ton objectif en une phrase", '<textarea name="objectif" maxlength="500" placeholder="Ex. un stage de césure en M&A small cap à Paris en juillet 2027">' + esc(p.objectif || "") + "</textarea>") +
       zoneDictee();
   }
   function lireParcours(f) {
-    var mv = f.metier_vise.value === "Autre" ? f.metier_autre.value.trim() : f.metier_vise.value;
+    var dom = f.domaine.value;
+    var mv = dom === "autre" ? f.metier_autre.value.trim() : ((POSTES[f.metier_vise.value] || {}).libelle || "");
     return { metier_vise: mv || null, linkedin_url: f.linkedin_url.value.trim() || null, objectif: f.objectif.value.trim() || null };
   }
+
   /* Dictée vocale : bouton « Dicter » sous chaque champ de texte long (reconnaissance vocale du navigateur) */
   var SR_DICTEE = window.SpeechRecognition || window.webkitSpeechRecognition;
   function zoneDictee() {
@@ -1367,9 +1452,11 @@
           if (ca) { ca.hidden = !autreC; f.campus_nom.required = autreC; f.campus_lieu.required = autreC; if (autreC) f.campus_nom.focus(); }
         }
         if (e.target.name === "garantie") { var vz = f.querySelector("[data-visale]"); if (vz) vz.hidden = e.target.value !== "Visale"; }
-        if (e.target.name === "metier_vise") {
-          var ma = f.querySelector("[data-metier-autre]"), estAutre = e.target.value === "Autre";
-          if (ma) { ma.hidden = !estAutre; f.metier_autre.required = estAutre; if (estAutre) f.metier_autre.focus(); }
+        if (e.target.name === "domaine") {
+          var dv = e.target.value, estAutre = dv === "autre", zp = f.querySelector("[data-poste]"), ma = f.querySelector("[data-metier-autre]");
+          if (zp) { zp.innerHTML = champ("Poste visé à la sortie de l'école *", selectPostes(estAutre ? "" : dv, "")); zp.hidden = !dv || estAutre; }
+          if (ma) { ma.hidden = !estAutre; f.metier_autre.required = estAutre; }
+          if (estAutre) f.metier_autre.focus(); else if (dv && f.metier_vise) f.metier_vise.focus();
         }
       });
       var r = f.querySelector("[data-retour]");
@@ -1712,10 +1799,10 @@
 
         '<section class="glass card" id="a-valider"><div class="section-head"><h2>Comptes à valider</h2><span class="muted">' + attente.length + "</span></div>" +
         (attente.length ? attente.map(function (p) {
-          var nonListe = p.metier_vise && !METIERS_LISTES[p.metier_vise];
+          var pvA = posteDe(p.metier_vise), nonListe = p.metier_vise && !pvA;
           return '<article class="admin-row admin-row--col"><div><strong>' + esc(nom(p)) + '</strong><span class="muted">' + esc([p.email, p.programme, (campusDe[p.campus_id] || {}).nom].filter(Boolean).join(" · ")) + "</span>" +
             '<span class="tags-ligne"><span class="tag">' + esc(({ logement: "Logement", parcours: "Parcours", "les deux": "Logement et parcours" })[p.motif] || "Motif non précisé") + "</span>" +
-            (nonListe ? '<span class="tag tag--alerte">Parcours à créer : ' + esc(p.metier_vise) + "</span>" : "") + (dossierIncomplet(p) ? '<span class="tag tag--alerte">Dossier incomplet</span>' : "") + "</span></div>" +
+            (nonListe ? '<span class="tag tag--alerte">Parcours à créer : ' + esc(p.metier_vise) + "</span>" : (pvA && !pvA.famille.fonctionnel ? '<span class="tag">Parcours théorique</span>' : "")) + (dossierIncomplet(p) ? '<span class="tag tag--alerte">Dossier incomplet</span>' : "") + "</span></div>" +
             '<details><summary>Voir la fiche complète</summary>' + fiche(p) + "</details>" +
             '<div class="pack__actions"><button type="button" class="btn btn--sm" data-valider="' + p.id + '">Valider</button><button type="button" class="btn btn--ghost btn--sm" data-refuser="' + p.id + '">Refuser</button></div></article>';
         }).join("") : '<p class="sub">Aucun compte en attente.</p>') +
@@ -2047,32 +2134,58 @@
   }
 
   /* ---------- Parcours : de l'entrée à KEDGE au premier emploi ---------- */
-  function metierCourant() { return store.get("parcours.metier", D.parcours.metier); }
-  function enMetier(id) { return id === "ma" ? "en M&A" : "en trading"; }
+  /* Poste suivi dans Mon parcours : le choix fait sur la page, sinon le métier visé du profil, sinon la démo M&A */
+  function posteCourant(pr) {
+    if (pr && pr.metier_vise && store.get("parcours.depuis", null) !== pr.metier_vise) {
+      var pv = posteDe(pr.metier_vise);
+      store.set("parcours.depuis", pr.metier_vise);
+      store.set("parcours.poste", pv ? pv.id : null);
+    }
+    var id = store.get("parcours.poste", null);
+    if (id && POSTES[id]) return id;
+    var ancien = store.get("parcours.metier", null);
+    return ancien === "trading" ? "trading" : "ma-mid";
+  }
+  function metierCourant() { var po = POSTES[posteCourant(null)]; return po ? po.id : "ma-mid"; }
 
   function pageParcours(ctx) {
     var P = D.parcours;
     var pr = ctx && ctx.m && ctx.m.profil;
-    if (pr && pr.metier_vise) {
-      var cle = METIERS_LISTES[pr.metier_vise];
-      if (cle && !store.get("parcours.metier", null)) store.set("parcours.metier", cle);
-      if (!cle) {
-        var head = $(".page-head");
-        if (head) head.insertAdjacentHTML("afterend", '<section class="glass card demo-bandeau"><span class="bubble">' + svg("hourglass", 22) + "</span>" +
-          "<div><strong>Ton parcours « " + esc(pr.metier_vise) + " » arrive bientôt</strong>" +
-          '<span class="muted">L\'équipe Hive le prépare avec toi. En attendant, voici une version démo pour découvrir comment ça marche.</span></div>' +
-          '<span class="soon-tag">Démo</span></section>');
-        track("parcours_demo");
-      }
-    }
+    var groupe = groupeEcole(ctx && (ctx.campus || ctx.campusVu));
+    var inconnu = pr && pr.metier_vise && !posteDe(pr.metier_vise) ? pr.metier_vise : null;
     var st = {
-      metier: metierCourant(),
+      poste: posteCourant(pr),
       entree: store.get("parcours.entree", P.entree),
       choix: store.get("parcours.choix", {}),
       sel: "p1"
     };
+    st.track = trackPour(st.poste, groupe);
+    st.metier = st.track.theorique ? st.poste : "ma";
 
-    function M() { return P.metiers[st.metier]; }
+    /* Bandeau : parcours théorique (à ajuster) ou métier pas encore dans la base (démo M&A) */
+    function renderBandeau() {
+      var b = $("#bandeau-parcours");
+      if (!b) {
+        var head = $(".page-head");
+        if (!head) return;
+        head.insertAdjacentHTML("afterend", '<section class="glass card demo-bandeau" id="bandeau-parcours"></section>');
+        b = $("#bandeau-parcours");
+      }
+      var t = st.track;
+      if (inconnu && st.poste === posteCourant(null) && !store.get("parcours.poste", null)) {
+        b.innerHTML = '<span class="bubble">' + svg("hourglass", 22) + "</span><div><strong>Ton parcours « " + esc(inconnu) + " » arrive bientôt</strong>" +
+          '<span class="muted">L\'équipe Hive le prépare avec toi. En attendant, voici le parcours M&A pour découvrir comment ça marche.</span></div><span class="soon-tag">Démo</span>';
+        b.hidden = false;
+      } else if (t.theorique) {
+        b.innerHTML = '<span class="bubble">' + svg("info", 22) + "</span><div><strong>Parcours théorique, à ajuster</strong>" +
+          '<span class="muted">Calculé à partir de la base Hive pour une école du ' + esc(libGroupe(groupe)) + ". Seul le parcours M&A est complet aujourd\'hui : l\'équipe Hive affine celui-ci avec toi.</span></div><span class=\"soon-tag\">Théorique</span>";
+        b.hidden = false;
+      } else {
+        b.hidden = true;
+      }
+    }
+
+    function M() { return st.track; }
     function experiences() { return st.entree === "L3" ? P.experiences : []; }
     function acquis() {
       var out = [];
@@ -2097,6 +2210,7 @@
     }
     function choix(pid) {
       var c = (st.choix[st.metier] || {})[pid];
+      if (c !== undefined && !options(pid)[c]) c = undefined;
       return c === undefined ? 1 : c;
     }
     function setChoix(pid, i) {
@@ -2111,7 +2225,9 @@
     function renderHead() {
       $("#eyebrow-metier").textContent = "Mon orientation · " + M().nom;
       $("#metier").textContent = M().titre;
-      $("#detail").textContent = "Repli : " + M().repli + (M().salaire ? " · " + M().salaire : "");
+      $("#detail").textContent = M().theorique
+        ? accesTxt(M().moment, M().groupe) + " · " + M().niveau + " · Repli : " + M().repli
+        : "Repli : " + M().repli + (M().salaire ? " · " + M().salaire : "");
       var total = experiences().length + periodes().length;
       var next = periodes()[0];
       $("#stats").innerHTML =
@@ -2179,7 +2295,7 @@
 
     function renderEchelle() {
       var fam = experiences().map(function (e) { return e.famille; });
-      $("#echelle-titre").textContent = "L'échelle d'accès " + enMetier(st.metier);
+      $("#echelle-titre").textContent = "L'échelle d'accès " + pourTrack(M());
       $("#echelle").innerHTML = M().echelle.map(function (r, k) {
         var done = fam.indexOf(r[0]) !== -1, goal = r[0] === M().cibleEchelle;
         return '<li class="' + (done ? "is-done" : "") + (goal ? " is-goal" : "") + '"><span class="ladder__n">' + (k + 1) + "</span>" +
@@ -2193,19 +2309,20 @@
       $("#acquis").innerHTML = "<h2>Tes acquis</h2>" +
         (a.length ? '<ul class="acquis">' + a.map(function (x) {
           var u = M().utiles[x];
-          return "<li>" + ico(u ? "check" : "info") + "<span><strong>" + esc(x) + '</strong><span class="muted">' + esc(u || "Moins utile " + enMetier(st.metier)) + "</span></span></li>";
+          return "<li>" + ico(u ? "check" : "info") + "<span><strong>" + esc(x) + '</strong><span class="muted">' + esc(u || (M().theorique ? "Acquis de ton expérience" : "Moins utile " + pourTrack(M()))) + "</span></span></li>";
         }).join("") + "</ul>" : '<p class="sub">Ta première expérience s\'ajoutera ici à la fin de ton premier stage.</p>') +
-        '<h3 class="mini">À acquérir ' + esc(enMetier(st.metier)) + "</h3>" + tags(M().manque.map(function (m) { return [m, false]; }));
+        '<h3 class="mini">À acquérir ' + esc(pourTrack(M())) + "</h3>" + tags(M().manque.map(function (m) { return [m, false]; }));
     }
 
     function renderDates() {
+      if (!M().dates.length) { $("#dates").innerHTML = '<p class="sub">Les dates clés de ce métier arriveront avec la version complète du parcours.</p>'; return; }
       $("#dates").innerHTML = M().dates.map(function (d) {
         return '<div class="date"><span class="date__day"><b>' + esc(d[0]) + "</b><small>" + esc(d[1]) + "</small></span><span><strong>" + esc(d[2]) + '</strong><span class="muted">' + esc(d[3]) + "</span></span></div>";
       }).join("");
     }
 
     function renderAll() {
-      renderHead(); renderAnnees(); renderOptions(); renderActions(); renderEchelle(); renderAcquis(); renderDates();
+      renderBandeau(); renderHead(); renderAnnees(); renderOptions(); renderActions(); renderEchelle(); renderAcquis(); renderDates();
     }
 
     $("#annees").addEventListener("click", function (e) {
@@ -2245,10 +2362,15 @@
 
     /* Modifier ma trajectoire : métier visé et année d'entrée. Les années terminées ne bougent pas. */
     var panel = $("#trajectoire"), openBtn = $("[data-traj-open]");
+    $("#choix-metier").innerHTML = CARR.familles.map(function (fa) {
+      return '<optgroup label="' + esc(fa.nom + (fa.fonctionnel ? " · parcours complet" : " · parcours théorique")) + '">' + fa.postes.map(function (x) {
+        return '<option value="' + esc(x[0]) + '">' + esc(x[1]) + "</option>";
+      }).join("") + "</optgroup>";
+    }).join("");
     function closePanel() { panel.hidden = true; openBtn.setAttribute("aria-expanded", "false"); }
     openBtn.addEventListener("click", function () {
       if (!panel.hidden) { closePanel(); return; }
-      $("#choix-metier").value = st.metier;
+      $("#choix-metier").value = st.poste;
       $("#choix-entree").value = st.entree;
       panel.hidden = false;
       openBtn.setAttribute("aria-expanded", "true");
@@ -2257,15 +2379,19 @@
     panel.addEventListener("click", function (e) {
       if (e.target.closest("[data-traj-close]")) closePanel();
       if (!e.target.closest("[data-recalc]")) return;
-      var avant = st.metier;
-      st.metier = $("#choix-metier").value;
+      var avant = st.poste;
+      st.poste = $("#choix-metier").value;
       st.entree = $("#choix-entree").value;
-      store.set("parcours.metier", st.metier);
+      store.set("parcours.poste", st.poste);
       store.set("parcours.entree", st.entree);
+      st.track = trackPour(st.poste, groupe);
+      st.metier = st.track.theorique ? st.poste : "ma";
+      inconnu = null;
       st.sel = "p1";
       closePanel();
       renderAll();
-      toast(avant !== st.metier ? "Parcours recalculé " + enMetier(st.metier) + ". Tes années terminées et tes acquis sont conservés." : "Parcours mis à jour.");
+      track(st.track.theorique ? "parcours_theorique" : "parcours_ma");
+      toast(avant !== st.poste ? "Parcours recalculé " + pourTrack(st.track) + ". Tes années terminées et tes acquis sont conservés." : "Parcours mis à jour.");
     });
 
     /* Stage signé : point définitif qui déclenche la recherche de logement */
@@ -2312,8 +2438,19 @@
     var state = { type: "Tout", prix: "Tout", format: "Tout", rencontres: false, q: "" };
     var plan = store.get("plan", []);
 
-    var metier = metierCourant();
-    $("#eyebrow-metier").textContent = "Mon orientation · " + D.parcours.metiers[metier].nom;
+    var po = POSTES[metierCourant()] || POSTES["ma-mid"];
+    var tr = trackPour(po.id, groupeEcole(CTX && (CTX.campus || CTX.campusVu)));
+    var metier = tr.theorique ? (po.id === "trading" || po.id === "structuration" ? "trading" : po.id) : "ma";
+    $("#eyebrow-metier").textContent = "Mon orientation · " + (tr.theorique ? po.libelle : "M&A");
+    /* Postes sans track complète : les 3 ressources de référence de la base théorique */
+    var catalogue = D.catalogue.slice();
+    if (tr.theorique) {
+      var rs = po.famille.ressources || {};
+      [["livre", "Livre de référence", "book"], ["fr", "Formation française", "check"], ["intl", "Formation ou certification internationale", "check"]].forEach(function (x) {
+        if (rs[x[0]]) catalogue.unshift({ id: "theo-" + po.famille.id + "-" + x[0], metier: metier, type: x[0] === "intl" ? "Certifications" : "Formations", format: "", gratuit: false, max100: false, rencontres: false,
+          icone: x[2], genre: x[1], titre: rs[x[0]], meta: "Recommandé pour " + po.famille.nom.toLowerCase(), tags: [["Base théorique Hive", true]] });
+      });
+    }
     function ok(c) {
       if (c.metier !== "tous" && c.metier !== metier) return false;
       if (state.type !== "Tout" && c.type !== state.type) return false;
@@ -2326,8 +2463,8 @@
     }
 
     function render() {
-      var list = D.catalogue.filter(ok);
-      $("#nb").textContent = list.length + (list.length > 1 ? " résultats" : " résultat") + " pour ton objectif " + enMetier(metier);
+      var list = catalogue.filter(ok);
+      $("#nb").textContent = list.length + (list.length > 1 ? " résultats" : " résultat") + (tr.theorique ? " pour " + tr.nom : " pour ton objectif en M&A");
       $("#resultats").innerHTML = list.length ? list.map(function (c) {
         var on = plan.indexOf(c.id) !== -1;
         return '<article class="result glass"><div class="result__head"><span class="tile">' + svg(c.icone, 20) + "</span>" +

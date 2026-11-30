@@ -7,7 +7,17 @@ const DESTINATAIRE = "loic.mellifere@outlook.fr";
 const EXPEDITEUR = { name: "Hive", email: "loic.mellifere@outlook.fr" };
 const SITE = "https://lawic-cs.github.io/hive-site/";
 const ADMIN = SITE + "admin.html";
-const METIERS_LISTES = ["M&A", "Trading"];
+/* Postes de la base théorique (assets/js/carriere.js, 30/11) : M&A = parcours complet, les autres = parcours théorique.
+   Un métier hors de ces listes (saisi dans « Autre ») = parcours à créer. À régénérer si carriere.js change. */
+const POSTES_MA = ["Analyste M&A · Large Cap, bulge bracket", "Analyste M&A · Mid Cap", "Analyste M&A · Small Cap, boutique", "Analyste Corporate Finance · M&A régional", "Analyste M&A · secteur spécialisé"];
+const POSTES_THEORIQUES = ["Analyste Private Equity · Large Cap", "Analyste Private Equity · Mid Cap", "Analyste Private Equity · Small Cap", "Analyste Search Fund, Lower Mid Market", "Analyste Venture Capital", "Analyste Equity Research", "Analyste Asset Management", "Trader, Sales", "Structureur", "Analyste Leveraged Finance", "Analyste Corporate Banking", "Analyste Project Finance", "Analyste crédit", "Contrôleur de gestion, FP&A", "Trésorier, Cash Manager", "Analyste Risk Management", "Consultant en stratégie · McKinsey, BCG, Bain", "Consultant en stratégie · cabinet Tier 2", "Consultant en stratégie · boutique", "Consultant en management", "Consultant en transformation", "Consultant en organisation", "Consultant en stratégie opérationnelle", "Consultant en transformation financière", "Consultant en opérations", "Consultant en transformation digitale", "Auditeur financier · Big Four", "Auditeur financier · Tier 2", "Consultant Transaction Services · Big Four", "Consultant Transaction Services · Tier 2", "Consultant Valuation, Financial Advisory", "Consultant Restructuring", "Auditeur interne", "Contrôleur financier", "Collaborateur en expertise comptable", "Fondateur, cofondateur", "Chief of Staff", "Venture Builder", "Entrepreneur in Residence", "Startup Operations Manager", "Innovation Manager", "Business Manager", "Chef de produit · grande consommation", "Brand Manager", "Product Marketing Manager", "Category Manager", "Responsable marketing digital", "Growth Marketing Manager", "CRM Manager", "Social Media Manager", "Chargé d'études marketing", "Media Planner", "Business Developer", "Sales Development Representative (SDR, BDR)", "Account Executive · SaaS", "Account Manager", "Key Account Manager", "Ingénieur d'affaires", "Responsable commercial", "Responsable grands comptes", "Responsable partenariats", "Business Analyst", "Data Analyst", "Product Manager", "Product Owner", "Consultant SI, AMOA", "Consultant ERP, SAP", "Data Project Manager", "Acheteur, Procurement Analyst", "Supply Chain Analyst", "Demand Planner", "Responsable logistique", "Operations Manager", "Responsable approvisionnement", "Consultant supply chain", "S&OP Analyst", "Responsable production", "Export Manager", "International Business Developer", "Area Sales Manager", "International Project Manager", "Talent Acquisition, recruteur", "Consultant RH", "HR Business Partner", "Compensation & Benefits Analyst", "Responsable formation, Learning & Development", "Responsable développement RH", "Responsable relations sociales", "Chef de produit · luxe", "Retail Manager · luxe", "Responsable merchandising", "Responsable communication", "Responsable événementiel", "Consultant en relations publiques", "Responsable sponsoring, partenariats", "Consultant ESG, RSE", "Analyste ESG", "Responsable RSE", "Consultant décarbonation", "Chargé de reporting extra-financier"];
+const ALIAS_METIERS = ["M&A", "Trading", "Audit", "Transaction Services", "Conseil", "Marketing"];
+function etatParcours(m?: string | null) {
+  if (!m) return "";
+  if (m === "M&A" || POSTES_MA.includes(m)) return "";
+  if (ALIAS_METIERS.includes(m) || POSTES_THEORIQUES.includes(m)) return " (parcours théorique)";
+  return " (parcours à créer)";
+}
 const TYPES = new Set(["compte_cree", "inscription_terminee", "suppression", "dossier_complete", "candidature", "proposition_non", "logement_propose", "campus_propose", "recap", "compte_valide", "candidature_recue"]);
 // Mails envoyés à l'étudiant (les autres vont à l'équipe)
 const POUR_ETUDIANT = new Set(["compte_valide", "candidature_recue"]);
@@ -50,7 +60,6 @@ async function campusNom(id?: string | null) {
   return data ? data.nom + (data.statut === "proposé" ? " (à valider)" : "") : "";
 }
 function ficheEtudiant(p: any, campus: string) {
-  const nonListe = p.metier_vise && !METIERS_LISTES.includes(p.metier_vise);
   return lignes([
     ["Email", p.email ? '<a href="mailto:' + esc(p.email) + '">' + esc(p.email) + "</a>" : "", true],
     ["Téléphone", p.telephone ? '<a href="tel:' + esc(p.telephone) + '">' + esc(p.telephone) + "</a>" : "", true],
@@ -59,7 +68,7 @@ function ficheEtudiant(p: any, campus: string) {
     ["Budget max", p.budget_max ? p.budget_max + " € CC" : ""], ["Entrée", dateFr(p.date_entree)], ["Durée", p.duree],
     ["Garantie", (p.garantie || "") + (p.visale_visa ? " · visa " + p.visale_visa : "")],
     ["Dossier", p.dossier_lien ? lien(p.dossier_lien, "Ouvrir le DossierFacile") : (p.motif === "parcours" ? "" : "pas encore de DossierFacile"), true],
-    ["Métier visé", (p.metier_vise || "") + (nonListe ? " (parcours à créer)" : "")],
+    ["Métier visé", (p.metier_vise || "") + etatParcours(p.metier_vise)],
     ["LinkedIn", lien(p.linkedin_url, "Voir le profil"), true], ["Objectif", p.objectif],
   ]);
 }
