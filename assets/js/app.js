@@ -716,7 +716,7 @@
   async function tempsCampus(l, cp) {
     var el = $("[data-trajet-campus] .muted");
     if (!el || !cp || !cp.lat || !l.lat) return;
-    var cle = "trajet2." + l.id + "." + (cp.id || "defaut"), memo = store.get(cle, null);
+    var cle = "trajet3." + l.id + "." + (cp.id || "defaut"), memo = store.get(cle, null);
     var gm = "https://www.google.com/maps/dir/?api=1&travelmode=transit&origin=" + l.lat + "," + l.lon + "&destination=" + cp.lat + "," + cp.lon;
     function afficher(t) {
       el.innerHTML = esc(kmTxt(distanceM([l.lat, l.lon], [cp.lat, cp.lon]))) +
@@ -724,13 +724,14 @@
         ' · <a href="' + gm + '" target="_blank" rel="noopener">en transports en commun</a>';
     }
     if (memo) { afficher(memo); return; }
+    var sources = [];
     async function duree(mode) {
-      try { var r = await itineraire(mode, { lat: l.lat, lon: l.lon }, { lat: cp.lat, lon: cp.lon }); return Math.max(1, Math.round(r.duree / 60)); }
+      try { var r = await itineraire(mode, { lat: l.lat, lon: l.lon }, { lat: cp.lat, lon: cp.lon }); sources.push(r.source); return Math.max(1, Math.round(r.duree / 60)); }
       catch (e) { return null; }
     }
     var res = await Promise.all([duree("velo"), duree("voiture")]);
     var t = { velo: res[0], voiture: res[1] };
-    if ((t.velo || t.voiture) && ORS_DISPO) store.set(cle, t);
+    if (t.velo && t.voiture && sources.every(function (x) { return x === "ors"; })) store.set(cle, t);
     afficher(t);
   }
 
