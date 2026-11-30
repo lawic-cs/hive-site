@@ -661,6 +661,20 @@ button.item { width: 100%; text-align: left; cursor: pointer; color: var(--encre
 .trajet .mini { margin: 0; }
 .trajet__actions { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 .trajet__res { margin: 0; font-size: 14px; line-height: 20px; }
+/* Liste déroulante d'adresses (trajet perso) */
+.adresse { position: relative; }
+.au-dessus { position: relative; z-index: 30; }
+.adresse input { width: 100%; box-sizing: border-box; }
+.adresse__liste {
+  position: absolute; top: calc(100% + 4px); left: 0; right: 0; z-index: 1200; margin: 0; padding: 4px; list-style: none;
+  max-height: 290px; overflow-y: auto; background: #fff; border: 1px solid var(--trait); border-radius: 14px;
+  box-shadow: 0 12px 28px rgba(31, 27, 23, 0.16); font-weight: 400;
+}
+.adresse__liste [role=option] { display: flex; flex-direction: column; gap: 1px; padding: 9px 10px; border-radius: 10px; cursor: pointer; }
+.adresse__liste [role=option] strong { font-size: 14px; font-weight: 600; color: var(--encre); }
+.adresse__liste [role=option] .muted { font-size: 12px; line-height: 16px; }
+.adresse__liste [role=option]:hover, .adresse__liste [role=option].is-actif { background: rgba(59, 47, 39, 0.08); }
+.adresse__info { padding: 9px 10px; font-size: 12.5px; line-height: 17px; color: var(--galet); }
 .trajet__res a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
 .osm-pin--trajet span { background: #FFF; color: var(--moka); border: 1.5px solid var(--moka); }
 
@@ -778,3 +792,8 @@ button.item { width: 100%; text-align: left; cursor: pointer; color: var(--encre
 .demo-bandeau .soon-tag { margin-left: 0; align-self: flex-start; }
 @media (max-width: 719px) { .alerte-dossier .btn, .incitation .btn { width: 100%; justify-content: center; } .demo-bandeau { flex-wrap: wrap; } }
 .trajet__res .credit { display: block; margin-top: 2px; font-size: 11.5px; color: var(--galet); }
+
+/* Mes candidatures : 5 visibles, le reste derrière « Voir + » */
+.cand.is-replie { display: none; }
+.voir-plus { display: block; margin: 10px auto 0; padding: 8px 18px; border: 1px solid var(--trait); border-radius: 999px; background: rgba(255, 255, 255, 0.6); color: var(--encre); font: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer; }
+.voir-plus:hover { background: rgba(255, 255, 255, 0.9); }

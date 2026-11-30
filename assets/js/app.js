@@ -626,14 +626,77 @@
     if (!route) throw new Error("pas de trajet");
     return { duree: route.duration, distance: route.distance, geometrie: route.geometry, source: "osm" };
   }
+  /* Suggestions d'adresses : Géoplateforme de l'IGN (Base Adresse Nationale et points d'intérêt), libre et sans clé */
+  var GEO = "https://data.geopf.fr/geocodage/";
+  function communeLocale(code) {
+    if (!code) return "";
+    if (/^132(0[1-9]|1[0-6])$/.test(code)) return "13055";
+    if (/^751(0[1-9]|1\d|20)$/.test(code)) return "75056";
+    if (/^6938[1-9]$/.test(code)) return "69123";
+    return code;
+  }
+  async function geoJson(url) {
+    var r = await fetch(url);
+    if (!r.ok) throw new Error("geo " + r.status);
+    return r.json();
+  }
+  function suggestionDe(f) {
+    var p = f.properties || {}, c = f.geometry && f.geometry.coordinates;
+    if (!c || c.length < 2) return null;
+    var dernier = function (x) { return Array.isArray(x) ? x[x.length - 1] : x; };
+    if (p._type === "poi") {
+      var nom = p.toponym || (Array.isArray(p.name) ? p.name[0] : p.name), ville = dernier(p.city);
+      if (!nom) return null;
+      return { lat: c[1], lon: c[0], nom: nom + (ville ? ", " + ville : ""), titre: nom, detail: [ville, Array.isArray(p.category) ? p.category[0] : p.category].filter(Boolean).join(" · "), score: p.score || 0 };
+    }
+    if (!p.label) return null;
+    return { lat: c[1], lon: c[0], nom: p.label, titre: p.name || p.label, detail: [p.postcode, p.city].filter(Boolean).join(" "), score: p.score || 0 };
+  }
+  function texteRecherche(t) {
+    return t.replace(/\bste\b\.?/gi, "sainte").replace(/\bst\b\.?/gi, "saint").replace(/\bbd\b\.?/gi, "boulevard").replace(/\bav\b\.?/gi, "avenue").replace(/\bpl\b\.?/gi, "place");
+  }
+  async function suggestionsAdresse(txt, zone) {
+    var q = encodeURIComponent(texteRecherche(txt)), base = GEO + "search?autocomplete=1&q=" + q;
+    var proche = zone && zone.lat ? "&lat=" + zone.lat.toFixed(4) + "&lon=" + zone.lon.toFixed(4) : "";
+    var commune = zone && zone.commune;
+    var req = [
+      commune ? geoJson(base + "&limit=5&citycode=" + commune) : Promise.resolve(null),
+      geoJson(base + "&limit=3&index=poi" + (commune ? "&citycode=" + commune : proche)),
+      geoJson(base + "&limit=5" + proche)
+    ];
+    var res = await Promise.allSettled(req);
+    if (res.every(function (r) { return r.status === "rejected" || !r.value; })) throw new Error("geocodage indisponible");
+    var lots = res.map(function (r) {
+      return r.status === "fulfilled" && r.value && r.value.features ? r.value.features.map(suggestionDe).filter(Boolean) : [];
+    });
+    var vus = {}, out = [];
+    function ajouter(liste, max) {
+      liste.forEach(function (x) {
+        var k = x.nom.toLowerCase();
+        if (vus[k] || out.length >= max) return;
+        vus[k] = 1; out.push(x);
+      });
+    }
+    // D'abord la ville du logement (adresses et lieux, par pertinence), puis le reste de la France
+    ajouter(lots[0].concat(lots[1]).sort(function (a, b) { return b.score - a.score; }), 5);
+    ajouter(lots[2], 7);
+    return out;
+  }
+
   function creditTrajet(src) { return src === "ors" ? '<span class="credit">Itinéraire : <a href="https://openrouteservice.org/" target="_blank" rel="noopener">openrouteservice</a>, données OpenStreetMap</span>' : '<span class="credit">Itinéraire : OpenStreetMap</span>'; }
+  function champAdresse(k, label, attrs) {
+    var id = "trajet-" + k;
+    return '<div class="field-l champ-adresse"><label for="' + id + '">' + label + '</label><div class="adresse">' +
+      '<input id="' + id + '" name="' + k + '" maxlength="200" autocomplete="off" spellcheck="false" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="' + id + '-liste" ' + attrs + ">" +
+      '<ul class="adresse__liste" id="' + id + '-liste" role="listbox" aria-label="Adresses proposées" hidden></ul></div></div>';
+  }
   function trajetHtml() {
     return '<form class="trajet" data-trajet novalidate>' +
       '<h3 class="mini">Tester un trajet</h3>' +
-      '<p class="help">Tape une adresse ou clique sur la carte pour placer un point.</p>' +
+      '<p class="help">Tape une adresse et choisis-la dans la liste, ou clique sur la carte.</p>' +
       '<div class="form-grid">' +
-      champ("Départ", '<input name="depart" maxlength="200" autocomplete="off" value="Ce logement">') +
-      champ("Arrivée", '<input name="arrivee" maxlength="200" autocomplete="off" placeholder="Ex. ton stage, 12 rue de Rome">') +
+      champAdresse("depart", "Départ", 'value="Ce logement"') +
+      champAdresse("arrivee", "Arrivée", 'placeholder="Ex. ton stage, 12 rue de Rome"') +
       "</div>" +
       '<div class="trajet__actions"><div class="pills" role="radiogroup" aria-label="Mode">' +
       [["pied", "À pied"], ["velo", "Vélo"], ["voiture", "Voiture"]].map(function (o, k) {
@@ -642,26 +705,98 @@
       '<button type="submit" class="btn btn--sm">Calculer</button></div>' +
       '<p class="trajet__res" aria-live="polite"></p></form>';
   }
-  function brancherTrajet(map, l) {
+  function brancherTrajet(map, l, cp) {
     var f = $("[data-trajet]");
     if (!f || !window.L) return;
-    var res = f.querySelector(".trajet__res"), cible = "arrivee", ligne = null;
-    var pts = { depart: { lat: l.lat, lon: l.lon, nom: "Ce logement" }, arrivee: null }, marques = {};
-    function aide() { f.querySelector(".help").textContent = "Tape une adresse ou clique sur la carte pour placer " + (cible === "depart" ? "le départ." : "l'arrivée."); }
+    var res = f.querySelector(".trajet__res"), cible = "arrivee", ligne = null, calcule = false;
+    var LOGEMENT = { lat: l.lat, lon: l.lon, nom: "Ce logement", titre: "Ce logement", detail: l.arrondissement || "Point de départ par défaut" };
+    var raccourcis = [LOGEMENT];
+    if (cp && cp.lat) raccourcis.push({ lat: cp.lat, lon: cp.lon, nom: campusCourt(cp), titre: campusCourt(cp), detail: "Ton campus" });
+    var pts = { depart: LOGEMENT, arrivee: null }, marques = {};
+    var zone = { lat: l.lat, lon: l.lon, commune: "" };
+    geoJson(GEO + "reverse?limit=1&index=address&lat=" + l.lat + "&lon=" + l.lon).then(function (j) {
+      var p = j && j.features && j.features[0] && j.features[0].properties;
+      if (p) zone.commune = communeLocale(p.citycode);
+    }).catch(function () { /* suggestions autour du logement sans filtre de ville */ });
+
+    function aide() { f.querySelector(".help").textContent = "Tape une adresse et choisis-la dans la liste, ou clique sur la carte pour placer " + (cible === "depart" ? "le départ." : "l'arrivée."); }
     function marquer(k) {
       if (marques[k]) { map.removeLayer(marques[k]); marques[k] = null; }
-      if (!pts[k] || (k === "depart" && pts[k].nom === "Ce logement")) return;
+      if (!pts[k] || pts[k] === LOGEMENT) return;
       var icon = window.L.divIcon({ className: "osm-pin osm-pin--trajet", html: "<span>" + (k === "depart" ? "Départ" : "Arrivée") + "</span>", iconSize: null });
       marques[k] = window.L.marker([pts[k].lat, pts[k].lon], { icon: icon }).addTo(map);
     }
-    function nettoyer() { if (ligne) { map.removeLayer(ligne); ligne = null; } res.textContent = ""; }
-    f.depart.addEventListener("focus", function () { cible = "depart"; aide(); if (f.depart.value === "Ce logement") f.depart.select(); });
-    f.arrivee.addEventListener("focus", function () { cible = "arrivee"; aide(); });
+    function nettoyer() { if (ligne) { map.removeLayer(ligne); ligne = null; } res.textContent = ""; calcule = false; }
+
+    /* Liste déroulante sous chaque champ ; la carte qui la contient passe au-dessus des blocs suivants */
+    var listes = {}, bloc = f.closest(".card") || f.parentElement;
+    function dessus() { bloc.classList.toggle("au-dessus", !!f.querySelector(".adresse__liste:not([hidden])")); }
     ["depart", "arrivee"].forEach(function (k) {
-      f[k].addEventListener("input", function () { pts[k] = null; marquer(k); nettoyer(); });
+      var input = f[k], ul = f.querySelector("#trajet-" + k + "-liste"), st = { items: [], actif: -1, seq: 0, minuteur: null };
+      listes[k] = st;
+      function fermer() { clearTimeout(st.minuteur); st.seq++; ul.hidden = true; ul.innerHTML = ""; st.items = []; st.actif = -1; input.setAttribute("aria-expanded", "false"); input.removeAttribute("aria-activedescendant"); dessus(); }
+      function afficher(items, message) {
+        st.items = items; st.actif = -1;
+        if (!items.length && !message) { fermer(); return; }
+        ul.innerHTML = items.map(function (x, i) {
+          return '<li role="option" id="trajet-' + k + "-opt-" + i + '" data-i="' + i + '" aria-selected="false"><strong>' + esc(x.titre) + "</strong>" + (x.detail ? '<span class="muted">' + esc(x.detail) + "</span>" : "") + "</li>";
+        }).join("") + (message ? '<li class="adresse__info" aria-disabled="true">' + esc(message) + "</li>" : "");
+        ul.hidden = false; input.setAttribute("aria-expanded", "true"); dessus();
+      }
+      function activer(i) {
+        var lis = ul.querySelectorAll("[role=option]");
+        if (!lis.length) return;
+        st.actif = (i + lis.length) % lis.length;
+        lis.forEach(function (li, j) { li.classList.toggle("is-actif", j === st.actif); li.setAttribute("aria-selected", j === st.actif ? "true" : "false"); });
+        input.setAttribute("aria-activedescendant", lis[st.actif].id);
+        lis[st.actif].scrollIntoView({ block: "nearest" });
+      }
+      st.choisir = function (i) {
+        var x = st.items[i];
+        if (!x) return;
+        pts[k] = x; input.value = x.nom; fermer(); marquer(k); nettoyer();
+        if (k === "depart") { cible = "arrivee"; aide(); if (!pts.arrivee) { f.arrivee.focus(); return; } }
+        if (pts.depart && pts.arrivee) calculer();
+      };
+      function raccourcisPour() { return raccourcis.filter(function (x) { return x !== pts[k === "depart" ? "arrivee" : "depart"]; }); }
+      async function chercherListe() {
+        var txt = input.value.trim(), n = ++st.seq;
+        if (txt.length < 3) { if (!txt) afficher(raccourcisPour()); else fermer(); return; }
+        try {
+          var items = await suggestionsAdresse(txt, zone);
+          if (n !== st.seq || document.activeElement !== input) return;
+          afficher(items, items.length ? "" : "Aucune adresse trouvée. Ajoute la ville ou clique sur la carte.");
+        } catch (err) {
+          if (n === st.seq) afficher([], "Suggestions indisponibles. Tape l'adresse complète puis Calculer.");
+        }
+      }
+      input.addEventListener("input", function () {
+        pts[k] = null; marquer(k); nettoyer();
+        clearTimeout(st.minuteur); st.minuteur = setTimeout(chercherListe, 250);
+      });
+      input.addEventListener("focus", function () {
+        cible = k; aide();
+        if (input.value === "Ce logement" || !input.value.trim()) { input.select(); afficher(raccourcisPour()); }
+      });
+      input.addEventListener("blur", function () { setTimeout(function () { if (document.activeElement !== input) fermer(); }, 150); });
+      input.addEventListener("keydown", function (e) {
+        if (ul.hidden) { if (e.key === "ArrowDown") { e.preventDefault(); chercherListe(); } return; }
+        if (e.key === "ArrowDown") { e.preventDefault(); activer(st.actif + 1); }
+        else if (e.key === "ArrowUp") { e.preventDefault(); activer(st.actif - 1); }
+        else if (e.key === "Enter" && st.items.length) { e.preventDefault(); st.choisir(st.actif >= 0 ? st.actif : 0); }
+        else if (e.key === "Escape") { e.preventDefault(); fermer(); }
+      });
+      ul.addEventListener("mousedown", function (e) { e.preventDefault(); });
+      ul.addEventListener("click", function (e) {
+        var li = e.target.closest("[data-i]");
+        if (li) st.choisir(Number(li.getAttribute("data-i"))); else fermer();
+      });
+      st.fermer = fermer;
     });
+
     map.on("click", async function (e) {
       var k = cible, p = { lat: e.latlng.lat, lon: e.latlng.lng, nom: "Point sur la carte" };
+      listes[k].fermer();
       pts[k] = p; f[k].value = p.nom; marquer(k); nettoyer();
       if (k === "depart") { cible = "arrivee"; aide(); }
       try {
@@ -670,26 +805,30 @@
         var nom = [a.house_number, a.road].filter(Boolean).join(" ") || j.name || "";
         if (nom && pts[k] === p) { p.nom = nom; f[k].value = nom; }
       } catch (err) { /* on garde « Point sur la carte » */ }
+      if (pts.depart && pts.arrivee) calculer();
     });
     async function chercher(txt) {
-      var q = /marseille|\b13\d{3}\b/i.test(txt) ? txt : txt + ", Marseille";
-      var r = await fetch("https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=fr&accept-language=fr&viewbox=5.20,43.42,5.62,43.16&q=" + encodeURIComponent(q));
+      try {
+        var s = await suggestionsAdresse(txt, zone);
+        if (s.length) return s[0];
+      } catch (err) { /* repli OpenStreetMap */ }
+      var r = await fetch("https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=fr&accept-language=fr&q=" + encodeURIComponent(txt));
       var j = await r.json();
       return j && j[0] ? { lat: Number(j[0].lat), lon: Number(j[0].lon), nom: txt } : null;
     }
-    f.addEventListener("submit", async function (e) {
-      e.preventDefault();
+    async function calculer() {
       var btn = f.querySelector('[type="submit"]'), mode = (f.querySelector('[name="mode"]:checked') || {}).value || "pied";
       nettoyer();
       for (var k of ["depart", "arrivee"]) {
         var txt = f[k].value.trim();
-        if (!pts[k] && txt.toLowerCase() === "ce logement") pts[k] = { lat: l.lat, lon: l.lon, nom: "Ce logement" };
+        if (!pts[k] && txt.toLowerCase() === "ce logement") pts[k] = LOGEMENT;
         if (!pts[k]) {
           if (!txt) { res.textContent = k === "depart" ? "Indique un point de départ." : "Indique où tu veux aller : une adresse ou un clic sur la carte."; f[k].focus(); return; }
           btn.disabled = true; btn.textContent = "Recherche…";
           try { pts[k] = await chercher(txt); } catch (err) { pts[k] = null; }
           btn.disabled = false; btn.textContent = "Calculer";
-          if (!pts[k]) { res.textContent = "Adresse introuvable : « " + txt + " ». Précise la rue et la ville, ou clique sur la carte."; f[k].focus(); return; }
+          if (!pts[k]) { res.textContent = "Adresse introuvable : « " + txt + " ». Choisis une adresse dans la liste ou clique sur la carte."; f[k].focus(); return; }
+          f[k].value = pts[k].nom;
           marquer(k);
         }
       }
@@ -704,11 +843,16 @@
         res.innerHTML = "<strong>" + esc(minutesTxt(min) + " " + MODES_TRAJET[mode][2]) + "</strong> · " +
           esc(km >= 1000 ? String((km / 1000).toFixed(1)).replace(".", ",") + " km" : Math.round(km) + " m") +
           ' · <a href="' + gm + '" target="_blank" rel="noopener">Voir en transports en commun</a>' + creditTrajet(route.source);
+        calcule = true;
         track("trajet_perso");
       } catch (err) {
         res.textContent = "Le calcul n'a pas marché. Réessaie dans un instant.";
       }
       btn.disabled = false; btn.textContent = "Calculer";
+    }
+    f.addEventListener("submit", function (e) { e.preventDefault(); listes.depart.fermer(); listes.arrivee.fermer(); calculer(); });
+    f.querySelectorAll('[name="mode"]').forEach(function (r) {
+      r.addEventListener("change", function () { if (calcule || (pts.depart && pts.arrivee)) calculer(); });
     });
   }
 
@@ -838,7 +982,7 @@
       })), { maxZoom: 16 });
     }
     brancherPhotos(root, photos, l.titre);
-    if (carteFiche) brancherTrajet(carteFiche, l);
+    if (carteFiche) brancherTrajet(carteFiche, l, cp);
     tempsCampus(l, cp);
 
     /* Postuler, demander une visite, répondre à une proposition */
@@ -1410,6 +1554,7 @@
         '<div class="compte-pied"><button type="button" class="link-btn link-btn--dark" data-deconnexion>Me déconnecter</button></div>';
     }
 
+    var MAX_CANDS = 5;
     async function monEspace(m) {
       var p = m.profil;
       var res = await Promise.all([
@@ -1426,15 +1571,25 @@
         }).join("") + "</div></fieldset></section>" +
         blocsProfil(p) +
         actionsCompte() +
-        '<section class="glass card"><h2>Mes candidatures</h2>' + (cands.length ? '<div class="cand-list">' + cands.map(function (x) {
+        '<section class="glass card" id="mes-candidatures"><div class="section-head"><h2>Mes candidatures</h2>' + (cands.length ? '<span class="muted">' + cands.length + "</span>" : "") + "</div>" +
+        (cands.length ? '<div class="cand-list">' + cands.map(function (x, i) {
           var l = x.logements || {};
-          return '<a class="cand" href="logement.html?id=' + esc(l.id || "") + '"><span><strong>' + esc(l.titre || "Logement") + '</strong><span class="muted">' + esc((l.arrondissement || "") + " · " + (x.type === "visite" ? "Demande de visite" : "Candidature") + " du " + new Date(x.created_at).toLocaleDateString("fr-FR")) + "</span></span>" +
+          return '<a class="cand' + (i >= MAX_CANDS ? " is-replie" : "") + '"' + (i >= MAX_CANDS ? " data-plus" : "") + ' href="logement.html?id=' + esc(l.id || "") + '"><span><strong>' + esc(l.titre || "Logement") + '</strong><span class="muted">' + esc((l.arrondissement || "") + " · " + (x.type === "visite" ? "Demande de visite" : "Candidature") + " du " + new Date(x.created_at).toLocaleDateString("fr-FR")) + "</span></span>" +
             '<span class="tag' + (x.statut === "acceptée" ? " tag--fill" : "") + '">' + esc(x.statut) + "</span></a>";
-        }).join("") + "</div>" : '<p class="sub">Pas encore de candidature. <a href="index.html">Voir les logements</a></p>') + "</section>" +
+        }).join("") + "</div>" +
+        (cands.length > MAX_CANDS ? '<button type="button" class="voir-plus" data-voir-plus aria-expanded="false" aria-controls="mes-candidatures">Voir +</button>' : "")
+        : '<p class="sub">Pas encore de candidature. <a href="index.html">Voir les logements</a></p>') + "</section>" +
         '<section class="glass card"><div class="section-head"><h2>Mon profil</h2><button type="button" class="btn btn--ghost btn--sm" data-edit="infos">Modifier mes infos</button></div>' + recap(p) +
         '<div class="pack__actions"><button type="button" class="btn btn--ghost btn--sm" data-edit="criteres">Modifier mes critères</button><button type="button" class="btn btn--ghost btn--sm" data-edit="dossier">Modifier mon dossier</button><button type="button" class="btn btn--ghost btn--sm" data-edit="parcours">Modifier mon parcours</button></div></section>' +
         '<div id="edition"></div>' +
         piedCompte();
+      var voirPlus = root.querySelector("[data-voir-plus]");
+      if (voirPlus) voirPlus.addEventListener("click", function () {
+        var ouvert = voirPlus.getAttribute("aria-expanded") !== "true";
+        root.querySelectorAll("#mes-candidatures [data-plus]").forEach(function (a) { a.classList.toggle("is-replie", !ouvert); });
+        voirPlus.setAttribute("aria-expanded", String(ouvert));
+        voirPlus.textContent = ouvert ? "Voir −" : "Voir +";
+      });
       root.querySelector("[data-statut]").parentNode.addEventListener("click", async function (e) {
         var b = e.target.closest("[data-statut]");
         if (!b) return;
