@@ -471,8 +471,6 @@ button.item { width: 100%; text-align: left; cursor: pointer; color: var(--encre
 .costs dt { color: var(--galet); }
 .costs dd { margin: 0; font-weight: 600; white-space: nowrap; }
 .photos-btn { align-self: flex-start; }
-.photos-all { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
-.photos-all img { width: 100%; height: 170px; object-fit: cover; border-radius: 14px; }
 
 /* ---------- Parcours par années ---------- */
 .stats { display: flex; gap: 10px; flex-wrap: wrap; }
@@ -633,9 +631,35 @@ button.item { width: 100%; text-align: left; cursor: pointer; color: var(--encre
 .legal .btn { align-self: flex-start; }
 
 /* Dictée vocale */
-.dictee { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: -4px; }
+.dictee { display: none; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: -4px; }
+.has-dictee .dictee { display: flex; }
 .dictee .btn svg { flex: none; }
 .dictee .btn.is-rec { border-color: #B3412E; color: #B3412E; }
 .dictee .btn.is-rec svg { animation: hive-pulse 1.2s ease-in-out infinite; }
 @keyframes hive-pulse { 50% { opacity: 0.35; } }
 @media (prefers-reduced-motion: reduce) { .dictee .btn.is-rec svg { animation: none; } }
+
+/* Photos en grand */
+[data-photo] { cursor: zoom-in; }
+.photos-btn[data-photo] { cursor: pointer; }
+[data-photo]:focus-visible { outline: 3px solid var(--moka); outline-offset: 3px; }
+.lightbox { width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: #141210; color: #FFF; }
+.lightbox[open] { display: flex; align-items: center; justify-content: center; }
+.lightbox::backdrop { background: rgba(20, 18, 16, 0.6); }
+.lightbox__fig { margin: 0; width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 56px 12px 20px; box-sizing: border-box; }
+.lightbox__fig img { max-width: min(100%, 1400px); max-height: calc(100dvh - 110px); object-fit: contain; border-radius: 12px; cursor: default; }
+.lightbox__compte { font-size: 13px; color: rgba(255, 255, 255, 0.8); }
+.lightbox__btn { position: absolute; z-index: 2; width: 44px; height: 44px; border: 0; border-radius: 50%; display: grid; place-items: center; background: rgba(255, 255, 255, 0.14); color: #FFF; cursor: pointer; }
+.lightbox__btn:hover { background: rgba(255, 255, 255, 0.26); }
+.lightbox__btn svg { stroke: currentColor; }
+.lightbox__close { top: 12px; right: 12px; }
+.lightbox__prev { left: 12px; top: 50%; transform: translateY(-50%); }
+.lightbox__next { right: 12px; top: 50%; transform: translateY(-50%) rotate(180deg); }
+
+/* Trajet perso */
+.trajet { display: flex; flex-direction: column; gap: 10px; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--trait); }
+.trajet .mini { margin: 0; }
+.trajet__actions { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.trajet__res { margin: 0; font-size: 14px; line-height: 20px; }
+.trajet__res a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+.osm-pin--trajet span { background: #FFF; color: var(--moka); border: 1.5px solid var(--moka); }

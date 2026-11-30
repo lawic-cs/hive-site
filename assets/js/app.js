@@ -213,6 +213,7 @@
 
   /* ---------- Logements ---------- */
   var PHOTO_SECOURS = "assets/img/studio.png";
+  var VISITES = false; // bouton « Demander une visite » masqué pour l'instant (décision du 30/11)
   var CAMPUS = [43.23123, 5.44410];
   var AUTOUR = { bibliotheque: ["book", "Bibliothèque"], sport: ["spark", "Salle de sport"], alimentaire: ["cart", "Supermarché"], gare: ["bus", "Gare TGV"] };
   function photoTag(src, alt, extra) {
@@ -422,6 +423,138 @@
     render();
   }
 
+  /* ---------- Photos en grand ---------- */
+  function attrPhoto(i) { return ' data-photo="' + i + '" tabindex="0" role="button" aria-label="Agrandir la photo ' + (i + 1) + '"'; }
+  function brancherPhotos(root, photos, titre) {
+    if (!photos.length) return;
+    var dlg = document.createElement("dialog"), i = 0, x0 = null;
+    dlg.className = "lightbox";
+    dlg.setAttribute("aria-label", "Photos : " + titre);
+    dlg.innerHTML = '<button type="button" class="lightbox__btn lightbox__close" data-lb-fermer aria-label="Fermer">' + svg("close", 22) + "</button>" +
+      (photos.length > 1 ? '<button type="button" class="lightbox__btn lightbox__prev" data-lb="-1" aria-label="Photo précédente">' + svg("back", 24) + "</button>" +
+        '<button type="button" class="lightbox__btn lightbox__next" data-lb="1" aria-label="Photo suivante">' + svg("back", 24) + "</button>" : "") +
+      '<figure class="lightbox__fig"><img alt="" referrerpolicy="no-referrer"><figcaption class="lightbox__compte"></figcaption></figure>';
+    document.body.appendChild(dlg);
+    var img = dlg.querySelector("img"), cpt = dlg.querySelector(".lightbox__compte");
+    function voir(k) {
+      i = (k + photos.length) % photos.length;
+      img.src = photos[i]; img.alt = "Photo " + (i + 1) + " : " + titre;
+      img.onerror = function () { img.onerror = null; img.src = PHOTO_SECOURS; };
+      cpt.textContent = photos.length > 1 ? (i + 1) + " / " + photos.length : "";
+    }
+    function ouvrir(k) { voir(k); if (dlg.showModal) dlg.showModal(); else dlg.setAttribute("open", ""); track("photo_agrandie"); }
+    function fermer() { if (dlg.close) dlg.close(); else dlg.removeAttribute("open"); }
+    root.addEventListener("click", function (e) { var t = e.target.closest("[data-photo]"); if (t) ouvrir(Number(t.getAttribute("data-photo")) || 0); });
+    root.addEventListener("keydown", function (e) {
+      var t = e.target.closest("[data-photo]");
+      if (t && t.tagName !== "BUTTON" && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); ouvrir(Number(t.getAttribute("data-photo")) || 0); }
+    });
+    dlg.addEventListener("click", function (e) {
+      if (e.target.closest("[data-lb-fermer]") || e.target === dlg || e.target.classList.contains("lightbox__fig")) { fermer(); return; }
+      var n = e.target.closest("[data-lb]");
+      if (n) voir(i + Number(n.getAttribute("data-lb")));
+    });
+    dlg.addEventListener("keydown", function (e) {
+      if (e.key === "ArrowLeft") voir(i - 1);
+      if (e.key === "ArrowRight") voir(i + 1);
+    });
+    dlg.addEventListener("touchstart", function (e) { x0 = e.touches[0].clientX; }, { passive: true });
+    dlg.addEventListener("touchend", function (e) {
+      if (x0 === null) return;
+      var dx = e.changedTouches[0].clientX - x0; x0 = null;
+      if (Math.abs(dx) > 40 && photos.length > 1) voir(i + (dx < 0 ? 1 : -1));
+    });
+  }
+
+  /* ---------- Trajet perso : deux points, à pied, à vélo ou en voiture (OpenStreetMap) ---------- */
+  var MODES_TRAJET = { pied: ["routed-foot", "à pied"], velo: ["routed-bike", "à vélo"], voiture: ["routed-car", "en voiture, sans trafic"] };
+  function trajetHtml() {
+    return '<form class="trajet" data-trajet novalidate>' +
+      '<h3 class="mini">Tester un trajet</h3>' +
+      '<p class="help">Tape une adresse ou clique sur la carte pour placer un point.</p>' +
+      '<div class="form-grid">' +
+      champ("Départ", '<input name="depart" maxlength="200" autocomplete="off" value="Ce logement">') +
+      champ("Arrivée", '<input name="arrivee" maxlength="200" autocomplete="off" placeholder="Ex. ton stage, 12 rue de Rome">') +
+      "</div>" +
+      '<div class="trajet__actions"><div class="pills" role="radiogroup" aria-label="Mode">' +
+      [["pied", "À pied"], ["velo", "Vélo"], ["voiture", "Voiture"]].map(function (o, k) {
+        return '<label class="pill-check"><input type="radio" name="mode" value="' + o[0] + '"' + (k === 0 ? " checked" : "") + "><span>" + o[1] + "</span></label>";
+      }).join("") + "</div>" +
+      '<button type="submit" class="btn btn--sm">Calculer</button></div>' +
+      '<p class="trajet__res" aria-live="polite"></p></form>';
+  }
+  function brancherTrajet(map, l) {
+    var f = $("[data-trajet]");
+    if (!f || !window.L) return;
+    var res = f.querySelector(".trajet__res"), cible = "arrivee", ligne = null;
+    var pts = { depart: { lat: l.lat, lon: l.lon, nom: "Ce logement" }, arrivee: null }, marques = {};
+    function aide() { f.querySelector(".help").textContent = "Tape une adresse ou clique sur la carte pour placer " + (cible === "depart" ? "le départ." : "l'arrivée."); }
+    function marquer(k) {
+      if (marques[k]) { map.removeLayer(marques[k]); marques[k] = null; }
+      if (!pts[k] || (k === "depart" && pts[k].nom === "Ce logement")) return;
+      var icon = window.L.divIcon({ className: "osm-pin osm-pin--trajet", html: "<span>" + (k === "depart" ? "Départ" : "Arrivée") + "</span>", iconSize: null });
+      marques[k] = window.L.marker([pts[k].lat, pts[k].lon], { icon: icon }).addTo(map);
+    }
+    function nettoyer() { if (ligne) { map.removeLayer(ligne); ligne = null; } res.textContent = ""; }
+    f.depart.addEventListener("focus", function () { cible = "depart"; aide(); if (f.depart.value === "Ce logement") f.depart.select(); });
+    f.arrivee.addEventListener("focus", function () { cible = "arrivee"; aide(); });
+    ["depart", "arrivee"].forEach(function (k) {
+      f[k].addEventListener("input", function () { pts[k] = null; marquer(k); nettoyer(); });
+    });
+    map.on("click", async function (e) {
+      var k = cible, p = { lat: e.latlng.lat, lon: e.latlng.lng, nom: "Point sur la carte" };
+      pts[k] = p; f[k].value = p.nom; marquer(k); nettoyer();
+      if (k === "depart") { cible = "arrivee"; aide(); }
+      try {
+        var r = await fetch("https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=17&accept-language=fr&lat=" + p.lat + "&lon=" + p.lon);
+        var j = await r.json(), a = j.address || {};
+        var nom = [a.house_number, a.road].filter(Boolean).join(" ") || j.name || "";
+        if (nom && pts[k] === p) { p.nom = nom; f[k].value = nom; }
+      } catch (err) { /* on garde « Point sur la carte » */ }
+    });
+    async function chercher(txt) {
+      var q = /marseille|\b13\d{3}\b/i.test(txt) ? txt : txt + ", Marseille";
+      var r = await fetch("https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=fr&accept-language=fr&viewbox=5.20,43.42,5.62,43.16&q=" + encodeURIComponent(q));
+      var j = await r.json();
+      return j && j[0] ? { lat: Number(j[0].lat), lon: Number(j[0].lon), nom: txt } : null;
+    }
+    f.addEventListener("submit", async function (e) {
+      e.preventDefault();
+      var btn = f.querySelector('[type="submit"]'), mode = (f.querySelector('[name="mode"]:checked') || {}).value || "pied";
+      nettoyer();
+      for (var k of ["depart", "arrivee"]) {
+        var txt = f[k].value.trim();
+        if (!pts[k] && txt.toLowerCase() === "ce logement") pts[k] = { lat: l.lat, lon: l.lon, nom: "Ce logement" };
+        if (!pts[k]) {
+          if (!txt) { res.textContent = k === "depart" ? "Indique un point de départ." : "Indique où tu veux aller : une adresse ou un clic sur la carte."; f[k].focus(); return; }
+          btn.disabled = true; btn.textContent = "Recherche…";
+          try { pts[k] = await chercher(txt); } catch (err) { pts[k] = null; }
+          btn.disabled = false; btn.textContent = "Calculer";
+          if (!pts[k]) { res.textContent = "Adresse introuvable : « " + txt + " ». Précise la rue et la ville, ou clique sur la carte."; f[k].focus(); return; }
+          marquer(k);
+        }
+      }
+      btn.disabled = true; btn.textContent = "Calcul…";
+      try {
+        var a = pts.depart, b = pts.arrivee;
+        var r = await fetch("https://routing.openstreetmap.de/" + MODES_TRAJET[mode][0] + "/route/v1/driving/" + a.lon + "," + a.lat + ";" + b.lon + "," + b.lat + "?overview=full&geometries=geojson");
+        var j = await r.json(), route = j.routes && j.routes[0];
+        if (!route) throw new Error("pas de trajet");
+        ligne = window.L.geoJSON(route.geometry, { style: { color: "#3B2F27", weight: 5, opacity: 0.85 } }).addTo(map);
+        map.fitBounds(ligne.getBounds(), { padding: [30, 30], maxZoom: 16 });
+        var min = Math.max(1, Math.round(route.duration / 60)), km = route.distance;
+        var gm = "https://www.google.com/maps/dir/?api=1&travelmode=transit&origin=" + a.lat.toFixed(5) + "," + a.lon.toFixed(5) + "&destination=" + b.lat.toFixed(5) + "," + b.lon.toFixed(5);
+        res.innerHTML = "<strong>" + esc(minutesTxt(min) + " " + MODES_TRAJET[mode][1]) + "</strong> · " +
+          esc(km >= 1000 ? String((km / 1000).toFixed(1)).replace(".", ",") + " km" : Math.round(km) + " m") +
+          ' · <a href="' + gm + '" target="_blank" rel="noopener">Voir en transports en commun</a>';
+        track("trajet_perso");
+      } catch (err) {
+        res.textContent = "Le calcul n'a pas marché. Réessaie dans un instant.";
+      }
+      btn.disabled = false; btn.textContent = "Calculer";
+    });
+  }
+
   /* ---------- Fiche logement ---------- */
   async function pageLogement() {
     var id = new URLSearchParams(window.location.search).get("id");
@@ -431,10 +564,11 @@
     if (!estValide(m)) {
       var ap = ((await c.rpc("logements_apercu")).data || []).filter(function (x) { return x.id === id; })[0];
       root.innerHTML = '<a class="back glass" href="index.html">' + ico("back") + "Logements</a>" +
-        (ap && ap.photo ? '<div class="photo-une">' + photoTag(ap.photo, ap.type + " · " + ap.arrondissement) + "</div>" : "") +
+        (ap && ap.photo ? '<div class="photo-une">' + photoTag(ap.photo, ap.type + " · " + ap.arrondissement, attrPhoto(0)) + "</div>" : "") +
         (ap ? '<header class="stack"><div><div class="eyebrow">' + esc(ap.arrondissement) + "</div><h1>" + esc(ap.type + " · " + surfaceTxt(ap.surface)) + "</h1></div>" +
           '<div class="meta"><span>' + ico("cal") + esc(dispoTxt(ap)) + "</span><span>" + esc(euros(ap.prix) + " par mois, charges comprises") + "</span><span>" + esc(meubleTxt(ap.meuble)) + "</span></div></header>" : "") +
         bandeau(m);
+      if (ap && ap.photo) brancherPhotos(root, [ap.photo], ap.type + " · " + ap.arrondissement);
       return;
     }
     var r = await c.from("logements").select("*").eq("id", id).maybeSingle();
@@ -461,12 +595,11 @@
         var k = AUTOUR[a.type] || ["pin", a.type];
         return '<div class="around__item"><span class="bubble">' + svg(k[0]) + "</span><span><strong>" + esc(k[1]) + '</strong><span class="muted">' +
           esc(a.nom + " · " + (a.minutes ? minutesTxt(a.minutes) + " à pied" : "") + (a.metres ? " (" + (a.metres >= 1000 ? String((a.metres / 1000).toFixed(1)).replace(".", ",") + " km" : a.metres + " m") + ")" : "")) + "</span></span></div>";
-      }).join("") + "</div>" + (l.lat ? '<div class="mini-map" id="carte-fiche"></div>' : "");
+      }).join("") + "</div>" + (l.lat ? '<div class="mini-map" id="carte-fiche"></div>' + trajetHtml() : "");
 
     var photos = l.photos || [];
-    var gallery = photos.length ? photos.slice(0, 3).map(function (src, i) { return photoTag(src, "Photo " + (i + 1) + " : " + l.titre); }).join("") : '<img src="' + PHOTO_SECOURS + '" alt="">';
-    var extra = photos.length > 3 ? '<button type="button" class="btn btn--ghost btn--sm photos-btn" data-photos aria-expanded="false" aria-controls="photos">' + ico("plus") + "Voir les " + photos.length + " photos</button>" +
-      '<div class="photos-all" id="photos" hidden>' + photos.map(function (src, i) { return photoTag(src, "Photo " + (i + 1) + " : " + l.titre); }).join("") + "</div>" : "";
+    var gallery = photos.length ? photos.slice(0, 3).map(function (src, i) { return photoTag(src, "Photo " + (i + 1) + " : " + l.titre, attrPhoto(i)); }).join("") : '<img src="' + PHOTO_SECOURS + '" alt="">';
+    var extra = photos.length > 1 ? '<button type="button" class="btn btn--ghost btn--sm photos-btn" data-photo="0">' + ico("plus") + "Voir les " + photos.length + " photos</button>" : "";
 
     var head = '<header class="stack"><div><div class="eyebrow">' + esc(l.agence ? "Annonce " + l.agence : "Particulier") + "</div><h1>" + esc(l.titre) + "</h1></div>" +
       '<div class="meta"><span>' + ico("pin") + esc(l.arrondissement + (l.quartier ? " · " + l.quartier : "")) + "</span>" +
@@ -505,7 +638,7 @@
         (cand ? '<button type="button" class="btn btn--full is-sent" disabled>' + ico("check") + "Candidature " + esc(cand.statut) + "</button>"
           : '<button type="button" class="btn btn--full" data-postuler>Postuler</button>') +
         (vis ? '<button type="button" class="btn btn--ghost btn--full is-sent" disabled>' + ico("check") + "Visite : " + esc(vis.statut) + "</button>"
-          : '<button type="button" class="btn btn--ghost btn--full" data-visite>Demander une visite</button>') +
+          : (VISITES ? '<button type="button" class="btn btn--ghost btn--full" data-visite>Demander une visite</button>' : "")) +
         '<p class="sub" style="text-align:center">Ton dossier part avec ta candidature. Rien à payer à Hive.</p>' +
         "</div>";
     }
@@ -515,18 +648,14 @@
       '<div class="gallery">' + gallery + "</div>" + extra + head +
       '<div class="cols cols--stretch"><div class="cols__main">' + main + '</div><aside class="cols__side" id="booking">' + bookingHtml() + "</aside></div>";
 
+    var carteFiche = null;
     if (l.lat && window.L) {
-      carte($("#carte-fiche"), [{ lat: l.lat, lon: l.lon, label: euros(l.prix), title: l.titre }].concat(autour.filter(function (a) { return a.lat; }).map(function (a) {
+      carteFiche = carte($("#carte-fiche"), [{ lat: l.lat, lon: l.lon, label: euros(l.prix), title: l.titre }].concat(autour.filter(function (a) { return a.lat; }).map(function (a) {
         return { lat: a.lat, lon: a.lon, label: (AUTOUR[a.type] || ["", a.type])[1], cls: "osm-pin--poi", title: a.nom };
       })), { maxZoom: 16 });
     }
-    var pb = $("[data-photos]");
-    if (pb) pb.addEventListener("click", function () {
-      var g = $("#photos");
-      g.hidden = !g.hidden;
-      pb.setAttribute("aria-expanded", String(!g.hidden));
-      pb.lastChild.nodeValue = g.hidden ? "Voir les " + photos.length + " photos" : "Masquer les photos";
-    });
+    brancherPhotos(root, photos, l.titre);
+    if (carteFiche) brancherTrajet(carteFiche, l);
 
     /* Postuler, demander une visite, répondre à une proposition */
     var dlg = document.createElement("dialog");
@@ -539,8 +668,8 @@
         '<button type="button" class="icon-btn" data-fermer aria-label="Fermer">' + svg("close", 18) + "</button></div>" +
         (type === "candidature"
           ? '<p class="sub">Hive envoie ton dossier ' + (m.profil.dossier_lien ? "(lien DossierFacile) " : "") + "et tes critères " + esc(l.agence ? "à " + l.agence : "au propriétaire") + ".</p>"
-          : '<label class="field-l">Tes disponibilités *<textarea name="disponibilites" required maxlength="500" placeholder="Ex. mardi après 18 h, samedi matin, ou en visio"></textarea></label>') +
-        '<label class="field-l">Message (facultatif)<textarea name="message" maxlength="2000" placeholder="' + (type === "candidature" ? "Ton stage, tes dates, ce qui te plaît dans ce logement" : "Une question sur le logement ?") + '"></textarea></label>' +
+          : '<label class="field-l">Tes disponibilités *<textarea name="disponibilites" required maxlength="500" placeholder="Ex. mardi après 18 h, samedi matin, ou en visio"></textarea></label>' + zoneDictee()) +
+        '<label class="field-l">Message (facultatif)<textarea name="message" maxlength="2000" placeholder="' + (type === "candidature" ? "Ton stage, tes dates, ce qui te plaît dans ce logement" : "Une question sur le logement ?") + '"></textarea></label>' + zoneDictee() +
         '<p class="form-error" role="alert" id="demande-erreur"></p>' +
         '<div class="pack__actions"><button type="submit" class="btn">' + (type === "candidature" ? "Envoyer ma candidature" : "Envoyer ma demande") + '</button><button type="button" class="btn btn--ghost" data-fermer>Annuler</button></div></form>';
       dlg.dataset.type = type;
@@ -667,48 +796,65 @@
       champ("Quel métier vises-tu à la sortie de l'école ? *", '<input name="metier_autre" maxlength="80" placeholder="Ex. Private equity, contrôle de gestion"' + (autre ? " required" : "") + val(autre && mv !== "Autre" ? mv : null) + ">") +
       '<p class="help">Le métier de ton premier emploi après le diplôme, pas celui de ton prochain stage.</p></div>' +
       champ("Ton objectif en une phrase", '<textarea name="objectif" maxlength="500" placeholder="Ex. un stage de césure en M&A small cap à Paris en juillet 2027">' + esc(p.objectif || "") + "</textarea>") +
-      '<div class="dictee" data-dictee-zone hidden><button type="button" class="btn btn--ghost btn--sm" data-dictee aria-pressed="false">' + svg("mic", 16) + "<span>Dicter</span></button>" +
-      '<span class="help" data-dictee-aide>Parle, ton objectif s\'écrit tout seul.</span></div>';
+      zoneDictee();
   }
   function lireParcours(f) {
     var mv = f.metier_vise.value === "Autre" ? f.metier_autre.value.trim() : f.metier_vise.value;
     return { metier_vise: mv || null, linkedin_url: f.linkedin_url.value.trim() || null, objectif: f.objectif.value.trim() || null };
   }
-  /* Dictée vocale de l'objectif : reconnaissance vocale du navigateur (Chrome, Edge, Safari) */
-  function brancherDictee(f) {
-    var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-    var zone = f && f.querySelector("[data-dictee-zone]"), ta = f && f.querySelector('[name="objectif"]');
-    if (!SR || !zone || !ta) return;
-    zone.hidden = false;
-    var b = zone.querySelector("[data-dictee]"), aide = zone.querySelector("[data-dictee-aide]"), rec = null, base = "";
-    function fin() {
-      rec = null;
-      b.setAttribute("aria-pressed", "false"); b.classList.remove("is-rec");
-      b.querySelector("span").textContent = "Dicter"; aide.textContent = "Parle, ton objectif s'écrit tout seul.";
-      ta.value = ta.value.trim().replace(/^./, function (c) { return c.toUpperCase(); });
+  /* Dictée vocale : bouton « Dicter » sous chaque champ de texte long (reconnaissance vocale du navigateur) */
+  var SR_DICTEE = window.SpeechRecognition || window.webkitSpeechRecognition;
+  function zoneDictee() {
+    return '<div class="dictee"><button type="button" class="btn btn--ghost btn--sm" data-dictee aria-pressed="false">' + svg("mic", 16) + "<span>Dicter</span></button>" +
+      '<span class="help" data-dictee-aide>Parle, le texte s\'écrit tout seul.</span></div>';
+  }
+  function initDictee() {
+    if (!SR_DICTEE) return;
+    document.documentElement.classList.add("has-dictee");
+    var rec = null, zoneEnCours = null;
+    function champDe(zone) {
+      var prev = zone.previousElementSibling;
+      if (!prev) return null;
+      return prev.matches("textarea") ? prev : prev.querySelector("textarea");
     }
-    b.addEventListener("click", function () {
-      if (rec) { rec.stop(); return; }
-      try { rec = new SR(); } catch (e) { toast("La dictée n'est pas disponible sur ce navigateur."); return; }
-      rec.lang = "fr-FR"; rec.interimResults = true; rec.continuous = true;
-      base = ta.value.trim();
-      rec.onresult = function (e) {
+    function fin() {
+      var zone = zoneEnCours, ta = zone && champDe(zone);
+      rec = null; zoneEnCours = null;
+      if (!zone) return;
+      var b = zone.querySelector("[data-dictee]");
+      b.setAttribute("aria-pressed", "false"); b.classList.remove("is-rec");
+      b.querySelector("span").textContent = "Dicter";
+      zone.querySelector("[data-dictee-aide]").textContent = "Parle, le texte s'écrit tout seul.";
+      if (ta) { ta.value = ta.value.trim().replace(/^./, function (c) { return c.toUpperCase(); }); ta.dispatchEvent(new Event("input", { bubbles: true })); }
+    }
+    document.addEventListener("click", function (e) {
+      var b = e.target.closest("[data-dictee]");
+      if (!b) return;
+      var zone = b.closest(".dictee"), ta = champDe(zone);
+      if (!ta) return;
+      if (rec) { var memeZone = zoneEnCours === zone; rec.stop(); if (memeZone) return; }
+      try { rec = new SR_DICTEE(); } catch (err) { toast("La dictée n'est pas disponible sur ce navigateur."); return; }
+      zoneEnCours = zone;
+      var r = rec, base = ta.value.trim(), max = Number(ta.getAttribute("maxlength")) || 2000;
+      r.lang = "fr-FR"; r.interimResults = true; r.continuous = true;
+      r.onresult = function (ev) {
         var txt = "";
-        for (var i = 0; i < e.results.length; i++) txt += e.results[i][0].transcript;
-        ta.value = ((base ? base + " " : "") + txt.trim()).slice(0, 500);
+        for (var i = 0; i < ev.results.length; i++) txt += ev.results[i][0].transcript;
+        ta.value = ((base ? base + " " : "") + txt.trim()).slice(0, max);
       };
-      rec.onerror = function (e) {
-        if (e.error === "not-allowed" || e.error === "service-not-allowed") toast("Autorise l'accès au micro pour dicter ton objectif.");
-        else if (e.error === "no-speech") toast("Je n'ai rien entendu. Réessaie.");
-        else if (e.error === "network") toast("La dictée a besoin d'une connexion internet.");
+      r.onerror = function (ev) {
+        if (ev.error === "not-allowed" || ev.error === "service-not-allowed") toast("Autorise l'accès au micro pour dicter.");
+        else if (ev.error === "no-speech") toast("Je n'ai rien entendu. Réessaie.");
+        else if (ev.error === "network") toast("La dictée a besoin d'une connexion internet.");
       };
-      rec.onend = fin;
-      try { rec.start(); } catch (e) { fin(); return; }
+      r.onend = function () { if (rec === r || rec === null) fin(); };
+      try { r.start(); } catch (err) { fin(); return; }
       b.setAttribute("aria-pressed", "true"); b.classList.add("is-rec");
-      b.querySelector("span").textContent = "Arrêter"; aide.textContent = "J'écoute… Clique sur Arrêter quand tu as fini.";
-      track("dictee_objectif");
+      b.querySelector("span").textContent = "Arrêter";
+      zone.querySelector("[data-dictee-aide]").textContent = "J'écoute… Clique sur Arrêter quand tu as fini.";
+      track("dictee_" + (ta.name || "texte"));
     });
-    f.addEventListener("submit", function () { if (rec) rec.stop(); });
+    document.addEventListener("submit", function () { if (rec) rec.stop(); }, true);
   }
   function verifier(f, data) {
     if (!f.checkValidity()) { f.reportValidity(); return false; }
@@ -791,7 +937,6 @@
     }
     function brancherFormulaire(m, apres) {
       var f = $("#form-etape"), etape = m.profil.etape;
-      brancherDictee(f);
       var am = f.querySelector("[data-ameliorations]");
       function majAm() { if (am) am.hidden = (f.querySelector('[name="statut_recherche"]:checked') || {}).value !== "en veille"; }
       majAm();
@@ -1590,6 +1735,7 @@
 
   /* ---------- Lancement ---------- */
   shell();
+  initDictee();
   consentement();
   /* ---------- Conditions d'utilisation ---------- */
   function pageCgu() {
