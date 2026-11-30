@@ -21,6 +21,7 @@ Les polices Outfit et Inter viennent de Google Fonts. Hors connexion, le site ut
 | `logement.html?id=…` | 1 · Fiche logement | Pour les comptes validés : photos, coûts, distances, carte, Postuler, visite, réponse aux propositions |
 | `compte.html` | Moi | Inscription, critères, dossier, parcours, attente, mon espace |
 | `admin.html` | Équipe Hive | Validation des comptes, propositions, suivi des candidatures |
+| `cgu.html` | (lien à l'inscription) | Conditions d'utilisation : service, compte, candidatures, données personnelles, cookies |
 | `marche.html` | 2 · Marché entre élèves | Catégories (dont Billets), filtre par tags cumulables, mise en vente avec tags, revente de places de concert encadrée, pack logement |
 | `parcours.html` | 3 · Mon parcours | Années L3, M1, césure P1 et P2, M2, jusqu'au premier emploi ; années terminées figées ; 3 options par période (haut, cible, sécurité) ; changement de métier M&A ou trading en gardant les acquis ; objectifs du semestre (les 3 prioritaires non faits, puis la liste complète avec ceux déjà faits) ; entrée en L3 ou en M1 ; échelle d'accès ; « Stage signé ? » |
 | `explorer.html` | 3 · Catalogue | Filtré selon le métier visé ; filtres type, prix, format, « Fait rencontrer des pros », ajout au plan |

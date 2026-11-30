@@ -54,7 +54,7 @@
     ["investir", "Investir", "investir.html", "invest"],
     ["moi", "Moi", "compte.html", "me"]
   ];
-  var SECTION = { logements: "logements", logement: "logements", marche: "marche", parcours: "parcours", explorer: "parcours", investir: "investir", compte: "moi", admin: "moi" };
+  var SECTION = { logements: "logements", logement: "logements", marche: "marche", parcours: "parcours", explorer: "parcours", investir: "investir", compte: "moi", admin: "moi", cgu: "moi" };
 
   /* ---------- Outils ---------- */
   function svg(name, size) {
@@ -198,7 +198,7 @@
     b.className = "consent glass";
     b.setAttribute("role", "dialog");
     b.setAttribute("aria-label", "Mesure d'audience");
-    b.innerHTML = "<p>Hive mesure l'utilisation du site avec Microsoft Clarity (pages vues, clics) pour l'améliorer. Tu es d'accord ?</p>" +
+    b.innerHTML = "<p>Hive mesure l'utilisation du site avec Microsoft Clarity (pages vues, clics) pour l'améliorer. Tu es d'accord ? <a href=\"cgu.html#cookies\">En savoir plus</a></p>" +
       '<div class="pack__actions"><button type="button" class="btn btn--sm" data-consent="oui">Accepter</button><button type="button" class="btn btn--ghost btn--sm" data-consent="non">Refuser</button></div>';
     document.body.appendChild(b);
     b.addEventListener("click", function (e) {
@@ -625,7 +625,7 @@
       champ("Surface minimum (m²)", '<input name="surface_min" type="number" min="0" max="300"' + val(p.surface_min) + ">") +
       champ("Meublé", sel("meuble", [["oui", "Meublé"], ["non", "Non meublé"], ["indifférent", "Peu importe"]], p.meuble || "indifférent")) +
       champ("Date d'entrée souhaitée *", '<input name="date_entree" type="date" required' + val(p.date_entree) + ">") +
-      champ("Durée", sel("duree", ["6 mois ou moins (stage, césure)", "1 an", "2 ans ou plus"], p.duree, "Choisir")) +
+      champ("Durée", sel("duree", ["6 mois ou moins", "1 an", "2 ans ou plus"], p.duree, "Choisir")) +
       champ("Quartiers préférés", '<input name="quartiers" maxlength="300" placeholder="Ex. 6e, 8e, près du métro"' + val(p.quartiers) + ">") +
       "</div>";
   }
@@ -655,15 +655,21 @@
     return { garantie: f.garantie.value || null, dossier_lien: f.dossier_lien.value.trim() || null, premiere_location: f.premiere_location.checked };
   }
   function formParcours(p) {
+    var mv = p.metier_vise || "";
+    var autre = mv !== "" && (mv === "Autre" || METIERS.indexOf(mv) === -1);
     return '<p class="sub">Hive construit ta track sur mesure à partir de ton objectif et de ton LinkedIn : stages, formations et étapes, période par période.</p>' +
       '<div class="form-grid">' +
-      champ("Métier visé *", sel("metier_vise", METIERS, p.metier_vise, "Choisir").replace("<select", "<select required")) +
+      champ("Métier visé à la sortie de l'école *", sel("metier_vise", METIERS, autre ? "Autre" : mv, "Choisir").replace("<select", "<select required")) +
       champ("Ton profil LinkedIn *", '<input name="linkedin_url" type="url" required maxlength="300" placeholder="https://www.linkedin.com/in/..."' + val(p.linkedin_url) + ">") +
       "</div>" +
+      '<div class="stack-sm" data-metier-autre' + (autre ? "" : " hidden") + ">" +
+      champ("Quel métier vises-tu à la sortie de l'école ? *", '<input name="metier_autre" maxlength="80" placeholder="Ex. Private equity, contrôle de gestion"' + (autre ? " required" : "") + val(autre && mv !== "Autre" ? mv : null) + ">") +
+      '<p class="help">Le métier de ton premier emploi après le diplôme, pas celui de ton prochain stage.</p></div>' +
       champ("Ton objectif en une phrase", '<textarea name="objectif" maxlength="500" placeholder="Ex. un stage de césure en M&A small cap à Paris en juillet 2027">' + esc(p.objectif || "") + "</textarea>");
   }
   function lireParcours(f) {
-    return { metier_vise: f.metier_vise.value || null, linkedin_url: f.linkedin_url.value.trim() || null, objectif: f.objectif.value.trim() || null };
+    var mv = f.metier_vise.value === "Autre" ? f.metier_autre.value.trim() : f.metier_vise.value;
+    return { metier_vise: mv || null, linkedin_url: f.linkedin_url.value.trim() || null, objectif: f.objectif.value.trim() || null };
   }
   function verifier(f, data) {
     if (!f.checkValidity()) { f.reportValidity(); return false; }
@@ -696,7 +702,7 @@
         '<form id="form-auth" class="stack">' +
         champ("Email *", '<input name="email" type="email" required autocomplete="email" maxlength="200">') +
         champ("Mot de passe *" + (mode === "inscription" ? ' <span class="muted">(8 caractères minimum)</span>' : ""), '<input name="password" type="password" required minlength="8" autocomplete="' + (mode === "inscription" ? "new-password" : "current-password") + '">') +
-        (mode === "inscription" ? '<label class="check-line check-line--light"><input type="checkbox" name="rgpd" required><span>J\'accepte que Hive utilise mes informations pour ma recherche de logement et les transmette aux propriétaires ou agences des logements pour lesquels je postule. Pour y accéder ou les faire supprimer : ' + contactTxt() + ".</span></label>" : "") +
+        (mode === "inscription" ? '<label class="check-line check-line--light"><input type="checkbox" name="rgpd" required><span>J\'accepte les <a href="cgu.html" target="_blank" rel="noopener">conditions d\'utilisation</a> de Hive.</span></label>' : "") +
         '<p class="form-error" role="alert" id="auth-erreur"></p>' +
         '<button type="submit" class="btn btn--full">' + (mode === "inscription" ? "Créer mon compte" : "Me connecter") + "</button></form></section>";
       root.querySelector(".segmented").addEventListener("click", function (e) {
@@ -752,6 +758,10 @@
       f.addEventListener("change", function (e) {
         if (e.target.name === "statut_recherche") majAm();
         if (e.target.name === "premiere_location") { var pr = f.querySelector("[data-premiere]"); if (pr) pr.hidden = !e.target.checked; }
+        if (e.target.name === "metier_vise") {
+          var ma = f.querySelector("[data-metier-autre]"), estAutre = e.target.value === "Autre";
+          if (ma) { ma.hidden = !estAutre; f.metier_autre.required = estAutre; if (estAutre) f.metier_autre.focus(); }
+        }
       });
       var r = f.querySelector("[data-retour]");
       if (r) r.addEventListener("click", async function () {
@@ -1534,6 +1544,21 @@
   /* ---------- Lancement ---------- */
   shell();
   consentement();
-  var PAGES = { logements: pageLogements, logement: pageLogement, marche: pageMarche, parcours: pageParcours, explorer: pageExplorer, investir: pageInvestir, compte: pageCompte, admin: pageAdmin };
+  /* ---------- Conditions d'utilisation ---------- */
+  function pageCgu() {
+    $$("[data-contact]").forEach(function (el) {
+      el.innerHTML = D.contact ? '<a href="mailto:' + esc(D.contact) + '">' + esc(D.contact) + "</a>" : "l'équipe Hive";
+    });
+    var b = $("[data-consent-reset]");
+    if (b) b.addEventListener("click", function () {
+      if (window.clarity) {
+        try { window.clarity("consentv2", { ad_Storage: "denied", analytics_Storage: "denied" }); window.clarity("consent", false); } catch (e) { /* rien */ }
+      }
+      store.set("consentement", null);
+      window.location.reload();
+    });
+  }
+
+  var PAGES = { logements: pageLogements, logement: pageLogement, marche: pageMarche, parcours: pageParcours, explorer: pageExplorer, investir: pageInvestir, compte: pageCompte, admin: pageAdmin, cgu: pageCgu };
   if (PAGES[PAGE]) PAGES[PAGE]();
 })();

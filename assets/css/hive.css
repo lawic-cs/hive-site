@@ -622,3 +622,12 @@ button.item { width: 100%; text-align: left; cursor: pointer; color: var(--encre
 .consent { position: fixed; z-index: 60; left: 12px; right: 12px; bottom: 96px; max-width: 520px; padding: 14px 16px; border-radius: 18px; display: flex; flex-direction: column; gap: 10px; font-size: 13.5px; }
 .consent p { margin: 0; }
 @media (min-width: 1024px) { .consent { left: auto; right: 24px; bottom: 24px; } }
+
+/* ---------- Conditions d'utilisation ---------- */
+.stack-sm { display: flex; flex-direction: column; gap: 6px; }
+.check-line a, .consent a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+.legal { gap: 10px; }
+.legal p, .legal li { margin: 0; font-size: 14px; line-height: 21px; }
+.legal ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
+.legal a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+.legal .btn { align-self: flex-start; }
