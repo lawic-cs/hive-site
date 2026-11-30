@@ -9,6 +9,7 @@
   var I = {
     check: '<circle cx="12" cy="12" r="8.5"/><path d="m8.5 12.2 2.4 2.4 4.6-5"/>',
     back: '<path d="M15 5l-7 7 7 7"/>',
+    mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/>',
     bell: '<path d="M6 9a6 6 0 1 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9z"/><path d="M10 20a2 2 0 0 0 4 0"/>',
     search: '<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/>',
     pin: '<path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/>',
@@ -665,11 +666,49 @@
       '<div class="stack-sm" data-metier-autre' + (autre ? "" : " hidden") + ">" +
       champ("Quel métier vises-tu à la sortie de l'école ? *", '<input name="metier_autre" maxlength="80" placeholder="Ex. Private equity, contrôle de gestion"' + (autre ? " required" : "") + val(autre && mv !== "Autre" ? mv : null) + ">") +
       '<p class="help">Le métier de ton premier emploi après le diplôme, pas celui de ton prochain stage.</p></div>' +
-      champ("Ton objectif en une phrase", '<textarea name="objectif" maxlength="500" placeholder="Ex. un stage de césure en M&A small cap à Paris en juillet 2027">' + esc(p.objectif || "") + "</textarea>");
+      champ("Ton objectif en une phrase", '<textarea name="objectif" maxlength="500" placeholder="Ex. un stage de césure en M&A small cap à Paris en juillet 2027">' + esc(p.objectif || "") + "</textarea>") +
+      '<div class="dictee" data-dictee-zone hidden><button type="button" class="btn btn--ghost btn--sm" data-dictee aria-pressed="false">' + svg("mic", 16) + "<span>Dicter</span></button>" +
+      '<span class="help" data-dictee-aide>Parle, ton objectif s\'écrit tout seul.</span></div>';
   }
   function lireParcours(f) {
     var mv = f.metier_vise.value === "Autre" ? f.metier_autre.value.trim() : f.metier_vise.value;
     return { metier_vise: mv || null, linkedin_url: f.linkedin_url.value.trim() || null, objectif: f.objectif.value.trim() || null };
+  }
+  /* Dictée vocale de l'objectif : reconnaissance vocale du navigateur (Chrome, Edge, Safari) */
+  function brancherDictee(f) {
+    var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    var zone = f && f.querySelector("[data-dictee-zone]"), ta = f && f.querySelector('[name="objectif"]');
+    if (!SR || !zone || !ta) return;
+    zone.hidden = false;
+    var b = zone.querySelector("[data-dictee]"), aide = zone.querySelector("[data-dictee-aide]"), rec = null, base = "";
+    function fin() {
+      rec = null;
+      b.setAttribute("aria-pressed", "false"); b.classList.remove("is-rec");
+      b.querySelector("span").textContent = "Dicter"; aide.textContent = "Parle, ton objectif s'écrit tout seul.";
+      ta.value = ta.value.trim().replace(/^./, function (c) { return c.toUpperCase(); });
+    }
+    b.addEventListener("click", function () {
+      if (rec) { rec.stop(); return; }
+      try { rec = new SR(); } catch (e) { toast("La dictée n'est pas disponible sur ce navigateur."); return; }
+      rec.lang = "fr-FR"; rec.interimResults = true; rec.continuous = true;
+      base = ta.value.trim();
+      rec.onresult = function (e) {
+        var txt = "";
+        for (var i = 0; i < e.results.length; i++) txt += e.results[i][0].transcript;
+        ta.value = ((base ? base + " " : "") + txt.trim()).slice(0, 500);
+      };
+      rec.onerror = function (e) {
+        if (e.error === "not-allowed" || e.error === "service-not-allowed") toast("Autorise l'accès au micro pour dicter ton objectif.");
+        else if (e.error === "no-speech") toast("Je n'ai rien entendu. Réessaie.");
+        else if (e.error === "network") toast("La dictée a besoin d'une connexion internet.");
+      };
+      rec.onend = fin;
+      try { rec.start(); } catch (e) { fin(); return; }
+      b.setAttribute("aria-pressed", "true"); b.classList.add("is-rec");
+      b.querySelector("span").textContent = "Arrêter"; aide.textContent = "J'écoute… Clique sur Arrêter quand tu as fini.";
+      track("dictee_objectif");
+    });
+    f.addEventListener("submit", function () { if (rec) rec.stop(); });
   }
   function verifier(f, data) {
     if (!f.checkValidity()) { f.reportValidity(); return false; }
@@ -752,6 +791,7 @@
     }
     function brancherFormulaire(m, apres) {
       var f = $("#form-etape"), etape = m.profil.etape;
+      brancherDictee(f);
       var am = f.querySelector("[data-ameliorations]");
       function majAm() { if (am) am.hidden = (f.querySelector('[name="statut_recherche"]:checked') || {}).value !== "en veille"; }
       majAm();
@@ -798,7 +838,7 @@
     }
     function ecranAttente(m) {
       root.innerHTML = stepper("en attente") + '<section class="glass card wait"><span class="bubble">' + svg("cal", 22) + "</span><h2>Merci " + esc(m.profil.prenom || "") + ", c'est envoyé</h2>" +
-        '<p class="sub">Hive vérifie ton inscription. Tu auras accès à toutes les annonces, aux adresses et au bouton Postuler sous 24 h.</p></section>' +
+        '<p class="sub">Tu auras accès à tout le site d\'ici 24 h, nous t\'enverrons un mail pour te prévenir.</p></section>' +
         '<section class="glass card"><div class="section-head"><h2>Ton inscription</h2><button type="button" class="btn btn--ghost btn--sm" data-modifier>Modifier</button></div>' + recap(m.profil) + "</section>" +
         '<button type="button" class="link-btn link-btn--dark" data-deconnexion>Me déconnecter</button>';
       $("[data-modifier]").addEventListener("click", async function () {
@@ -866,6 +906,13 @@
       }
     });
     afficher();
+    // Membres de l'équipe : accès direct à l'espace Hive
+    c.rpc("est_admin").then(function (r) {
+      var head = $(".page-head");
+      if (r && r.data === true && head && !$("[data-lien-admin]")) {
+        head.insertAdjacentHTML("beforeend", '<a class="btn btn--ghost btn--sm" data-lien-admin href="admin.html">Espace Hive</a>');
+      }
+    });
   }
 
   /* ---------- Espace Hive : valider les comptes, proposer des logements, suivre les candidatures ---------- */

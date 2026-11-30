@@ -631,3 +631,11 @@ button.item { width: 100%; text-align: left; cursor: pointer; color: var(--encre
 .legal ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
 .legal a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
 .legal .btn { align-self: flex-start; }
+
+/* Dictée vocale */
+.dictee { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: -4px; }
+.dictee .btn svg { flex: none; }
+.dictee .btn.is-rec { border-color: #B3412E; color: #B3412E; }
+.dictee .btn.is-rec svg { animation: hive-pulse 1.2s ease-in-out infinite; }
+@keyframes hive-pulse { 50% { opacity: 0.35; } }
+@media (prefers-reduced-motion: reduce) { .dictee .btn.is-rec svg { animation: none; } }
