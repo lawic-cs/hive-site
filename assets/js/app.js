@@ -256,7 +256,7 @@
   function bandeau(m) {
     if (!m.session) {
       return '<section class="lock glass"><span class="bubble">' + svg("lock", 20) + "</span><div><strong>Crée ton compte pour tout voir</strong>" +
-        '<span class="muted">Adresse, photos, quartier et distances, et le bouton pour postuler. Validation sous 24 h.</span></div>' +
+        '<span class="muted">Adresse, toutes les photos, distances et le bouton pour postuler. Validation sous 24 h.</span></div>' +
         '<a class="btn" href="compte.html">Créer mon compte</a></section>';
     }
     if (!estValide(m)) {
@@ -284,10 +284,11 @@
     var list = r.data || [];
     $("#liste").innerHTML = list.length ? list.map(function (l) {
       return '<a class="listing glass listing--locked" href="compte.html">' +
-        '<div class="locked-visual">' + svg("lock", 26) + "<span>Photos après validation</span></div>" +
+        (l.photo ? photoTag(l.photo, l.type + " · " + l.arrondissement, ' width="400" height="150"') : '<img src="' + PHOTO_SECOURS + '" alt="">') +
         '<div class="listing__body">' +
         '<div class="listing__row"><span class="listing__title">' + esc(l.type + " · " + surfaceTxt(l.surface)) + '</span><span class="price">' + euros(l.prix) + "<small> /mois CC</small></span></div>" +
-        '<span class="listing__place">' + esc(l.arrondissement) + " · adresse après validation</span>" +
+        '<span class="listing__place">' + esc(l.arrondissement) + "</span>" +
+        '<span class="listing__locked">' + ico("lock") + "Adresse et autres photos après validation</span>" +
         '<span class="when">' + ico("cal") + esc(dispoTxt(l)) + "</span>" +
         tags([[meubleTxt(l.meuble), false], ["Toutes charges comprises", false]]) + "</div></a>";
     }).join("") : '<p class="empty glass">Les annonces arrivent bientôt.</p>';
@@ -429,6 +430,7 @@
     if (!estValide(m)) {
       var ap = ((await c.rpc("logements_apercu")).data || []).filter(function (x) { return x.id === id; })[0];
       root.innerHTML = '<a class="back glass" href="index.html">' + ico("back") + "Logements</a>" +
+        (ap && ap.photo ? '<div class="photo-une">' + photoTag(ap.photo, ap.type + " · " + ap.arrondissement) + "</div>" : "") +
         (ap ? '<header class="stack"><div><div class="eyebrow">' + esc(ap.arrondissement) + "</div><h1>" + esc(ap.type + " · " + surfaceTxt(ap.surface)) + "</h1></div>" +
           '<div class="meta"><span>' + ico("cal") + esc(dispoTxt(ap)) + "</span><span>" + esc(euros(ap.prix) + " par mois, charges comprises") + "</span><span>" + esc(meubleTxt(ap.meuble)) + "</span></div></header>" : "") +
         bandeau(m);

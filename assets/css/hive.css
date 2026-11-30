@@ -564,10 +564,10 @@ button.item { width: 100%; text-align: left; cursor: pointer; color: var(--encre
 .lock > div { flex: 1 1 240px; display: flex; flex-direction: column; gap: 2px; }
 .lock strong { font-size: 15px; }
 .lock .muted { font-size: 13px; }
-.listing--locked .locked-visual {
-  height: 150px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
-  background: linear-gradient(135deg, rgba(213, 198, 184, 0.8), rgba(240, 237, 232, 0.9)); color: var(--moka); font-size: 12.5px; font-weight: 600;
-}
+.listing__locked { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; line-height: 16px; color: var(--moka); }
+.listing__locked .ico svg { width: 14px; height: 14px; }
+.photo-une img { display: block; width: 100%; height: 220px; object-fit: cover; border-radius: var(--rayon); }
+@media (min-width: 720px) { .photo-une img { height: 340px; } }
 .map-wrap--osm { display: block; }
 .osm { height: 260px; border-radius: 22px; overflow: hidden; border: 1px solid var(--glass-bord); background: var(--pierre); }
 @media (min-width: 1024px) { .osm { height: 380px; } }
