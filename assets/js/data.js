@@ -6,8 +6,25 @@ window.HIVE_DATA = {
   /* Base Supabase : annonces, comptes élèves, candidatures, propositions. La clé publique ne donne accès qu'à ce que les règles de la base autorisent. */
   supabase: { url: "https://yefmrfsknamcbzbxrgjg.supabase.co", cle: "sb_publishable_6pIiAQNeeuB5cej2EqjbdA_j8sBW-Y9" },
 
-  /* Adresse de contact de Hive affichée dans la mention sur les données personnelles. */
-  contact: "",
+  /* Adresse de contact de Hive (CGU, mentions légales, données personnelles). */
+  contact: "lalande.loic@gmail.com",
+
+  /* Éditeur du site (mentions légales). */
+  editeur: "Mellifère",
+
+  /* Campus par défaut, utilisé si la base ne répond pas (même contenu que la table campus). */
+  campusDefaut: {
+    id: "79331571-d9d7-481e-b546-a3475c2e2bc6", nom: "KEDGE Business School · Marseille Luminy", statut: "validé",
+    lieu: "Domaine de Luminy, Rue Antoine Bourdelle, 13009 Marseille", lat: 43.23123, lon: 5.44410,
+    autour: [
+      { icone: "bus", titre: "Bus vers le campus", texte: "Lignes B1 (Castellane), 21 Jet (Rond-point du Prado) et 24 (Sainte-Marguerite Dromel), arrêt Campus de Luminy" },
+      { icone: "book", titre: "Bibliothèque", texte: "BU de Luminy à 300 m, du lundi au vendredi de 8 h à 19 h (septembre à juin)" },
+      { icone: "food", titre: "Se restaurer", texte: "Coffee bar du CROUS à 350 m, du lundi au vendredi de 8 h à 18 h 30" },
+      { icone: "wash", titre: "Laverie", texte: "À 500 m du campus" },
+      { icone: "cart", titre: "Courses", texte: "Market du Redon à 2,4 km (tous les jours de 9 h à 2 h), Intermarché à 2,8 km" },
+      { icone: "cross", titre: "Santé", texte: "Pharmacies et centre médical au Redon, à 2 ou 3 km" }
+    ]
+  },
 
   /* Identifiant du projet Microsoft Clarity (mesure d'audience, chargée seulement après accord). Vide = pas de mesure. */
   clarity: "zl6fhuk9cv",

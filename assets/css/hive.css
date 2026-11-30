@@ -663,3 +663,88 @@ button.item { width: 100%; text-align: left; cursor: pointer; color: var(--encre
 .trajet__res { margin: 0; font-size: 14px; line-height: 20px; }
 .trajet__res a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
 .osm-pin--trajet span { background: #FFF; color: var(--moka); border: 1.5px solid var(--moka); }
+
+/* ---------- Navigation : compte, rubriques à venir, proposer un logement ---------- */
+.avatar--top, .avatar--nav { display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; background: var(--taupe); color: var(--encre); font-family: var(--titre); font-weight: 500; text-decoration: none; flex: none; }
+.avatar--top { width: 36px; height: 36px; font-size: 14px; }
+.avatar--nav { width: 26px; height: 26px; font-size: 11.5px; }
+.avatar--nav svg { width: 16px !important; height: 16px !important; }
+.avatar--init { letter-spacing: 0.02em; }
+.is-soon { opacity: 0.45; }
+.is-soon:hover { opacity: 0.6; }
+.soon-tag { margin-left: auto; padding: 2px 8px; border-radius: 10px; font-size: 10.5px; font-weight: 600; letter-spacing: 0.02em; background: rgba(50, 44, 38, 0.08); color: var(--moka); }
+.side-link { display: none; }
+@media (min-width: 1024px) {
+  .side-link { display: flex; align-items: center; gap: 10px; margin-top: auto; padding: 0 14px; font-size: 13px; color: var(--galet); text-decoration: none; }
+  .side-link:hover { color: var(--encre); }
+  .side-link + .profile { margin-top: 0; }
+  a.profile { color: var(--encre); text-decoration: none; }
+  a.profile:hover, a.profile[aria-current="page"] { background: rgba(255, 255, 255, 0.85); }
+  .profile > span:last-child { min-width: 0; }
+  .profile strong, .profile .muted { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
+.attente-acces .content { visibility: hidden; }
+
+/* ---------- Logements : compatibilité, encart campus, appel aux propriétaires ---------- */
+.compat { display: flex; flex-wrap: wrap; gap: 6px; }
+.compat__tag { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: 11px; font-size: 12px; font-weight: 500; background: rgba(255, 255, 255, 0.75); border: 1px solid rgba(90, 86, 79, 0.25); color: var(--moka); }
+.compat__tag.is-ok { background: var(--moka); border-color: var(--moka); color: var(--ivoire); }
+.compat__tag .ico svg { width: 13px; height: 13px; }
+.autour-campus .autour-campus__nom { margin: -6px 0 2px; font-size: 13px; }
+.autour-campus .help { margin-top: 4px; }
+.proposer-cta { flex-direction: row; align-items: center; gap: 12px; color: var(--encre); text-decoration: none; }
+.proposer-cta > span:last-child { display: flex; flex-direction: column; gap: 2px; }
+.proposer-cta .muted { font-size: 13px; }
+.proposer-cta:hover { background: rgba(255, 255, 255, 0.8); }
+
+/* ---------- Compte : départ, suppression ---------- */
+.depart { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; border: 1.5px solid var(--moka); }
+.depart > div { display: flex; flex-direction: column; gap: 3px; flex: 1 1 260px; }
+.depart .muted { font-size: 13px; }
+.compte-pied { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; }
+.link-btn--danger { color: #9A3412; }
+.btn--danger { background: #9A3412; border-color: #9A3412; color: #FFF; }
+
+/* ---------- Espace Hive ---------- */
+.stat-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.stat-chip { display: inline-flex; align-items: baseline; gap: 4px; padding: 8px 12px; border-radius: 14px; background: rgba(255, 255, 255, 0.6); border: 1px solid rgba(90, 86, 79, 0.2); color: var(--galet); font-size: 13px; text-decoration: none; }
+.stat-chip b { font-family: var(--titre); font-size: 16px; color: var(--encre); }
+.stat-chip.is-on { background: var(--moka); border-color: var(--moka); color: var(--ivoire); }
+.stat-chip.is-on b { color: var(--ivoire); }
+.admin-row--col { flex-direction: column; align-items: stretch; }
+.admin-row--col > div:first-child { flex: none; }
+.admin-row--col select { align-self: flex-start; }
+.admin-row details summary, .eleve summary { cursor: pointer; font-size: 13px; color: var(--moka); }
+.eleve { padding: 10px 0; border-bottom: 1px solid rgba(90, 86, 79, 0.15); }
+.eleve:last-child { border-bottom: 0; }
+.eleve summary { display: flex; align-items: center; justify-content: space-between; gap: 8px; list-style: none; color: var(--encre); }
+.eleve summary::-webkit-details-marker { display: none; }
+.eleve summary > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.eleve summary .muted { font-size: 12.5px; }
+.eleve summary::after { content: "+"; font-size: 18px; color: var(--galet); }
+.eleve[open] summary::after { content: "–"; }
+.eleve .btn { margin-top: 8px; }
+.costs--admin div { font-size: 13px; padding: 6px 0; }
+.costs--admin dd { white-space: normal; text-align: right; overflow-wrap: anywhere; }
+.costs--admin a { color: inherit; }
+.prevenir { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; padding-top: 12px; border-top: 1px solid rgba(90, 86, 79, 0.15); }
+.costs--recap dd { white-space: normal; text-align: right; overflow-wrap: anywhere; }
+
+/* Cartes de logement en colonne aussi sur téléphone : la photo en grand, le texte dessous */
+@media (max-width: 719px) {
+  .listing { flex-direction: column; padding: 8px 8px 12px; }
+  .listing img { width: 100%; height: 170px; border-radius: 14px; }
+  .listing__body { padding: 0 4px; }
+  .listing__row { align-items: flex-start; }
+  .listing__title { flex: 1 1 auto; min-width: 0; }
+  .props { grid-template-columns: minmax(0, 1fr); }
+  .depart .btn, .proposer-cta { width: 100%; }
+  .depart .btn { justify-content: center; }
+  .stat-chips { flex-wrap: nowrap; overflow-x: auto; margin: 0 -16px; padding: 0 16px 4px; scrollbar-width: none; }
+  .stat-chip { flex: none; }
+  .trajet__actions .btn { flex: 1 1 auto; }
+  .lightbox__prev, .lightbox__next { top: auto; bottom: 16px; transform: none; }
+  .lightbox__next { transform: rotate(180deg); }
+  .lightbox__fig { padding-bottom: 72px; }
+  .lightbox__fig img { max-height: calc(100dvh - 150px); }
+}

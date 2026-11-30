@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Outfit:wght@400;500;600&display=swap">
-  <link rel="stylesheet" href="assets/css/hive.css?v=20261130d">
+  <link rel="stylesheet" href="assets/css/hive.css?v=20261130f">
 </head>
 <body data-page="cgu">
 <div class="app">
@@ -17,7 +17,7 @@
     <div class="page page--narrow">
       <header class="page-head">
         <div>
-          <div class="eyebrow">Hive · KEDGE Marseille</div>
+          <div class="eyebrow">Hive</div>
           <h1>Conditions d'utilisation</h1>
           <p class="sub">Mises à jour le 30 novembre 2026</p>
         </div>
@@ -26,7 +26,7 @@
 
         <section class="glass card legal">
           <h2>1. Ce que fait Hive</h2>
-          <p>Hive aide les élèves de KEDGE Business School (campus de Marseille) à trouver un logement : Hive sélectionne des annonces auprès d'agences et de propriétaires, te propose celles qui correspondent à tes critères et transmet tes candidatures et tes demandes de visite.</p>
+          <p>Hive aide les étudiants de grandes écoles à trouver un logement, en commençant par Marseille : Hive sélectionne des annonces auprès d'agences et de propriétaires, te propose celles qui correspondent à tes critères et transmet tes candidatures.</p>
           <p>Le service est gratuit pour les élèves : tu n'as rien à payer à Hive.</p>
         </section>
 
@@ -56,14 +56,14 @@
           <p><strong>Ce que Hive conserve :</strong></p>
           <ul>
             <li>ton email et ton mot de passe, chiffré : Hive ne le voit jamais en clair ;</li>
-            <li>ton identité et tes coordonnées : prénom, nom, téléphone, programme ;</li>
+            <li>ton identité et tes coordonnées : prénom, nom, téléphone, programme, campus ;</li>
             <li>tes critères de recherche : budget, surface, dates, quartiers, statut de recherche ;</li>
-            <li>ton dossier : type de garantie, première location, lien DossierFacile ;</li>
+            <li>ton dossier : type de garantie, visa Visale, première location, lien DossierFacile ;</li>
             <li>ton parcours : métier visé, profil LinkedIn, objectif ;</li>
-            <li>tes candidatures, tes demandes de visite et tes réponses aux propositions de Hive.</li>
+            <li>tes candidatures, tes réponses aux propositions de Hive et, si tu le signales, ton départ de ton logement.</li>
           </ul>
           <p>Hive ne stocke aucun document : tes pièces restent sur DossierFacile, le service de l'État, et tu choisis de partager ou non ton lien.</p>
-          <p><strong>Pourquoi :</strong> vérifier que tu es élève de KEDGE, te proposer des logements adaptés, transmettre tes candidatures et construire ton parcours.</p>
+          <p><strong>Pourquoi :</strong> vérifier que tu es étudiant·e, te proposer des logements adaptés à ton campus et à tes critères, transmettre tes candidatures et construire ton parcours.</p>
           <p><strong>Qui y a accès :</strong></p>
           <ul>
             <li>l'équipe Hive ;</li>
@@ -72,7 +72,7 @@
           </ul>
           <p>Hive ne vend pas tes données.</p>
           <p><strong>Dictée :</strong> si tu utilises le bouton « Dicter », c'est le service de reconnaissance vocale de ton navigateur qui transforme ta voix en texte (Google pour Chrome, Apple pour Safari, Microsoft pour Edge). Hive ne reçoit pas ta voix, seulement le texte.</p>
-          <p><strong>Combien de temps :</strong> tant que ton compte est actif. Ton compte et tes données sont supprimés deux ans après ta dernière connexion, ou plus tôt si tu le demandes.</p>
+          <p><strong>Combien de temps :</strong> tant que ton compte est actif. Ton compte et tes données sont supprimés deux ans après ta dernière connexion, ou plus tôt si tu le demandes : le bouton « Supprimer mon compte » de la page Compte désactive ton compte tout de suite, et l'équipe Hive efface tes données dans le mois qui suit.</p>
           <p><strong>Tes droits :</strong> tu peux accéder à tes données, les corriger, les faire supprimer, t'opposer à leur utilisation ou en demander une copie. Tu peux corriger la plupart d'entre elles toi-même depuis la page Mon compte. Pour le reste, écris à <span data-contact>l'équipe Hive</span>. Si tu estimes que tes droits ne sont pas respectés, tu peux saisir la <a href="https://www.cnil.fr/fr/plaintes" target="_blank" rel="noopener">CNIL</a>.</p>
         </section>
 
@@ -85,8 +85,22 @@
           <button type="button" class="btn btn--ghost btn--sm" data-consent-reset>Changer mon choix</button>
         </section>
 
+        <section class="glass card legal" id="proprietaires">
+          <h2>6. Propriétaires et agences</h2>
+          <p>Les informations envoyées depuis la page « Proposer un logement » (nom, coordonnées, description du logement) servent uniquement à vous recontacter et, avec votre accord, à présenter le logement aux étudiants inscrits. Elles sont conservées tant que la relation dure, puis supprimées au plus tard trois ans après le dernier contact. Pour y accéder ou les faire supprimer, écrivez à <span data-contact>l'équipe Hive</span>.</p>
+        </section>
+
+        <section class="glass card legal" id="mentions">
+          <h2>7. Mentions légales</h2>
+          <ul>
+            <li><strong>Éditeur :</strong> <span data-editeur>Mellifère</span>. Contact : <span data-contact>l'équipe Hive</span>.</li>
+            <li><strong>Hébergement du site :</strong> GitHub Pages, GitHub, Inc., 88 Colin P. Kelly Jr. Street, San Francisco, CA 94107, États-Unis.</li>
+            <li><strong>Hébergement des données :</strong> Supabase, serveurs situés à Paris (Union européenne).</li>
+          </ul>
+        </section>
+
         <section class="glass card legal">
-          <h2>6. Évolution des conditions</h2>
+          <h2>8. Évolution des conditions</h2>
           <p>Hive peut faire évoluer ces conditions, par exemple quand le service change. La date de mise à jour figure en haut de la page ; en cas de changement important, tu en es informé·e sur le site.</p>
           <p>Ces conditions sont soumises au droit français.</p>
         </section>
@@ -95,7 +109,8 @@
     </div>
   </main>
 </div>
-<script src="assets/js/data.js?v=20261130d"></script>
-<script src="assets/js/app.js?v=20261130d"></script>
+<script src="assets/vendor/supabase.js"></script>
+<script src="assets/js/data.js?v=20261130f"></script>
+<script src="assets/js/app.js?v=20261130f"></script>
 </body>
 </html>

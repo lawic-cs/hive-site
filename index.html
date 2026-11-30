@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Outfit:wght@400;500;600&display=swap">
   <link rel="stylesheet" href="assets/vendor/leaflet/leaflet.css">
-  <link rel="stylesheet" href="assets/css/hive.css?v=20261130d">
+  <link rel="stylesheet" href="assets/css/hive.css?v=20261130f">
 </head>
 <body data-page="logements">
 <div class="app">
@@ -19,9 +19,9 @@
     <div class="page">
       <header class="page-head">
         <div>
-          <div class="eyebrow">KEDGE Marseille · Luminy</div>
+          <div class="eyebrow" data-campus="Logement étudiant">Logement étudiant</div>
           <h1>Trouve ton logement</h1>
-          <p class="sub">Logements à louer pour les élèves de KEDGE · rien à payer à Hive</p>
+          <p class="sub">Logements vérifiés pour les étudiants · rien à payer à Hive</p>
         </div>
         <div class="page-head__actions">
           <label class="search search--narrow">
@@ -45,7 +45,7 @@
           <select id="tri">
             <option value="pertinence">Pertinence</option>
             <option value="prix">Prix croissant</option>
-            <option value="trajet">Trajet vers Luminy</option>
+            <option value="trajet">Distance au campus</option>
           </select>
         </label>
       </div>
@@ -61,15 +61,12 @@
             <div class="osm" id="carte-osm" aria-label="Carte des logements (OpenStreetMap)"></div>
           </div>
 
-          <section class="glass card" aria-labelledby="autour-titre">
-            <h2 id="autour-titre">Vivre autour de Luminy</h2>
-            <div class="around">
-              <div class="around__item"><span class="bubble"><span class="ico" data-icon="bus"></span></span><span><strong>Bus vers le campus</strong><span class="muted">Les lignes recommandées par la promo</span></span></div>
-              <div class="around__item"><span class="bubble"><span class="ico" data-icon="cart"></span></span><span><strong>Courses</strong><span class="muted">Supermarchés près des logements</span></span></div>
-              <div class="around__item"><span class="bubble"><span class="ico" data-icon="wash"></span></span><span><strong>Laverie</strong><span class="muted">La moins chère du quartier selon la promo</span></span></div>
-              <div class="around__item"><span class="bubble"><span class="ico" data-icon="cross"></span></span><span><strong>Santé</strong><span class="muted">Pharmacies et médecins proches</span></span></div>
-            </div>
-          </section>
+          <section class="glass card autour-campus" id="autour-campus" aria-labelledby="autour-titre" hidden></section>
+
+          <a class="glass card proposer-cta" href="proposer.html">
+            <span class="bubble"><span class="ico" data-icon="key"></span></span>
+            <span><strong>Vous louez un logement ?</strong><span class="muted">Propriétaire, agence ou étudiant qui part : proposez-le à Hive.</span></span>
+          </a>
         </aside>
       </div>
     </div>
@@ -77,7 +74,7 @@
 </div>
 <script src="assets/vendor/supabase.js"></script>
 <script src="assets/vendor/leaflet/leaflet.js"></script>
-<script src="assets/js/data.js?v=20261130d"></script>
-<script src="assets/js/app.js?v=20261130d"></script>
+<script src="assets/js/data.js?v=20261130f"></script>
+<script src="assets/js/app.js?v=20261130f"></script>
 </body>
 </html>

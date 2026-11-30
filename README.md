@@ -21,7 +21,8 @@ Les polices Outfit et Inter viennent de Google Fonts. Hors connexion, le site ut
 | `logement.html?id=…` | 1 · Fiche logement | Pour les comptes validés : photos, coûts, distances, carte, Postuler, visite, réponse aux propositions |
 | `compte.html` | Moi | Inscription, critères, dossier, parcours, attente, mon espace |
 | `admin.html` | Équipe Hive | Validation des comptes, propositions, suivi des candidatures |
-| `cgu.html` | (lien à l'inscription) | Conditions d'utilisation : service, compte, candidatures, données personnelles, cookies |
+| `cgu.html` | (lien à l'inscription) | Conditions d'utilisation : service, compte, candidatures, données personnelles, cookies, mentions légales |
+| `proposer.html` | Propriétaires et agences | Formulaire « Proposer un logement » (table `logements_proposes`) |
 | `marche.html` | 2 · Marché entre élèves | Catégories (dont Billets), filtre par tags cumulables, mise en vente avec tags, revente de places de concert encadrée, pack logement |
 | `parcours.html` | 3 · Mon parcours | Années L3, M1, césure P1 et P2, M2, jusqu'au premier emploi ; années terminées figées ; 3 options par période (haut, cible, sécurité) ; changement de métier M&A ou trading en gardant les acquis ; objectifs du semestre (les 3 prioritaires non faits, puis la liste complète avec ceux déjà faits) ; entrée en L3 ou en M1 ; échelle d'accès ; « Stage signé ? » |
 | `explorer.html` | 3 · Catalogue | Filtré selon le métier visé ; filtres type, prix, format, « Fait rencontrer des pros », ajout au plan |
@@ -64,6 +65,13 @@ Tout passe par la base Supabase du projet **hive** (organisation ride-safe Org, 
 **Sécurité** : chaque table a des règles d'accès. Un visiteur ne lit que l'aperçu ; un élève ne voit que son profil, ses candidatures et ses propositions, et ne peut pas valider son propre compte ; seule l'équipe Hive voit tout.
 
 **Réglages Supabase faits** : confirmation d'email désactivée (Supabase n'envoie pas d'email sans service d'envoi configuré) et Site URL = adresse du site.
+
+**Ajouts du 30/11** :
+- Campus : liste déroulante (table `campus`), « Autre campus » proposé par l'étudiant puis validé dans l'Espace Hive (placé sur la carte avec OpenStreetMap). Les distances et les temps de trajet se calculent vers le campus de l'étudiant.
+- Compatibilité sur chaque carte (budget, distance au campus, date) et tri « Pertinence ».
+- Compte : « Je quitte mon logement » (table `logements_proposes`, source `eleve`), « Supprimer mon compte » (le compte passe en `archivé`, l'équipe efface les données dans Supabase), « Mot de passe oublié ».
+- Marché et Investir : grisés pour les étudiants (les clics sont comptés dans la table `interets`), visibles pour l'équipe Hive.
+- Espace Hive : compteurs, fiche complète de chaque étudiant, mail « compte validé » prêt à envoyer, logements proposés, campus à valider, demandes de suppression, clics sur les rubriques à venir.
 
 **Mesure d'audience** : Microsoft Clarity, chargé seulement si le visiteur accepte. Projet Clarity « Hive » (identifiant `zl6fhuk9cv`, dans `clarity` de `assets/js/data.js`), à côté de Ride Safe sur le même compte. Le tableau de bord : https://clarity.microsoft.com/projects/view/zl6fhuk9cv/dashboard. Vider `clarity` coupe la mesure et le bandeau.
 
