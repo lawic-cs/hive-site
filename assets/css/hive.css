@@ -873,3 +873,19 @@ button.item { width: 100%; text-align: left; cursor: pointer; color: var(--encre
 .savoir-btn[aria-pressed="true"] { background: var(--moka); border-color: var(--moka); color: var(--ivoire); }
 .savoir-btn[data-statut="en_cours"][aria-pressed="true"] { background: var(--taupe); border-color: var(--taupe); color: var(--encre); }
 [data-jauge-form]:empty { display: none; }
+
+/* Zone de recherche, stage signé, rappel hebdo */
+.zone-barre { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 12px 14px; border-radius: 18px; }
+.zone-barre__texte { flex: 1; min-width: 200px; font-size: 14px; line-height: 20px; }
+.plus-loin { margin: 4px 0 0; font-size: 13.5px; color: var(--galet); grid-column: 1 / -1; }
+.choice.is-off { opacity: 0.55; }
+.zone-choix .choice span { line-height: 19px; }
+.rappel-toggle { display: flex; align-items: flex-start; gap: 10px; font-size: 13.5px; line-height: 19px; color: rgba(245, 245, 242, 0.9); cursor: pointer; }
+.rappel-toggle input { width: 18px; height: 18px; margin: 1px 0 0; accent-color: var(--ivoire); flex: none; }
+.stage-recherche { display: flex; gap: 8px; align-items: flex-start; }
+.dark .champ-adresse label { display: block; margin-bottom: 6px; }
+.dark .adresse input { height: 44px; padding: 0 12px; border-radius: 12px; border: 1px solid rgba(245, 245, 242, 0.3); background: rgba(245, 245, 242, 0.95); color: var(--encre); font-size: 14.5px; }
+.dark select { height: 40px; border-radius: 12px; padding: 0 10px; font-size: 14px; }
+.dark .field select { width: 100%; margin-top: 6px; }
+.brick--signe { border: 1px solid var(--moka); }
+.brick--signe .brick__level { background: var(--moka); color: var(--ivoire) !important; }

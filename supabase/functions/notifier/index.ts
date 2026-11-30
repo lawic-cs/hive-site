@@ -18,9 +18,9 @@ function etatParcours(m?: string | null) {
   if (ALIAS_METIERS.includes(m) || POSTES_THEORIQUES.includes(m)) return " (parcours théorique)";
   return " (parcours à créer)";
 }
-const TYPES = new Set(["compte_cree", "inscription_terminee", "suppression", "dossier_complete", "candidature", "proposition_non", "logement_propose", "campus_propose", "recap", "compte_valide", "candidature_recue", "signalement"]);
+const TYPES = new Set(["compte_cree", "inscription_terminee", "suppression", "dossier_complete", "candidature", "proposition_non", "logement_propose", "campus_propose", "recap", "compte_valide", "candidature_recue", "signalement", "stage_signe", "recherche_stage", "rappel"]);
 // Mails envoyés à l'étudiant (les autres vont à l'équipe)
-const POUR_ETUDIANT = new Set(["compte_valide", "candidature_recue"]);
+const POUR_ETUDIANT = new Set(["compte_valide", "candidature_recue", "rappel"]);
 
 const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
 
@@ -153,6 +153,29 @@ async function construire(type: string, id: string): Promise<{ sujet: string; ht
     if (!x || x.statut !== "proposé") return null;
     const { data: p } = x.propose_par ? await sb.from("profils").select("prenom, nom, email").eq("id", x.propose_par).maybeSingle() : { data: null };
     return { sujet: "[Hive] Campus à valider : " + x.nom, html: page("Nouveau campus proposé", "", lignes([["Campus", x.nom], ["Lieu", x.lieu], ["Proposé par", p ? nom(p) : ""]]) + bouton(ADMIN + "#campus", "Valider dans l'Espace Hive"), p?.email) };
+  }
+  if (type === "stage_signe" || type === "recherche_stage" || type === "rappel") {
+    const { data: p } = await sb.from("profils").select("*").eq("id", id.split(":")[0]).maybeSingle();
+    if (!p) return null;
+    if (type === "rappel") {
+      const liste: any[] = Array.isArray(p.parcours_a_faire) ? p.parcours_a_faire : [];
+      if (!p.rappel_hebdo || !p.email || !liste.length) return null;
+      const item = (x: any, i: number, fort: boolean) => '<li style="margin:0 0 10px">' + (fort ? "<strong>" + esc(x.titre) + "</strong>" : esc(x.titre)) +
+        (x.detail ? '<br><span style="color:#6b645c;font-size:13px">' + esc(x.detail) + (x.quand ? " \u00b7 " + esc(x.quand) : "") + "</span>" : "") + "</li>";
+      return { a: p.email, sujet: "Ta semaine Hive : ce qu'il te reste \u00e0 faire", html: pageEtudiant("Ta semaine, " + (p.prenom || "") + " !",
+        "<p>Les 3 actions qui comptent maintenant :</p><ol style=\"padding-left:18px;margin:0 0 12px\">" + liste.slice(0, 3).map((x, i) => item(x, i, true)).join("") + "</ol>" +
+        (liste.length > 3 ? "<p>Et ensuite, ce semestre :</p><ul style=\"padding-left:18px;margin:0 0 12px\">" + liste.slice(3, 8).map((x, i) => item(x, i, false)).join("") + "</ul>" : "") +
+        "<p>Pas besoin d'y passer ta vie : quelques heures par semaine suffisent.</p>" +
+        "<p>" + bouton(SITE + "parcours.html", "Ouvrir mon parcours") + "</p>" +
+        '<p style="font-size:12px;color:#8a8178">Tu re\u00e7ois ce rappel parce que tu l\'as activ\u00e9 dans Mon parcours. Pour l\'arr\u00eater, d\u00e9coche \u00ab Rappel par mail chaque lundi \u00bb.</p>') };
+    }
+    const debut = dateFr(p.stage_debut);
+    if (type === "stage_signe") return { sujet: "[Hive] Stage sign\u00e9 : " + nom(p) + (p.stage_lieu ? " \u00e0 " + p.stage_lieu : ""), html: page("Stage sign\u00e9 : " + nom(p), "Un point d\u00e9finitif : c'est le moment de lui trouver un logement l\u00e0-bas.",
+      lignes([["Entreprise", p.stage_entreprise], ["Lieu", p.stage_lieu], ["D\u00e9but", debut], ["M\u00e9tier vis\u00e9", p.metier_vise], ["Recherche de logement", p.zone_type === "stage" ? "lanc\u00e9e autour du stage (" + (p.zone_rayon_km || 12) + " km)" : "pas encore lanc\u00e9e"]]) +
+      bouton(ADMIN + "#eleves", "Voir dans l'Espace Hive"), p.email) };
+    return { sujet: "[Hive] Recherche de logement pr\u00e8s du stage : " + nom(p) + (p.stage_lieu ? " \u00b7 " + p.stage_lieu : ""), html: page("Recherche de logement lanc\u00e9e pr\u00e8s du stage", "Hive s'est engag\u00e9 \u00e0 chercher son logement dans la ville du stage, aux bonnes dates.",
+      lignes([["\u00c9tudiant", nom(p)], ["Lieu du stage", p.stage_lieu], ["Entreprise", p.stage_entreprise], ["Entr\u00e9e souhait\u00e9e", dateFr(p.date_entree || p.stage_debut)], ["Distance maximale", (p.zone_rayon_km || 12) + " km"], ["Budget max", p.budget_max ? p.budget_max + " \u20ac CC" : "\u00e0 demander"], ["Meubl\u00e9", p.meuble], ["Garantie", p.garantie]]) +
+      bouton(ADMIN + "#eleves", "Voir dans l'Espace Hive"), p.email) };
   }
   if (type === "signalement") {
     const { data: x } = await sb.from("signalements").select("*").eq("id", id).maybeSingle();

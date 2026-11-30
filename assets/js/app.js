@@ -393,17 +393,17 @@
       '<p class="help">Données OpenStreetMap. Tu connais une bonne adresse ? <a href="mailto:' + esc(D.contact) + '">Dis-le à Hive</a>.</p>';
   }
   /* Compatibilité d'une annonce avec les critères de l'élève : score et étiquettes */
-  function compat(l, p, cp) {
+  function compat(l, p, zone) {
     var score = 0, out = [], km = null;
     if (p.budget_max) {
       var ecart = l.prix - p.budget_max;
       if (ecart <= 0) { score += 40; out.push(["Dans ton budget", true, "check"]); }
       else { score += ecart <= 50 ? 20 : 0; out.push(["+" + euros(ecart) + " sur ton budget", false]); }
     }
-    if (cp && cp.lat && l.lat) {
-      km = distanceM([l.lat, l.lon], [cp.lat, cp.lon]);
+    if (zone && zone.lat != null && l.lat) {
+      km = distanceM([l.lat, l.lon], [zone.lat, zone.lon]);
       score += Math.max(0, 30 - km / 1000 * 3);
-      out.push([kmTxt(km) + " de " + campusCourt(cp), false, "target"]);
+      out.push([kmTxt(km) + " de " + zone.court, false, "target"]);
     }
     if (p.surface_min) score += Number(l.surface) >= p.surface_min ? 15 : 0;
     if (p.meuble === "oui") score += l.meuble === true ? 10 : 0;
@@ -445,7 +445,8 @@
     var byId = {};
     all.forEach(function (l) { byId[l.id] = l; });
     var p = m.profil;
-    var state = { tab: "dispo", filters: {}, q: "", tri: "pertinence" };
+    var state = { tab: "dispo", filters: {}, q: "", tri: "pertinence", loin: false };
+    var zone = zoneRecherche(p, cp);
     var TESTS = {
       budget: function (l) { return p.budget_max ? l.prix <= p.budget_max : true; },
       surface: function (l) { return p.surface_min ? Number(l.surface) >= p.surface_min : true; },
@@ -458,14 +459,50 @@
       '<button type="button" class="chip" data-filter="meuble" aria-pressed="false">Meublé</button>' +
       (all.some(TESTS.visale) ? '<button type="button" class="chip" data-filter="visale" aria-pressed="false">Visale acceptée</button>' : "");
     var C = {};
-    all.forEach(function (l) { C[l.id] = compat(l, p, cp); });
+    function calculerCompat() { zone = zoneRecherche(p, cp); all.forEach(function (l) { C[l.id] = compat(l, p, zone); }); }
+    calculerCompat();
+    function dansZone(l) { return !zone || C[l.id].km == null || C[l.id].km <= zone.rayon * 1000; }
+
+    /* Zone de recherche : bandeau, modification et carte */
+    if (!$("#zone-barre")) $(".toolbar").insertAdjacentHTML("beforebegin", '<section class="zone-barre glass" id="zone-barre" aria-live="polite"></section>');
+    function renderZone() {
+      $("#zone-barre").innerHTML = zone
+        ? '<span class="bubble">' + svg("target", 18) + '</span><span class="zone-barre__texte">Recherche autour de <strong>' + esc(zone.label) + "</strong> · <strong>" + zone.rayon + " km</strong> maximum</span>" +
+          '<button type="button" class="btn btn--ghost btn--sm" data-zone-modifier>Modifier la zone</button>'
+        : '<span class="zone-barre__texte">Indique où chercher pour voir les distances.</span><button type="button" class="btn btn--ghost btn--sm" data-zone-modifier>Choisir une zone</button>';
+    }
+    var dlgZ = document.createElement("dialog");
+    dlgZ.className = "dialog";
+    document.body.appendChild(dlgZ);
+    function fermerZ() { if (dlgZ.close) dlgZ.close(); else dlgZ.removeAttribute("open"); }
+    $("#zone-barre").addEventListener("click", function (e) {
+      if (!e.target.closest("[data-zone-modifier]")) return;
+      dlgZ.innerHTML = '<form class="dialog__inner" id="form-zone" novalidate><div class="dialog__head"><div><div class="eyebrow">Recherche de logement</div><h2>Où chercher ?</h2></div>' +
+        '<button type="button" class="icon-btn" data-fermer aria-label="Fermer">' + svg("close", 18) + "</button></div>" + formZone(p, cp) +
+        '<p class="form-error" role="alert" id="zone-erreur"></p><div class="pack__actions"><button type="submit" class="btn">Enregistrer</button><button type="button" class="btn btn--ghost" data-fermer>Annuler</button></div></form>';
+      brancherZone(dlgZ.querySelector("form"), p);
+      if (dlgZ.showModal) dlgZ.showModal(); else dlgZ.setAttribute("open", "");
+    });
+    dlgZ.addEventListener("click", function (e) { if (e.target === dlgZ || e.target.closest("[data-fermer]")) fermerZ(); });
+    dlgZ.addEventListener("submit", async function (e) {
+      e.preventDefault();
+      var f = e.target, d = lireZone(f);
+      if (d._erreur) { $("#zone-erreur").textContent = d._erreur; return; }
+      var u = await c.from("profils").update(d).eq("id", p.id);
+      if (u.error) { $("#zone-erreur").textContent = "Ça n'a pas marché : " + u.error.message; return; }
+      Object.assign(p, d);
+      calculerCompat(); renderZone(); state.loin = false; render(); fermerZ();
+      toast("Zone mise à jour : " + zone.rayon + " km autour de " + zone.court + ".");
+      track("zone_" + d.zone_type);
+    });
+    renderZone();
     var TRIS = {
       pertinence: function (a, b) { return (C[b.id].score - C[a.id].score) || (a.prix - b.prix); },
       prix: function (a, b) { return a.prix - b.prix; },
       trajet: function (a, b) { return (C[a.id].km == null ? 1e9 : C[a.id].km) - (C[b.id].km == null ? 1e9 : C[b.id].km); }
     };
     var opt = $('#tri [value="trajet"]');
-    if (opt) opt.textContent = "Distance au campus";
+    if (opt) opt.textContent = "Distance à ta zone";
 
     /* Propositions de Hive : réponse oui ou non */
     function renderProps() {
@@ -519,20 +556,30 @@
     function render() {
       var visible = all.filter(matches);
       ["dispo", "bientot"].forEach(function (s) {
-        $('[data-count="' + s + '"]').textContent = visible.filter(function (l) { return (s === "bientot") === bientot(l); }).length;
+        $('[data-count="' + s + '"]').textContent = visible.filter(function (l) { return (s === "bientot") === bientot(l) && (state.loin || dansZone(l)); }).length;
       });
-      var list = visible.filter(function (l) { return (state.tab === "bientot") === bientot(l); }).sort(TRIS[state.tri]);
-      $("#nb-logements").textContent = list.length + (list.length > 1 ? " logements" : " logement");
+      var onglet = visible.filter(function (l) { return (state.tab === "bientot") === bientot(l); });
+      var loin = onglet.filter(function (l) { return !dansZone(l); });
+      var list = (state.loin ? onglet : onglet.filter(dansZone)).sort(TRIS[state.tri]);
+      $("#nb-logements").textContent = list.length + (list.length > 1 ? " logements" : " logement") + (zone && !state.loin ? " à moins de " + zone.rayon + " km" : "");
       var filtre = state.q || Object.keys(state.filters).some(function (k) { return state.filters[k]; });
-      $("#liste").innerHTML = list.length ? list.map(card).join("") : (filtre
+      var plusLoin = loin.length ? '<p class="plus-loin">' + (state.loin
+        ? loin.length + (loin.length > 1 ? " logements sont" : " logement est") + " au-delà de " + zone.rayon + " km. <button type=\"button\" class=\"link-btn link-btn--dark\" data-loin>Ne montrer que ma zone</button>"
+        : loin.length + (loin.length > 1 ? " autres logements, plus loin" : " autre logement, plus loin") + " que " + zone.rayon + " km. <button type=\"button\" class=\"link-btn link-btn--dark\" data-loin>Les afficher</button>") + "</p>" : "";
+      $("#liste").innerHTML = (list.length ? list.map(card).join("") : (filtre
         ? '<p class="empty glass">Aucun logement ne correspond. <button type="button" class="btn btn--ghost" data-reset>Tout afficher</button></p>'
-        : '<p class="empty glass">' + (state.tab === "bientot" ? "Aucun logement ne se libère bientôt pour l'instant." : "Aucun logement disponible pour l'instant.") + "</p>");
+        : '<p class="empty glass">' + (state.tab === "bientot" ? "Aucun logement ne se libère bientôt dans ta zone pour l'instant." : "Aucun logement disponible dans ta zone pour l'instant." + (zone && zone.type !== "campus" ? " Hive cherche pour toi et te prévient dès qu'un logement correspond." : "")) + "</p>")) + plusLoin;
       if (window.L) {
         var pts = list.filter(function (l) { return l.lat && l.lon; }).map(function (l) {
           return { lat: l.lat, lon: l.lon, label: euros(l.prix), title: l.titre, href: "logement.html?id=" + l.id };
-        }).concat(cp && cp.lat ? [{ lat: cp.lat, lon: cp.lon, label: campusCourt(cp), cls: "osm-pin--campus" }] : []);
+        }).concat(cp && cp.lat ? [{ lat: cp.lat, lon: cp.lon, label: campusCourt(cp), cls: "osm-pin--campus" }] : [])
+          .concat(zone && zone.type !== "campus" ? [{ lat: zone.lat, lon: zone.lon, label: zone.type === "stage" ? "Ton stage" : "Ta zone", cls: "osm-pin--campus" }] : []);
         if (map) map.remove();
         map = carte($("#carte-osm"), pts);
+        if (map && zone) {
+          var cercle = window.L.circle([zone.lat, zone.lon], { radius: zone.rayon * 1000, color: "#322C26", weight: 1, fillOpacity: 0.04, interactive: false }).addTo(map);
+          if (!list.length || zone.type !== "campus") map.fitBounds(cercle.getBounds(), { padding: [10, 10] });
+        }
       }
     }
 
@@ -554,6 +601,11 @@
     });
     $("#tri").addEventListener("change", function (e) { state.tri = e.target.value; render(); });
     $("#recherche").addEventListener("input", function (e) { state.q = e.target.value.trim(); render(); });
+    $("#liste").addEventListener("click", function (e) {
+      if (!e.target.closest("[data-loin]")) return;
+      state.loin = !state.loin;
+      render();
+    });
     document.addEventListener("click", function (e) {
       if (!e.target.closest("[data-reset]")) return;
       state.filters = {}; state.q = "";
@@ -682,6 +734,110 @@
     ajouter(lots[0].concat(lots[1]).sort(function (a, b) { return b.score - a.score; }), 5);
     ajouter(lots[2], 7);
     return out;
+  }
+
+  /* Champ d'adresse libre avec liste déroulante (lieu de stage, zone de recherche) */
+  var ADR_N = 0;
+  function champAdresseLibre(name, label, valeur, placeholder, sombre) {
+    var id = "adr-" + name + "-" + (++ADR_N);
+    return '<div class="' + (sombre ? "field" : "field-l") + ' champ-adresse"><label for="' + id + '">' + label + "</label>" +
+      '<div class="adresse"><input id="' + id + '" name="' + name + '" maxlength="200" autocomplete="off" spellcheck="false" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="' + id + '-liste"' +
+      (valeur ? ' value="' + esc(valeur) + '"' : "") + (placeholder ? ' placeholder="' + esc(placeholder) + '"' : "") + ">" +
+      '<ul class="adresse__liste" id="' + id + '-liste" role="listbox" aria-label="Adresses proposées" hidden></ul></div></div>';
+  }
+  function brancherAdresseLibre(input, zone, onChoix) {
+    if (!input) return;
+    var ul = input.parentNode.querySelector(".adresse__liste"), items = [], actif = -1, seq = 0, minuteur = null;
+    var bloc = input.closest(".card, .dark, .dialog__inner, section");
+    function fermer() { clearTimeout(minuteur); seq++; ul.hidden = true; ul.innerHTML = ""; items = []; actif = -1; input.setAttribute("aria-expanded", "false"); if (bloc) bloc.classList.remove("au-dessus"); }
+    function afficher(list, msg) {
+      items = list; actif = -1;
+      if (!list.length && !msg) { fermer(); return; }
+      ul.innerHTML = list.map(function (x, i) { return '<li role="option" data-i="' + i + '"><strong>' + esc(x.titre) + "</strong>" + (x.detail ? '<span class="muted">' + esc(x.detail) + "</span>" : "") + "</li>"; }).join("") +
+        (msg ? '<li class="adresse__info" aria-disabled="true">' + esc(msg) + "</li>" : "");
+      ul.hidden = false; input.setAttribute("aria-expanded", "true");
+      if (bloc) bloc.classList.add("au-dessus");
+    }
+    function choisir(i) {
+      var x = items[i];
+      if (!x) return;
+      input.value = x.nom; input.dataset.lat = x.lat; input.dataset.lon = x.lon;
+      fermer();
+      if (onChoix) onChoix(x);
+    }
+    input.addEventListener("input", function () {
+      delete input.dataset.lat; delete input.dataset.lon;
+      clearTimeout(minuteur);
+      var n = ++seq;
+      minuteur = setTimeout(async function () {
+        var t = input.value.trim();
+        if (t.length < 3) { fermer(); return; }
+        try {
+          var l = await suggestionsAdresse(t, zone || null);
+          if (n !== seq) return;
+          afficher(l, l.length ? "" : "Aucune adresse trouvée : ajoute la ville.");
+        } catch (e) { if (n === seq) afficher([], "Suggestions indisponibles pour le moment."); }
+      }, 250);
+    });
+    input.addEventListener("keydown", function (e) {
+      if (ul.hidden) return;
+      var lis = ul.querySelectorAll("[role=option]");
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        e.preventDefault();
+        if (!lis.length) return;
+        actif = (actif + (e.key === "ArrowDown" ? 1 : -1) + lis.length) % lis.length;
+        lis.forEach(function (li, j) { li.classList.toggle("is-actif", j === actif); li.setAttribute("aria-selected", String(j === actif)); });
+      } else if (e.key === "Enter" && items.length) { e.preventDefault(); choisir(actif >= 0 ? actif : 0); }
+      else if (e.key === "Escape") { e.preventDefault(); fermer(); }
+    });
+    input.addEventListener("blur", function () { setTimeout(function () { if (document.activeElement !== input) fermer(); }, 150); });
+    ul.addEventListener("mousedown", function (e) { e.preventDefault(); });
+    ul.addEventListener("click", function (e) { var li = e.target.closest("[data-i]"); if (li) choisir(Number(li.getAttribute("data-i"))); else fermer(); });
+  }
+
+  /* Zone de recherche de logement : le campus par défaut, le lieu de stage, ou un autre endroit ; avec une distance maximale */
+  var RAYONS = [3, 5, 8, 12, 15, 20, 30], RAYON_DEFAUT = 12;
+  function zoneRecherche(p, cp) {
+    var r = (p && p.zone_rayon_km) || RAYON_DEFAUT;
+    if (p && p.zone_type === "stage" && p.stage_lat != null) return { type: "stage", lat: p.stage_lat, lon: p.stage_lon, rayon: r, court: "ton stage", label: "ton lieu de stage" + (p.stage_lieu ? " · " + p.stage_lieu : "") };
+    if (p && p.zone_type === "autre" && p.zone_lat != null) {
+      var court = String(p.zone_label || "").replace(/\s\d{5}.*$/, "").replace(/,.*$/, "") || "ta zone";
+      return { type: "autre", lat: p.zone_lat, lon: p.zone_lon, rayon: r, court: court, label: p.zone_label || "l'endroit choisi" };
+    }
+    if (cp && cp.lat) return { type: "campus", lat: cp.lat, lon: cp.lon, rayon: r, court: campusCourt(cp), label: campusCourt(cp) };
+    return null;
+  }
+  function formZone(p, cp) {
+    var t = p.zone_type || "campus", aStage = p.stage_lat != null;
+    if (t === "stage" && !aStage) t = "campus";
+    return '<fieldset class="choices zone-choix"><legend>Où chercher ton logement ?</legend>' +
+      '<label class="choice"><input type="radio" name="zone_type" value="campus"' + (t === "campus" ? " checked" : "") + "><span>Près de mon campus" + (cp ? " · " + esc(campusCourt(cp)) : "") + "</span></label>" +
+      '<label class="choice' + (aStage ? "" : " is-off") + '"><input type="radio" name="zone_type" value="stage"' + (t === "stage" ? " checked" : "") + (aStage ? "" : " disabled") + "><span>Près de mon lieu de stage" + (aStage ? " · " + esc(p.stage_lieu || "") : " (ajoute ton stage signé dans Mon parcours)") + "</span></label>" +
+      '<label class="choice"><input type="radio" name="zone_type" value="autre"' + (t === "autre" ? " checked" : "") + "><span>Un autre endroit</span></label>" +
+      "</fieldset>" +
+      '<div data-zone-autre' + (t === "autre" ? "" : " hidden") + ">" + champAdresseLibre("zone_adresse", "Adresse ou ville *", t === "autre" ? p.zone_label : "", "Ex. 12 rue de Rome, Marseille") + "</div>" +
+      champ("Distance maximale", sel("zone_rayon_km", RAYONS.map(function (k) { return [String(k), k + " km"]; }), String(p.zone_rayon_km || RAYON_DEFAUT))) +
+      '<p class="help">Hive te montre d\'abord les logements à moins de cette distance. Les autres restent visibles en un clic.</p>';
+  }
+  function lireZone(f) {
+    var t = (f.querySelector('[name="zone_type"]:checked') || {}).value || "campus", out = { zone_type: t, zone_rayon_km: Number(f.zone_rayon_km.value) || RAYON_DEFAUT };
+    if (t === "autre") {
+      var a = f.zone_adresse;
+      if (!a.dataset.lat) { out._erreur = "Choisis l'adresse ou la ville dans la liste proposée."; return out; }
+      out.zone_label = a.value.trim(); out.zone_lat = Number(a.dataset.lat); out.zone_lon = Number(a.dataset.lon);
+    }
+    return out;
+  }
+  function brancherZone(f, p) {
+    if (!f || !f.zone_rayon_km) return;
+    var adr = f.zone_adresse;
+    if (adr && p && p.zone_type === "autre" && p.zone_lat != null) { adr.dataset.lat = p.zone_lat; adr.dataset.lon = p.zone_lon; }
+    brancherAdresseLibre(adr, null);
+    f.addEventListener("change", function (e) {
+      if (e.target.name !== "zone_type") return;
+      var z = f.querySelector("[data-zone-autre]");
+      if (z) { z.hidden = e.target.value !== "autre"; f.zone_adresse.required = e.target.value === "autre"; if (e.target.value === "autre") f.zone_adresse.focus(); }
+    });
   }
 
   function creditTrajet(src) { return src === "ors" ? '<span class="credit">Itinéraire : <a href="https://openrouteservice.org/" target="_blank" rel="noopener">openrouteservice</a>, données OpenStreetMap</span>' : '<span class="credit">Itinéraire : OpenStreetMap</span>'; }
@@ -1208,7 +1364,7 @@
       champ("Date d'entrée souhaitée *", '<input name="date_entree" type="date" required' + val(p.date_entree) + ">") +
       champ("Durée", sel("duree", ["6 mois ou moins", "1 an", "2 ans ou plus"], p.duree, "Choisir")) +
       champ("Quartiers préférés", '<input name="quartiers" maxlength="300" placeholder="Ex. 6e, 8e, près du métro"' + val(p.quartiers) + ">") +
-      "</div>";
+      "</div>" + formZone(p, CTX && CTX.campusVu);
   }
   function champCampus(p) {
     var liste = (CTX && CTX.liste) || [D.campusDefaut];
@@ -1224,11 +1380,11 @@
   function lireCriteres(f) {
     var a = $$('[name="ameliorations"]:checked', f).map(function (x) { return x.value; });
     var n = function (k) { return f[k].value ? Number(f[k].value) : null; };
-    return {
+    return Object.assign({
       statut_recherche: (f.querySelector('[name="statut_recherche"]:checked') || {}).value || "je recherche",
       ameliorations: a, budget_max: n("budget_max"), surface_min: n("surface_min"), meuble: f.meuble.value || null,
       date_entree: f.date_entree.value || null, duree: f.duree.value || null, quartiers: f.quartiers.value.trim() || null
-    };
+    }, f.zone_rayon_km ? lireZone(f) : {});
   }
   function formDossier(p) {
     return '<div class="checklist"><strong>Les pièces que demandent les propriétaires</strong><ul>' +
@@ -1341,6 +1497,7 @@
   }
   function verifier(f, data) {
     if (!f.checkValidity()) { f.reportValidity(); return false; }
+    if (data._erreur) { var er = data._erreur; delete data._erreur; return er; }
     if (data.dossier_lien && !/^https:\/\//i.test(data.dossier_lien)) return "Le lien de ton dossier doit commencer par https://";
     if (data.linkedin_url && !/^https:\/\/([a-z]+\.)?linkedin\.com\//i.test(data.linkedin_url)) return "Colle l'adresse de ton profil LinkedIn (https://www.linkedin.com/in/...)";
     return true;
@@ -1454,6 +1611,7 @@
     function brancherFormulaire(m, apres, etapeVue) {
       var f = $("#form-etape"), etape = etapeVue || m.profil.etape;
       var am = f.querySelector("[data-ameliorations]");
+      brancherZone(f, m.profil);
       function majAm() { if (am) am.hidden = (f.querySelector('[name="statut_recherche"]:checked') || {}).value !== "en veille"; }
       majAm();
       f.addEventListener("change", function (e) {
@@ -1805,7 +1963,9 @@
           ["Entrée", dateFr(p.date_entree)], ["Durée", p.duree], ["Quartiers", p.quartiers],
           ["Garantie", (p.garantie || "") + (p.visale_visa ? " · visa " + p.visale_visa : "")], ["Première location", p.premiere_location ? "Oui" : "Non"],
           ["DossierFacile", p.dossier_lien ? lien(p.dossier_lien, "Ouvrir le dossier") : "", true],
-          ["Métier visé", p.metier_vise], ["Année actuelle", ({ L3: "L3", M1: "M1", C1: "Césure P1", C2: "Césure P2", M2: "M2", diplome: "Diplômé·e" })[p.annee_actuelle] || ""], ["LinkedIn", p.linkedin_url ? lien(p.linkedin_url, "Profil LinkedIn") : "", true], ["Objectif", p.objectif],
+          ["Métier visé", p.metier_vise], ["Année actuelle", ({ L3: "L3", M1: "M1", C1: "Césure P1", C2: "Césure P2", M2: "M2", diplome: "Diplômé·e" })[p.annee_actuelle] || ""], ["Stage signé", p.stage_debut ? [p.stage_entreprise, p.stage_lieu, "dès le " + dateFr(p.stage_debut)].filter(Boolean).join(" · ") : ""],
+          ["Zone de recherche", p.zone_type === "stage" ? "Autour du stage · " + (p.zone_rayon_km || 12) + " km" : (p.zone_type === "autre" ? (p.zone_label || "Autre endroit") + " · " + (p.zone_rayon_km || 12) + " km" : (p.zone_rayon_km ? "Campus · " + p.zone_rayon_km + " km" : ""))],
+          ["Rappel hebdo", p.rappel_hebdo ? "Activé" : ""], ["LinkedIn", p.linkedin_url ? lien(p.linkedin_url, "Profil LinkedIn") : "", true], ["Objectif", p.objectif],
           ["Ce qui l'amène", ({ logement: "Logement", parcours: "Parcours", "les deux": "Logement et parcours" })[p.motif] || ""],
           ["Inscrit le", dateFr(p.created_at)], ["Validé le", dateFr(p.valide_le)], ["Statut", p.statut_compte + " · étape " + p.etape]
         ]);
@@ -2477,6 +2637,7 @@
       $("#objectifs").hidden = !st.toutes;
       $("#voir-objectifs").textContent = st.toutes ? "Revenir aux 3 prioritaires" : "Voir toutes les recommandations (" + recos.length + ")";
       $("#voir-objectifs").setAttribute("aria-expanded", String(st.toutes));
+      if (typeof sauverAFaire === "function") sauverAFaire();
     }
 
     function renderHead() {
@@ -2487,7 +2648,7 @@
         " · Calculé pour : " + ANNEE_COURT[st.annee];
       var faits = PERIODES_STAGE.filter(function (k) { return stagesDe(k).length; }).length;
       var prochain = planifiables()[0];
-      $("#stats").innerHTML = '<div class="stat"><b>' + faits + " / 4</b><span>stages faits</span></div>" +
+      $("#stats").innerHTML = '<div class="stat"><b>' + faits + " / 4</b><span>stages faits ou signés</span></div>" +
         '<div class="stat"><b>' + esc(prochain ? PERIODES[prochain].court : "Premier emploi") + "</b><span>prochaine étape</span></div>";
       $("#jauge").innerHTML = jaugeHtml(avis(), false);
     }
@@ -2517,10 +2678,18 @@
             '<div class="year__head"><span class="year__label">' + esc(a.label) + '</span><span class="year__status">' + STATUTS[s] + "</span></div>" +
             '<span class="year__dates">' + esc(st.cal.annees[a.id]) + "</span>" + body + '<span class="year__ouvrir">' + ico("plus") + "Voir et compléter</span></article>";
         }
-        body = a.periodes.filter(function (p) { return p !== "M1"; }).map(planBrick).join("") ||
+        body = a.periodes.filter(function (p) { return p !== "M1"; }).map(briquePeriode).join("") ||
           '<div class="brick brick--now"><small>Année de cours</small><strong>Construire ton profil</strong><span>Savoir-faire, réseau, candidatures pour la césure</span></div>';
         return '<article class="year year--' + s + '"><div class="year__head"><span class="year__label">' + esc(a.label) + '</span><span class="year__status">' + STATUTS[s] + "</span></div>" +
           '<span class="year__dates">' + esc(st.cal.annees[a.id]) + "</span>" + body + "</article>";
+      }).join("");
+    }
+    function briquePeriode(p) {
+      var sg = stagesDe(p);
+      if (!sg.length) return planBrick(p);
+      return sg.map(function (e) {
+        return '<div class="brick brick--done brick--signe"><small>' + esc(PERIODES[p].label) + "</small><strong>" + esc(e.titre) + "</strong><span>" + esc(e.structure || "") + "</span>" +
+          '<span class="brick__level">Signé</span></div>';
       }).join("");
     }
     function planBrick(p) {
@@ -2817,41 +2986,130 @@
       toast(avant !== st.poste ? "Parcours recalculé " + pourTrack(M()) + ". Ce que tu as déjà fait est conservé." : (avantA !== st.annee ? "Programme adapté à ton année : " + ANNEE_COURT[st.annee] + "." : "Parcours mis à jour."));
     });
 
-    /* Stage signé : point définitif qui déclenche la recherche de logement */
-    var box = $("#stage");
+    /* Stage signé : point définitif qui déclenche la recherche de logement près du stage */
+    var box = $("#stage"), stageOuvert = false;
+    function stageInfo() {
+      if (session) return pr.stage_debut && pr.stage_lieu ? { lieu: pr.stage_lieu, lat: pr.stage_lat, lon: pr.stage_lon, entreprise: pr.stage_entreprise, debut: pr.stage_debut } : null;
+      var s0 = store.get("stage", null);
+      return s0 && s0.debut ? { lieu: s0.lieu || s0.ville, lat: s0.lat, lon: s0.lon, entreprise: s0.entreprise, debut: s0.debut } : null;
+    }
     function renderStage() {
-      var s = store.get("stage", null);
-      if (s) {
+      var s = stageInfo();
+      if (s && !stageOuvert) {
         var date = new Date(s.debut + "T12:00:00").toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" });
-        box.innerHTML = "<h2>Stage enregistré</h2><p>" + esc(s.ville) + ", à partir du " + esc(date) + ". Hive cherche ton logement là-bas, aux bonnes dates.</p>" +
-          '<a class="btn btn--light" href="index.html">Voir les logements</a>' +
-          '<button type="button" class="link-btn" data-stage-reset>Modifier mon stage</button>';
+        var actif = session && pr.zone_type === "stage";
+        box.innerHTML = "<h2>Stage signé</h2><p>" + esc([s.entreprise, s.lieu].filter(Boolean).join(" · ")) + ", à partir du " + esc(date) + ".</p>" +
+          (actif
+            ? '<p class="stage-recherche">' + ico("check") + "<span>Recherche de logement active : " + (pr.zone_rayon_km || RAYON_DEFAUT) + " km autour de ton stage. Hive te prévient dès qu'un logement correspond.</span></p>" +
+              '<a class="btn btn--light" href="index.html">Voir les logements</a>'
+            : "<p>Hive peut chercher ton logement près de ce stage, aux bonnes dates. Tu pourras changer l'endroit et la distance à tout moment.</p>" +
+              '<label class="field">Distance maximale autour du stage' + sel("rayon_stage", RAYONS.map(function (k) { return [String(k), k + " km"]; }), String(RAYON_DEFAUT)) + "</label>" +
+              '<button type="button" class="btn btn--light" data-stage-recherche>Lancer ma recherche de logement</button>') +
+          '<button type="button" class="link-btn" data-stage-modifier>Modifier mon stage</button>';
         return;
       }
-      box.innerHTML = "<h2>Stage signé ?</h2><p>Ajoute-le : Hive cherche ton logement dans la ville du stage, aux bonnes dates.</p>" +
-        '<button type="button" class="btn btn--light" data-stage-open aria-expanded="false" aria-controls="stage-form">Ajouter mon stage</button>' +
-        '<form id="stage-form" hidden>' +
-        '<label class="field">Ville du stage<input name="ville" required autocomplete="address-level2" placeholder="Paris"></label>' +
-        '<label class="field">Date de début<input name="debut" type="date" required></label>' +
-        '<label class="check-line"><input name="signe" type="checkbox" required><span>Mon stage est signé : convention ou promesse d\'embauche reçue.</span></label>' +
-        '<button type="submit" class="btn btn--light">Enregistrer mon stage</button></form>';
-    }
-    box.addEventListener("click", function (e) {
-      if (e.target.closest("[data-stage-open]")) {
-        var f = $("#stage-form"), b = e.target.closest("[data-stage-open]");
-        f.hidden = !f.hidden;
-        b.setAttribute("aria-expanded", String(!f.hidden));
-        if (!f.hidden) f.querySelector("input").focus();
+      if (!stageOuvert) {
+        box.innerHTML = "<h2>Stage signé ?</h2><p>Ajoute-le : Hive peut chercher ton logement près du stage, aux bonnes dates.</p>" +
+          '<button type="button" class="btn btn--light" data-stage-open aria-expanded="false">Ajouter mon stage</button>';
+        return;
       }
-      if (e.target.closest("[data-stage-reset]")) { store.set("stage", null); renderStage(); }
+      var e0 = s || {};
+      box.innerHTML = "<h2>Ton stage signé</h2>" +
+        '<form id="stage-form" novalidate>' +
+        champAdresseLibre("stage_lieu", "Lieu du stage (adresse ou ville) *", e0.lieu || "", "Ex. Tour First, La Défense", true) +
+        '<label class="field">Entreprise<input name="entreprise" maxlength="200"' + (e0.entreprise ? ' value="' + esc(e0.entreprise) + '"' : "") + "></label>" +
+        '<label class="field">Intitulé du poste<input name="poste" maxlength="200" placeholder="Ex. Analyste M&amp;A"></label>' +
+        '<label class="field">Date de début *<input name="debut" type="date" required' + (e0.debut ? ' value="' + esc(e0.debut) + '"' : "") + "></label>" +
+        '<label class="check-line"><input name="signe" type="checkbox" required><span>Mon stage est signé : convention ou promesse d\'embauche reçue.</span></label>' +
+        '<p class="form-error" role="alert" id="stage-erreur"></p>' +
+        '<button type="submit" class="btn btn--light">Enregistrer mon stage</button>' +
+        '<button type="button" class="link-btn" data-stage-annuler>Annuler</button></form>';
+      var inp = box.querySelector('[name="stage_lieu"]');
+      if (e0.lat != null) { inp.dataset.lat = e0.lat; inp.dataset.lon = e0.lon; }
+      brancherAdresseLibre(inp, null);
+      inp.focus();
+    }
+    /* Période du parcours la plus proche de la date de début du stage */
+    function periodeDuStage(debut) {
+      var d = new Date(debut + "T12:00:00"), best = null, ecart = 1e12;
+      PERIODES_STAGE.forEach(function (k) {
+        var x = Math.abs(st.cal.debuts[k] - d);
+        if (x < ecart) { ecart = x; best = k; }
+      });
+      return best;
+    }
+    box.addEventListener("click", async function (e) {
+      if (e.target.closest("[data-stage-open]") || e.target.closest("[data-stage-modifier]")) { stageOuvert = true; renderStage(); return; }
+      if (e.target.closest("[data-stage-annuler]")) { stageOuvert = false; renderStage(); return; }
+      var lr = e.target.closest("[data-stage-recherche]");
+      if (lr) {
+        var s = stageInfo(), rayon = Number(box.querySelector('[name="rayon_stage"]').value) || RAYON_DEFAUT;
+        if (!session) { toast("Connecte-toi pour lancer ta recherche de logement."); return; }
+        var maj = { zone_type: "stage", zone_rayon_km: rayon, statut_recherche: "je recherche" };
+        if (s && s.debut && (!pr.date_entree || pr.date_entree !== s.debut)) maj.date_entree = s.debut;
+        if (pr.motif === "parcours") maj.motif = "les deux";
+        lr.disabled = true;
+        var u = await c.from("profils").update(maj).eq("id", pr.id);
+        lr.disabled = false;
+        if (u.error) { toast("Ça n'a pas marché : " + u.error.message); return; }
+        Object.assign(pr, maj);
+        renderStage();
+        toast("Recherche lancée : Hive cherche ton logement près de ton stage.");
+        track("recherche_stage");
+      }
     });
-    box.addEventListener("submit", function (e) {
+    box.addEventListener("submit", async function (e) {
       e.preventDefault();
-      var f = e.target;
-      store.set("stage", { ville: f.ville.value.trim(), debut: f.debut.value });
-      renderStage();
-      toast("Stage enregistré. Hive te prévient dès qu'un logement correspond.");
+      var f = e.target, inp = f.stage_lieu;
+      if (!f.checkValidity()) { f.reportValidity(); return; }
+      if (!inp.dataset.lat) { $("#stage-erreur").textContent = "Choisis l'adresse ou la ville du stage dans la liste proposée."; return; }
+      var info = { stage_lieu: inp.value.trim(), stage_lat: Number(inp.dataset.lat), stage_lon: Number(inp.dataset.lon), stage_entreprise: f.entreprise.value.trim() || null, stage_debut: f.debut.value };
+      var btn = f.querySelector('[type="submit"]');
+      btn.disabled = true;
+      if (session && c) {
+        var u = await c.from("profils").update(info).eq("id", pr.id);
+        if (u.error) { btn.disabled = false; $("#stage-erreur").textContent = "Ça n'a pas marché : " + u.error.message; return; }
+        Object.assign(pr, info);
+      } else {
+        store.set("stage", { lieu: info.stage_lieu, lat: info.stage_lat, lon: info.stage_lon, entreprise: info.stage_entreprise, debut: info.stage_debut });
+      }
+      /* Le stage signé entre dans l'historique, sur la période la plus proche */
+      var per = periodeDuStage(info.stage_debut);
+      if (per && !stagesDe(per).length) {
+        var po = Object.keys(POSTES).filter(function (k) { return POSTES[k].libelle === cible(per); })[0];
+        await enregistrerElement({ categorie: "stage", periode: per, sous_type: "Stage", titre: f.poste.value.trim() || "Stage signé", structure: info.stage_entreprise,
+          poste_id: po || null, detail: "Signé · début le " + new Date(info.stage_debut + "T12:00:00").toLocaleDateString("fr-FR") + " · " + info.stage_lieu });
+      }
+      stageOuvert = false;
+      renderAll(); renderStage();
+      toast("Stage enregistré. Bravo !");
+      track("stage_signe");
     });
+
+    /* Rappel par mail chaque lundi : ce qu'il reste à faire, d'après la dernière visite */
+    var minuteurAFaire = null;
+    function sauverAFaire() {
+      if (!session || !c) return;
+      var liste = (st.recos || []).slice(0, 10).map(function (x) { return { titre: x.titre, detail: x.detail, quand: x.quand }; });
+      if (JSON.stringify(liste) === JSON.stringify(pr.parcours_a_faire || null)) return;
+      clearTimeout(minuteurAFaire);
+      minuteurAFaire = setTimeout(async function () {
+        var u = await c.from("profils").update({ parcours_a_faire: liste, parcours_a_faire_le: new Date().toISOString() }).eq("id", pr.id);
+        if (!u.error) pr.parcours_a_faire = liste;
+      }, 1200);
+    }
+    if (session) {
+      $(".maintenant__tete").insertAdjacentHTML("afterend", '<label class="rappel-toggle"><input type="checkbox" data-rappel' + (pr.rappel_hebdo ? " checked" : "") + "><span>Rappel par mail chaque lundi : ce qu'il me reste à faire ce semestre</span></label>");
+      $("[data-rappel]").addEventListener("change", async function (e) {
+        var on = e.target.checked;
+        var u = await c.from("profils").update({ rappel_hebdo: on }).eq("id", pr.id);
+        if (u.error) { e.target.checked = !on; toast("Ça n'a pas marché : " + u.error.message); return; }
+        pr.rappel_hebdo = on;
+        sauverAFaire();
+        toast(on ? "Rappel activé : chaque lundi matin, un mail avec ce qu'il te reste à faire." : "Rappel désactivé.");
+        track(on ? "rappel_on" : "rappel_off");
+      });
+    }
 
     await chargerHistorique();
     renderAll(); renderStage();
@@ -2892,12 +3150,13 @@
 
     function render() {
       var list = catalogue.filter(ok);
+      if (!$("#catalogue-note")) $("#nb").insertAdjacentHTML("afterend", '<p class="help" id="catalogue-note">Catalogue en construction : les fiches marquées « Exemple » montrent comment Explorer fonctionnera, elles ne sont pas encore de vraies offres.</p>');
       $("#nb").textContent = list.length + (list.length > 1 ? " résultats" : " résultat") + (tr.theorique ? " pour " + tr.nom : " pour ton objectif en M&A");
       $("#resultats").innerHTML = list.length ? list.map(function (c) {
         var on = plan.indexOf(c.id) !== -1;
         return '<article class="result glass"><div class="result__head"><span class="tile">' + svg(c.icone, 20) + "</span>" +
           '<div><span class="eyebrow">' + esc(c.genre) + '</span><span class="result__title">' + esc(c.titre) + '</span><span class="muted">' + esc(c.meta) + "</span></div></div>" +
-          (c.note ? '<span class="rating">' + stars(c.note) + fr(c.note) + ' <span class="muted">· ' + c.avis + " avis</span></span>" : "") + tags(c.tags) +
+          tags((c.exemple ? [["Exemple", false]] : []).concat(c.tags || [])) +
           '<button type="button" class="pill-btn" data-plan="' + c.id + '" aria-pressed="' + on + '">' + (on ? ico("check") + "Dans mon plan" : ico("plus") + "Ajouter à mon plan") + "</button></article>";
       }).join("") : '<p class="empty glass">Aucun résultat avec ces filtres.</p>';
     }
