@@ -23,12 +23,15 @@ window.HIVE_DATA.carriere = {
   /* École absente de la liste : calcul prudent */
   groupeDefaut: "top20",
 
-  /* Anciennes valeurs du formulaire d'inscription → poste correspondant */
+  /* Écoles proposées dans l'aperçu (visiteur) ; le groupe se déduit de la liste ci-dessus */
+  ecolesListe: ["Audencia", "Burgundy School of Business", "EDHEC", "emlyon", "EM Strasbourg", "ESCP", "ESSCA", "ESSEC", "Excelia", "Grenoble EM", "HEC", "ICN", "IESEG", "IMT Business School", "KEDGE", "Montpellier Business School", "NEOMA", "Rennes School of Business", "SKEMA", "TBS"],
+
   /* Statut de chaque parcours, affiché à l'élève et dans l'Espace Hive.
      Par défaut : « complet » pour la famille fonctionnelle (M&A), « theorique » pour les autres.
      Passer un poste à « relu » quand 2 ou 3 professionnels ont validé ses moments et voies d'accès, par exemple : "audit-b4": "relu". */
   statuts: {},
 
+  /* Anciennes valeurs du formulaire d'inscription → poste correspondant */
   alias: { "M&A": "ma-mid", "Trading": "trading", "Audit": "audit-b4", "Transaction Services": "ts-b4", "Conseil": "management", "Marketing": "brand" },
 
   familles: [

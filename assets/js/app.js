@@ -1230,6 +1230,11 @@
     }
     return CARR.groupeDefaut || "top20";
   }
+  function ecoleDuCampus(cp) {
+    var n = motsEcole(cp && cp.nom);
+    return (CARR.ecolesListe || []).filter(function (e) { return n && n.indexOf(motsEcole(e)) !== -1; })[0] || "autre";
+  }
+  function groupeDeEcole(e) { return e && e !== "autre" ? groupeEcole({ nom: e }) : (CARR.groupeDefaut || "top20"); }
   function libGroupe(g) { var x = CARR.groupes.filter(function (y) { return y[0] === g; })[0]; return x ? x[1] : g; }
   var ORDRE_ETAPES = { L3: 0, M1: 1, C1: 2, C2: 3, M2: 4, CDI: 5, "1-3": 6, "—": 7 };
   var MOMENT_TXT = { L3: "dès le stage de L3", M1: "dès le M1", C1: "dès la césure P1", C2: "à la césure P2", M2: "au stage de fin d'études", CDI: "au premier emploi", "1-3": "après 1 à 3 ans d'expérience", "—": "hors parcours classique" };
@@ -1330,6 +1335,7 @@
   function contactTxt() { return D.contact ? '<a href="mailto:' + esc(D.contact) + '">' + esc(D.contact) + "</a>" : "Hive"; }
 
   function formBienvenue(p, avecMotif) {
+    if (!p.motif && store.get("parcours.apercu", null)) p = Object.assign({}, p, { motif: "parcours" });
     return (avecMotif ? '<fieldset class="choices motifs"><legend>Qu\'est-ce qui t\'amène sur Hive ? *</legend>' + MOTIFS.map(function (o) {
         return '<label class="choice choice--carte"><input type="radio" name="motif" value="' + o[0] + '" required' + (p.motif === o[0] ? " checked" : "") + "><span><strong>" + o[1] + '</strong><span class="muted">' + o[2] + "</span></span></label>";
       }).join("") + "</fieldset>" : "") +
@@ -1413,6 +1419,8 @@
     }).join("") : "") + "</select>";
   }
   function formParcours(p) {
+    var ap = !p.metier_vise ? store.get("parcours.apercu", null) : null;
+    if (ap && POSTES[ap.poste]) p = Object.assign({}, p, { metier_vise: POSTES[ap.poste].libelle, annee_actuelle: p.annee_actuelle || ap.annee });
     var mv = p.metier_vise || "", pv = posteDe(mv), autre = mv !== "" && !pv;
     if (mv === "Autre") mv = "";
     var fam = pv ? pv.famille.id : (autre ? "autre" : "");
@@ -1517,7 +1525,7 @@
       CTX.m = m;
       majShell(CTX);
       if (recuperation && m.session) return ecranNouveauMotDePasse();
-      if (!m.session) return ecranConnexion();
+      if (!m.session) return ecranConnexion(window.location.hash === "#connexion" ? "connexion" : "inscription");
       if (!m.profil) { root.innerHTML = '<p class="empty glass">Ton compte se prépare… Recharge la page dans quelques secondes.</p>'; return; }
       var p = m.profil;
       if (p.statut_compte === "archivé") return ecranMessage("Ton compte est en cours de suppression",
@@ -2556,6 +2564,14 @@
       choix: (session && pr.parcours_choix) || store.get("parcours.choix", {}),
       elements: [], retours: {}, sel: null, toutes: false
     };
+    /* Visiteur : aperçu (école, poste, année, avis Hive, première étape), le reste du parcours flouté */
+    var apercu = !session;
+    var ecoleVue = null;
+    if (apercu) {
+      ecoleVue = store.get("parcours.ecole", null);
+      if (!ecoleVue || (ecoleVue !== "autre" && (CARR.ecolesListe || []).indexOf(ecoleVue) === -1)) ecoleVue = ecoleDuCampus(ctx && ctx.campusVu);
+      groupe = groupeDeEcole(ecoleVue);
+    }
     /* Premier passage depuis la mise à jour : les choix gardés dans le navigateur passent dans le profil */
     if (session && c && !pr.parcours_choix && Object.keys(st.choix).length) {
       c.from("profils").update({ parcours_choix: st.choix }).eq("id", pr.id).then(function (r) { if (!r.error) pr.parcours_choix = st.choix; });
@@ -2570,7 +2586,7 @@
         st.retours = {};
         (rt.data || []).forEach(function (x) { st.retours[x.element] = true; });
       } else {
-        st.elements = store.get("parcours.elements", [{ id: "demo-l3", periode: "L3", categorie: "stage", sous_type: "Stage", titre: "Audit financier", structure: "Cabinet d'audit tier 2 · Marseille", poste_id: "audit-t2", detail: "Exemple de démonstration" }]);
+        st.elements = [];
       }
     }
     async function enregistrerElement(obj, id) {
@@ -2697,6 +2713,7 @@
     var STATUTS = { faite: ico("check") + "Faite", "en-cours": "En cours", "a-venir": "À venir", objectif: ico("target") + "Objectif" };
 
     function renderBandeau() {
+      if (apercu) return;
       var b = $("#bandeau-parcours");
       if (!b) {
         var head = $(".page-head");
@@ -3207,8 +3224,75 @@
       });
     }
 
+    function renderApercu() {
+      var po = POSTES[st.poste], t = M(), sav = savoirs()[0];
+      var r = t.theorique ? (po.famille.ressources || {}) : (POSTES["ma-mid"].famille.ressources || {});
+      $("#apercu-jauge").innerHTML = jaugeHtml(avis(), false);
+      $("#apercu-statut").textContent = STATUTS_POSTE[statutPoste(po)][0] + " · " + accesTxt(momentPour(po, groupe), groupe) +
+        (ecoleVue === "autre" ? " (école hors classement : calcul prudent)" : "") + ".";
+      $("#apercu-etape").innerHTML = sav ? '<div class="eyebrow">Ta première étape</div>' +
+        '<article class="action-carte"><span class="action-carte__num">1</span><div class="action-carte__texte"><strong>Maîtriser : ' + esc(sav.titre) + "</strong>" +
+        '<span class="muted">Au plus tôt : ça sert à chaque entretien, inutile de l\'étaler sur plusieurs années.' + (r.livre ? " Pour t'y mettre : " + esc(r.livre) + "." : "") + "</span></div>" +
+        '<span class="action-carte__quand">Ce mois-ci</span></article>' : "";
+    }
+    function installerApercu() {
+      var a = $("#apercu");
+      var ecoles = (CARR.ecolesListe || []).map(function (e) { return '<option value="' + esc(e) + '"' + (e === ecoleVue ? " selected" : "") + ">" + esc(e) + "</option>"; }).join("") +
+        '<option value="autre"' + (ecoleVue === "autre" ? " selected" : "") + ">Autre école</option>";
+      var postes = CARR.familles.map(function (fa) {
+        return '<optgroup label="' + esc(fa.nom) + '">' + fa.postes.map(function (x) {
+          return '<option value="' + esc(x[0]) + '"' + (x[0] === st.poste ? " selected" : "") + ">" + esc(x[1]) + "</option>";
+        }).join("") + "</optgroup>";
+      }).join("");
+      a.innerHTML = '<div class="eyebrow">Aperçu gratuit</div><h2 id="apercu-titre">Où peux-tu aller depuis ton école ?</h2>' +
+        '<p class="sub">Choisis ton école, le poste que tu vises à la sortie et ton année : Hive te donne tes chances et ta première étape.</p>' +
+        '<div class="form-grid apercu__choix">' +
+        '<label class="field-l">Ton école<select id="apercu-ecole">' + ecoles + "</select></label>" +
+        '<label class="field-l">Poste visé à la sortie de l\'école<select id="apercu-poste">' + postes + "</select></label>" +
+        '<label class="field-l">Où en es-tu aujourd\'hui ?<select id="apercu-annee">' + ANNEE_ACTUELLE.map(function (x) {
+          return '<option value="' + x[0] + '"' + (x[0] === st.annee ? " selected" : "") + ">" + esc(x[1]) + "</option>";
+        }).join("") + "</select></label></div>" +
+        '<div id="apercu-jauge" aria-live="polite"></div><p class="help" id="apercu-statut"></p><div id="apercu-etape" class="apercu__etape"></div>';
+      a.hidden = false;
+      a.addEventListener("change", function () {
+        ecoleVue = $("#apercu-ecole").value;
+        groupe = groupeDeEcole(ecoleVue);
+        st.poste = $("#apercu-poste").value;
+        st.annee = $("#apercu-annee").value;
+        store.set("parcours.ecole", ecoleVue);
+        store.set("parcours.poste", st.poste);
+        store.set("parcours.annee", st.annee);
+        store.set("parcours.apercu", { poste: st.poste, annee: st.annee, ecole: ecoleVue });
+        renderAll(); renderApercu();
+        track("parcours_apercu");
+      });
+      /* Le parcours complet reste visible en fond, flouté et inactif */
+      var complet = $("#parcours-complet"), zone = document.createElement("div");
+      zone.className = "flou-zone";
+      complet.parentNode.insertBefore(zone, complet);
+      zone.appendChild(complet);
+      complet.setAttribute("inert", "");
+      complet.setAttribute("aria-hidden", "true");
+      zone.insertAdjacentHTML("beforeend", '<section class="glass card flou-cta" aria-labelledby="flou-titre">' +
+        '<div class="eyebrow">Ton parcours complet</div><h2 id="flou-titre">La suite est réservée aux comptes Hive</h2>' +
+        '<ul class="flou-cta__liste">' + [
+          "Les 3 actions qui comptent maintenant, recalculées au fil de ton année",
+          "Tes stages année par année, avec trois options : ambitieuse, cible, sécurité",
+          "Les savoir-faire, formations et certificats utiles pour ce poste",
+          "Ton historique, les dates clés et un rappel par mail chaque lundi"
+        ].map(function (x) { return "<li>" + ico("check") + "<span>" + esc(x) + "</span></li>"; }).join("") + "</ul>" +
+        '<div class="pack__actions"><a class="btn" href="compte.html" data-cta-apercu>Créer mon compte gratuit</a><a class="btn btn--ghost" href="compte.html#connexion">J\'ai déjà un compte</a></div>' +
+        '<p class="help">Tes choix sont repris à l\'inscription.</p></section>');
+      var bt = $("[data-traj-open]");
+      if (bt) bt.hidden = true;
+      var sub = $(".page-head .sub");
+      if (sub) sub.textContent = "Ton école, ton objectif, tes chances : un aperçu avant ton parcours complet";
+    }
+
     await chargerHistorique();
+    if (apercu) installerApercu();
     renderAll(); renderStage();
+    if (apercu) renderApercu();
     if (session && !pr.annee_actuelle) {
       $("#traj-aide").textContent = "Dis-nous où tu en es : ton programme s'adapte à ton année, même si tu découvres Hive en M2.";
       ouvrirPanel();

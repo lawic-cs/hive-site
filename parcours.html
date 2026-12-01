@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Outfit:wght@400;500;600&display=swap">
-  <link rel="stylesheet" href="assets/css/hive.css?v=20261130o">
+  <link rel="stylesheet" href="assets/css/hive.css?v=20261201a">
 </head>
 <body data-page="parcours">
 <div class="app">
@@ -26,6 +26,8 @@
           <button type="button" class="btn" data-traj-open aria-expanded="false" aria-controls="trajectoire">Modifier ma trajectoire</button>
         </div>
       </header>
+
+      <section class="glass card apercu" id="apercu" hidden aria-labelledby="apercu-titre"></section>
 
       <section class="glass card" id="trajectoire" hidden aria-labelledby="trajectoire-titre">
         <h2 id="trajectoire-titre">Modifier ma trajectoire</h2>
@@ -46,6 +48,7 @@
         </div>
       </section>
 
+      <div id="parcours-complet">
       <section class="maintenant" id="maintenant" data-zone="Les 3 actions qui comptent maintenant" aria-labelledby="actions-titre">
         <div class="maintenant__tete">
           <div>
@@ -94,12 +97,13 @@
           </section>
         </aside>
       </div>
+      </div>
     </div>
   </main>
 </div>
 <script src="assets/vendor/supabase.js"></script>
-<script src="assets/js/data.js?v=20261130o"></script>
-<script src="assets/js/carriere.js?v=20261130o"></script>
-<script src="assets/js/app.js?v=20261130o"></script>
+<script src="assets/js/data.js?v=20261201a"></script>
+<script src="assets/js/carriere.js?v=20261201a"></script>
+<script src="assets/js/app.js?v=20261201a"></script>
 </body>
 </html>
