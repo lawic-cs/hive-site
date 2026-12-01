@@ -1256,7 +1256,7 @@
     var a = CARR.alias && CARR.alias[metier];
     return (a && POSTES[a]) || POSTES[metier] || POSTE_PAR_LIBELLE[norm(metier)] || null;
   }
-  var STATUTS_POSTE = { complet: ["Parcours complet", "Complet"], relu: ["Parcours relu par des professionnels", "Relu"], theorique: ["Parcours théorique, à ajuster", "Théorique"] };
+  var STATUTS_POSTE = { complet: ["Parcours complet", "Complet"], relu: ["Parcours relu par des professionnels", "Relu"], theorique: ["Parcours en cours de construction", "En construction"] };
   function statutPoste(po) { return po ? ((CARR.statuts && CARR.statuts[po.id]) || (po.famille.fonctionnel ? "complet" : "theorique")) : null; }
   function motsEcole(t) { return " " + norm(t || "").replace(/[^a-z0-9]+/g, " ").trim() + " "; }
   /* Règle du 30/11 : une école susceptible d'appartenir à un groupe y est classée */
@@ -1505,8 +1505,7 @@
     var mv = p.metier_vise || "", pv = posteDe(mv), autre = mv !== "" && !pv;
     if (mv === "Autre") mv = "";
     var fam = pv ? pv.famille.id : (autre ? "autre" : "");
-    return '<p class="sub">Hive construit ta track sur mesure à partir de ton objectif et de ton LinkedIn : stages, formations et étapes, période par période.</p>' +
-      '<div class="form-grid">' +
+    return '<div class="form-grid">' +
       champ("Domaine visé *", '<select name="domaine" required><option value="">Choisir</option>' + CARR.familles.map(function (fa) {
         return '<option value="' + fa.id + '"' + (fam === fa.id ? " selected" : "") + ">" + esc(fa.nom) + "</option>";
       }).join("") + '<option value="autre"' + (fam === "autre" ? " selected" : "") + ">Autre domaine</option></select>") +
@@ -1516,7 +1515,7 @@
       "<div data-jauge-form>" + jaugeForm(pv ? pv.id : "", p.annee_actuelle) + "</div>" +
       '<div class="stack-sm" data-metier-autre' + (fam === "autre" ? "" : " hidden") + ">" +
       champ("Quel métier vises-tu à la sortie de l'école ? *", '<input name="metier_autre" maxlength="80" placeholder="Ex. juriste d\'affaires, chef de projet événementiel"' + (fam === "autre" ? " required" : "") + val(autre ? mv : null) + ">") + "</div>" +
-      '<p class="help">Le métier de ton premier emploi après le diplôme, pas celui de ton prochain stage. Seul le parcours M&A est complet aujourd\'hui ; pour les autres postes, Hive te montre un parcours théorique qu\'elle ajuste avec toi.</p>' +
+      '<p class="help">Le métier de ton premier emploi après le diplôme, pas celui de ton prochain stage.</p>' +
       champ("Ton profil LinkedIn *", '<input name="linkedin_url" type="url" required maxlength="300" placeholder="https://www.linkedin.com/in/..."' + val(p.linkedin_url) + ">") +
       champ("Ton objectif en une phrase", '<textarea name="objectif" maxlength="500" placeholder="Ex. un stage de césure en M&A small cap à Paris en juillet 2027">' + esc(p.objectif || "") + "</textarea>") +
       zoneDictee();
@@ -1688,7 +1687,7 @@
         bienvenue: ["Bienvenue sur Hive", "Deux minutes pour te présenter. Tu pourras compléter le reste quand tu veux."],
         criteres: ["Tes critères de recherche", "Pour que Hive te propose les bons logements."],
         dossier: ["Ton dossier", "Ce que les propriétaires demandent, et comment le préparer. Tu peux aussi le faire plus tard."],
-        parcours: ["Ton parcours", "Ton métier visé et ton LinkedIn, pour construire ta track sur mesure."]
+        parcours: ["Ton parcours", "Choisis le métier que tu vises : Hive trace ton chemin pour y arriver."]
       };
       var corps = etape === "bienvenue" ? formBienvenue(p, true) : (etape === "criteres" ? formCriteres(p) : (etape === "dossier" ? formDossier(p) : formParcours(p)));
       var derniere = etape !== "bienvenue" && etapeSuivante(p, etape) === "en attente";
@@ -2691,6 +2690,9 @@
     };
     /* Visiteur : aperçu (école, poste, année, avis Hive, première étape), le reste du parcours flouté */
     var apercu = !session;
+    /* Compte pas encore validé : le socle commun seulement (TOEIC, Voltaire, réseau de base, savoir-faire communs) ;
+       le parcours sur mesure reste flouté le temps que l'équipe le prépare */
+    var limite = session && pr.statut_compte !== "validé";
     var ecoleVue = null;
     if (apercu) {
       ecoleVue = store.get("parcours.ecole", null);
@@ -2772,7 +2774,7 @@
     }
     function cible(per) { var o = options(per); return o.length ? o[choix(per)][0] : ""; }
     function savoirs() {
-      var noms = (M().savoirs || M().manque || []).concat(SAVOIRS_COMMUNS);
+      var noms = (limite ? [] : (M().savoirs || M().manque || [])).concat(SAVOIRS_COMMUNS);
       return noms.map(function (n) {
         var e = st.elements.filter(function (x) { return x.categorie === "savoir" && x.titre === n; })[0];
         return { titre: n, statut: e ? e.statut : "a_travailler", id: e ? e.id : null };
@@ -2792,7 +2794,9 @@
     function recommandations() {
       var out = [], now = new Date(), av = avis(), sav = savoirs(), t = M(), r = t.theorique ? (t.poste.famille.ressources || {}) : (POSTES["ma-mid"].famille.ressources || {});
       var plan = planifiables()[0];
-      if (st.annee === "diplome") {
+      if (limite) {
+        /* Socle commun : rien qui dépende du métier visé */
+      } else if (st.annee === "diplome") {
         out.push({ cat: "stage", per: "CDI", prio: 100, titre: "Décrocher ton premier poste : " + cible("CDI"), detail: "Candidatures ciblées et relances de ton réseau, chaque semaine", quand: "Maintenant" });
       } else if (plan) {
         var d0 = st.cal.debuts[plan], dans = moisEntre(now, d0);
@@ -2801,23 +2805,24 @@
           detail: "Début prévu " + st.cal.periodes[plan] + " · candidatures " + (dans <= 6 ? "à envoyer maintenant" : "à partir de " + moisAnnee(new Date(d0.getFullYear(), d0.getMonth() - 6, 1))),
           quand: dans <= 6 ? "Maintenant" : moisAnnee(new Date(d0.getFullYear(), d0.getMonth() - 6, 1)) });
       }
-      sav.filter(function (x) { return x.statut !== "maitrise"; }).slice(0, 2).forEach(function (x, i) {
+      if (!limite) sav.filter(function (x) { return x.statut !== "maitrise"; }).slice(0, 2).forEach(function (x, i) {
         out.push({ cat: "savoir", savoir: x.titre, prio: i === 0 ? 85 : 62, titre: "Maîtriser : " + x.titre,
           detail: "Au plus tôt : ça sert à chaque entretien, inutile de l'étaler sur plusieurs années", quand: "Ce mois-ci" });
       });
-      var cible1 = av.base >= 0.6 ? 2 : (av.base >= 0.35 ? 3 : 5);
+      var cible1 = limite ? 2 : (av.base >= 0.6 ? 2 : (av.base >= 0.35 ? 3 : 5));
       var recents = st.elements.filter(function (e) { return e.categorie === "networking" && e.created_at && (now - new Date(e.created_at)) < 30 * 864e5; })
         .reduce(function (n, e) { return n + (Number(e.personnes) || 1); }, 0);
-      if (recents < cible1) out.push({ cat: "networking", prio: av.base < 0.35 ? 80 : 55, nb: cible1 - recents,
+      if (recents < cible1) out.push({ cat: "networking", prio: limite ? 70 : (av.base < 0.35 ? 80 : 55), nb: cible1 - recents,
         titre: "Contacter " + (cible1 - recents) + (cible1 - recents > 1 ? " personnes bien ciblées" : " personne bien ciblée") + " ce mois-ci",
-        detail: "Un mail court, puis une relance à 10 jours. Pour les grands événements, guette les annonces de l'école et des cabinets.", quand: "Ce mois-ci" });
+        detail: limite ? "Anciens de ton école ou professionnels du métier que tu vises : un mail court, puis une relance à 10 jours." : "Un mail court, puis une relance à 10 jours. Pour les grands événements, guette les annonces de l'école et des cabinets.", quand: "Ce mois-ci" });
       var sem = now.getMonth() >= 8 || now.getMonth() === 0 ? "S1" : "S2";
       var formSem = st.elements.some(function (e) {
         if (e.categorie !== "formation" || !e.created_at) return false;
         var d = new Date(e.created_at), s2 = d.getMonth() >= 8 || d.getMonth() === 0 ? "S1" : "S2";
         return s2 === sem && Math.abs(now - d) < 200 * 864e5;
       });
-      if (!formSem) {
+      if (limite) out.push({ cat: "linkedin", prio: 60, titre: "Soigner ton profil LinkedIn", detail: "Photo, titre clair, expériences et compétences : c'est la première chose que regarde un recruteur", quand: "Cette semaine" });
+      if (!formSem && !limite) {
         var faitsF = st.elements.filter(function (e) { return e.categorie === "formation"; }).map(function (e) { return norm(e.titre); });
         var prop = [["Livre", "Lire " + r.livre, r.livre], ["Formation payante", "Suivre " + r.fr, r.fr], ["Formation payante", "Préparer " + r.intl, r.intl]].filter(function (x) {
           return x[2] && !faitsF.some(function (f) { return f && norm(x[2]).indexOf(f) !== -1; });
@@ -2826,9 +2831,9 @@
       }
       var certs = st.elements.filter(function (e) { return e.categorie === "certificat"; });
       if (!certs.some(function (e) { return /anglais|toeic|toefl|ielts/i.test((e.sous_type || "") + " " + e.titre); }))
-        out.push({ cat: "certificat", sous: "Anglais (TOEIC, TOEFL, IELTS…)", prefill: "TOEIC", prio: plan && moisEntre(now, st.cal.debuts[plan]) <= 9 ? 58 : 40, titre: "Passer le TOEIC (ou un équivalent)", detail: "Score demandé par la plupart des recruteurs", quand: "Avant tes candidatures" });
+        out.push({ cat: "certificat", sous: "Anglais (TOEIC, TOEFL, IELTS…)", prefill: "TOEIC", prio: limite ? 90 : plan && moisEntre(now, st.cal.debuts[plan]) <= 9 ? 58 : 40, titre: "Passer le TOEIC (ou un équivalent)", detail: "Score demandé par la plupart des recruteurs", quand: "Avant tes candidatures" });
       if (!certs.some(function (e) { return /fran|voltaire/i.test((e.sous_type || "") + " " + e.titre); }))
-        out.push({ cat: "certificat", sous: "Français (Voltaire…)", prefill: "Certificat Voltaire", prio: 30, titre: "Passer le certificat Voltaire", detail: "Une orthographe solide se voit dans chaque mail et chaque CV", quand: "Cette année" });
+        out.push({ cat: "certificat", sous: "Français (Voltaire…)", prefill: "Certificat Voltaire", prio: limite ? 80 : 30, titre: "Passer le certificat Voltaire", detail: "Une orthographe solide se voit dans chaque mail et chaque CV", quand: "Cette année" });
       var maitrise = sav.filter(function (x) { return x.statut === "maitrise"; })[0];
       out.push({ cat: "revision", prio: 12, titre: "Réviser les bases" + (maitrise ? " : " + maitrise.titre : ""), detail: "Garder le niveau entre deux candidatures", quand: "Chaque semaine" });
       out.push({ cat: "relance", prio: 11, titre: "Entretenir ton réseau", detail: "Donner des nouvelles à une personne déjà rencontrée", quand: "Chaque mois" });
@@ -2847,17 +2852,22 @@
         b = $("#bandeau-parcours");
       }
       var t = M();
-      if (inconnu && !store.get("parcours.poste", null)) {
-        b.innerHTML = '<span class="bubble">' + svg("hourglass", 22) + "</span><div><strong>Ton parcours « " + esc(inconnu) + " » arrive bientôt</strong>" +
-          '<span class="muted">L\'équipe Hive le prépare avec toi. En attendant, voici le parcours M&A pour découvrir comment ça marche.</span></div><span class="soon-tag">Démo</span>';
+      if (limite) {
+        b.innerHTML = '<span class="bubble">' + svg("hourglass", 22) + "</span><div><strong>Ton parcours sur mesure est en préparation</strong>" +
+          '<span class="muted">L\'équipe Hive le prépare pour ton objectif' + (metierRenseigne(pr.metier_vise) ? " : " + esc(pr.metier_vise) : "") +
+          ". Il s'ouvre dès que ton compte est validé. En attendant, voici les bases utiles dans tous les métiers.</span></div>";
+        b.hidden = false;
+      } else if (inconnu && !store.get("parcours.poste", null)) {
+        b.innerHTML = '<span class="bubble">' + svg("hourglass", 22) + "</span><div><strong>Ton parcours « " + esc(inconnu) + " » est en cours de construction</strong>" +
+          '<span class="muted">L\'équipe Hive le construit avec toi. Pour découvrir comment Hive t\'accompagne, voici un parcours exemple en M&A.</span></div><span class="soon-tag">En construction</span>';
         b.hidden = false;
       } else if (t.theorique && statutPoste(POSTES[st.poste]) === "relu") {
         b.innerHTML = '<span class="bubble">' + svg("check", 22) + "</span><div><strong>Parcours relu par des professionnels</strong>" +
-          '<span class="muted">Les moments et les voies d\'accès ont été validés par des professionnels du métier, pour une école du ' + esc(libGroupe(groupe)) + ". Les dates clés détaillées arrivent : l'équipe Hive l'affine avec toi.</span></div><span class=\"soon-tag\">Relu</span>";
+          '<span class="muted">Les moments et les voies d\'accès ont été validés par des professionnels du métier, pour une école du ' + esc(libGroupe(groupe)) + ".</span></div><span class=\"soon-tag\">Relu</span>";
         b.hidden = false;
       } else if (t.theorique) {
-        b.innerHTML = '<span class="bubble">' + svg("info", 22) + "</span><div><strong>Parcours théorique, à ajuster</strong>" +
-          '<span class="muted">Calculé à partir de la base Hive pour une école du ' + esc(libGroupe(groupe)) + ". Seul le parcours M&A est complet aujourd'hui : l'équipe Hive affine celui-ci avec toi.</span></div><span class=\"soon-tag\">Théorique</span>";
+        b.innerHTML = '<span class="bubble">' + svg("info", 22) + "</span><div><strong>Parcours en cours de construction</strong>" +
+          '<span class="muted">Calculé pour une école du ' + esc(libGroupe(groupe)) + " à partir de la base Hive. Il se précise avec tes retours.</span></div><span class=\"soon-tag\">En construction</span>";
         b.hidden = false;
       } else b.hidden = true;
     }
@@ -2886,7 +2896,7 @@
 
     function renderHead() {
       var t = M();
-      $("#eyebrow-metier").textContent = "Mon orientation · " + t.nom;
+      $("#eyebrow-metier").textContent = "Mon orientation · " + (limite && metierRenseigne(pr.metier_vise) ? pr.metier_vise : t.nom);
       $("#metier").textContent = t.titre;
       $("#detail").textContent = (t.theorique ? accesTxt(t.moment, t.groupe) + " · " + t.niveau + " · Repli : " + t.repli : "Repli : " + t.repli + (t.salaire ? " · " + t.salaire : "")) +
         " · Calculé pour : " + ANNEE_COURT[st.annee];
@@ -2894,7 +2904,7 @@
       var prochain = planifiables()[0];
       $("#stats").innerHTML = '<div class="stat"><b>' + faits + " / 4</b><span>stages faits ou signés</span></div>" +
         '<div class="stat"><b>' + esc(prochain ? PERIODES[prochain].court : "Premier emploi") + "</b><span>prochaine étape</span></div>";
-      $("#jauge").innerHTML = (inconnu && !store.get("parcours.poste", null) ? '<p class="help">Avis calculé sur le parcours M&amp;A de démonstration, pas encore sur ton métier.</p>' : "") + jaugeHtml(avis(), false);
+      $("#jauge").innerHTML = (inconnu && !store.get("parcours.poste", null) ? '<p class="help">Avis calculé sur le parcours exemple en M&amp;A : le tien est en cours de construction.</p>' : "") + jaugeHtml(avis(), false);
     }
 
     function resumeLigne(e) {
@@ -3186,7 +3196,7 @@
     /* Modifier ma trajectoire : poste visé et année actuelle, avec l'avis Hive en direct */
     var panel = $("#trajectoire"), openBtn = $("[data-traj-open]");
     $("#choix-metier").innerHTML = CARR.familles.map(function (fa) {
-      return '<optgroup label="' + esc(fa.nom + (fa.fonctionnel ? " · parcours complet" : " · parcours théorique")) + '">' + fa.postes.map(function (x) {
+      return '<optgroup label="' + esc(fa.nom) + '">' + fa.postes.map(function (x) {
         return '<option value="' + esc(x[0]) + '">' + esc(x[1]) + "</option>";
       }).join("") + "</optgroup>";
     }).join("");
@@ -3354,7 +3364,7 @@
       var po = POSTES[st.poste], t = M(), sav = savoirs()[0];
       var r = t.theorique ? (po.famille.ressources || {}) : (POSTES["ma-mid"].famille.ressources || {});
       $("#apercu-jauge").innerHTML = jaugeHtml(avis(), false);
-      $("#apercu-statut").textContent = STATUTS_POSTE[statutPoste(po)][0] + " · " + accesTxt(momentPour(po, groupe), groupe) +
+      $("#apercu-statut").textContent = (statutPoste(po) === "relu" ? STATUTS_POSTE.relu[0] + " · " : "") + accesTxt(momentPour(po, groupe), groupe) +
         (ecoleVue === "autre" ? " (école hors classement : calcul prudent)" : "") + ".";
       $("#apercu-etape").innerHTML = sav ? '<div class="eyebrow">Ta première étape</div>' +
         '<article class="action-carte"><span class="action-carte__num">1</span><div class="action-carte__texte"><strong>Maîtriser : ' + esc(sav.titre) + "</strong>" +
@@ -3420,11 +3430,40 @@
       if (sub) sub.textContent = "Ton école, ton objectif, tes chances : un aperçu avant ton parcours complet";
     }
 
+    function installerLimite() {
+      var complet = $("#parcours-complet"), zone = document.createElement("div");
+      /* Les bases (3 actions, savoir-faire communs) restent actives, au-dessus du parcours flouté */
+      complet.parentNode.insertBefore($("#maintenant"), complet);
+      var sav = $("#savoirs");
+      sav.classList.add("savoirs--socle");
+      complet.parentNode.insertBefore(sav, complet);
+      $("#actions-titre").textContent = "Les bases à prendre dès maintenant";
+      zone.className = "flou-zone";
+      complet.parentNode.insertBefore(zone, complet);
+      zone.appendChild(complet);
+      complet.setAttribute("inert", "");
+      complet.setAttribute("aria-hidden", "true");
+      zone.insertAdjacentHTML("beforeend", '<section class="glass card flou-cta" aria-labelledby="flou-titre">' +
+        '<div class="eyebrow">Ton parcours sur mesure</div><h2 id="flou-titre">Il s\'ouvre dès que ton compte est validé</h2>' +
+        '<ul class="flou-cta__liste">' + [
+          "Tes stages année par année, avec trois options : ambitieuse, cible, sécurité",
+          "Ton avis Hive, l'échelle d'accès et les dates clés de ton métier",
+          "Les formations et certificats utiles pour ce poste",
+          "Ton historique, mis à jour au fil de ton année"
+        ].map(function (x) { return "<li>" + ico("check") + "<span>" + esc(x) + "</span></li>"; }).join("") + "</ul>" +
+        '<p class="flou-gratuit">' + ico("check") + "Tu reçois un mail dès que ton compte est validé.</p></section>");
+      var bt = $("[data-traj-open]");
+      if (bt) bt.hidden = true;
+      var sub = $(".page-head .sub");
+      if (sub) sub.textContent = "Les bases utiles dans tous les métiers, en attendant ton parcours sur mesure";
+    }
+
     await chargerHistorique();
     if (apercu) installerApercu();
+    if (limite) installerLimite();
     renderAll(); renderStage();
     if (apercu) renderApercu();
-    if (session && !pr.annee_actuelle) {
+    if (session && !limite && !pr.annee_actuelle) {
       $("#traj-aide").textContent = "Dis-nous où tu en es : ton programme s'adapte à ton année, même si tu découvres Hive en M2.";
       ouvrirPanel();
     }
@@ -3448,7 +3487,7 @@
       var rs = po.famille.ressources || {};
       [["livre", "Livre de référence", "book"], ["fr", "Formation française", "check"], ["intl", "Formation ou certification internationale", "check"]].forEach(function (x) {
         if (rs[x[0]]) catalogue.unshift({ id: "theo-" + po.famille.id + "-" + x[0], metier: metier, type: x[0] === "livre" ? "Livres" : (x[0] === "intl" ? "Certifications" : "Formations"), format: "", gratuit: false, max100: x[0] === "livre", rencontres: false,
-          lien: x[0] === "livre" ? lienAmazon(rs.livre) : null, partenaire: x[0] === "livre" ? "Amazon" : null, icone: x[2], genre: x[1], titre: rs[x[0]], meta: "Recommandé pour " + po.famille.nom.toLowerCase(), tags: [["Base théorique Hive", true]] });
+          lien: x[0] === "livre" ? lienAmazon(rs.livre) : null, partenaire: x[0] === "livre" ? "Amazon" : null, icone: x[2], genre: x[1], titre: rs[x[0]], meta: "Recommandé pour " + po.famille.nom.toLowerCase(), tags: [["Sélection Hive", true]] });
       });
     }
     function pourMoi(c) {
