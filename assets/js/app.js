@@ -374,10 +374,35 @@
   async function pageLogements(ctx) {
     ctx = ctx || await contexte();
     var m = ctx.m;
-    $("#bandeau").innerHTML = bandeau(m);
-    autourCampus(ctx.campusVu);
+    $("#bandeau").innerHTML = m.session ? bandeau(m) : "";
+    if (m.session) autourCampus(ctx.campusVu);
+    else { var bx = $("#autour-campus"); if (bx) bx.hidden = true; }
     if (estValide(m)) return logementsComplets(m, ctx);
-    return logementsApercu();
+    return m.session ? logementsApercu() : logementsFlous();
+  }
+  /* Visiteur non inscrit (règle du 01/12) : rien sur la ville ni le campus, 7 annonces entièrement floutées et un message pour se connecter */
+  function messageConnexionLogements() {
+    return '<section class="glass card flou-message" aria-labelledby="flou-logements-titre"><span class="bubble">' + svg("lock", 20) + "</span>" +
+      '<h2 id="flou-logements-titre">Les logements se découvrent avec un compte</h2>' +
+      '<p class="muted">Crée ton compte gratuit ou connecte-toi pour voir les annonces près de ton campus : photos, prix, adresse et disponibilités. Hive valide les comptes sous 24\u00a0h.</p>' +
+      '<div class="pack__actions"><a class="btn" href="compte.html?depuis=annonce">Créer mon compte</a><a class="btn btn--ghost" href="compte.html#connexion">Me connecter</a></div></section>';
+  }
+  async function logementsFlous() {
+    $(".toolbar").hidden = true;
+    $(".map-wrap").hidden = true;
+    var rq = $("#recherche"), zoneRq = rq && (rq.closest(".search") || rq.closest("label") || rq.parentNode);
+    if (zoneRq) zoneRq.hidden = true;
+    var r = await sb().rpc("logements_apercu");
+    var photos = (r.data || []).map(function (l) { return l.photo; }).filter(Boolean);
+    var cartes = [];
+    for (var i = 0; i < 7; i++) {
+      var ph = photos.length ? photos[i % photos.length] : PHOTO_SECOURS;
+      cartes.push('<div class="listing glass">' + photoTag(ph, "", ' width="400" height="150"') +
+        '<div class="listing__body"><span class="flou-barre" style="width:' + (55 + (i * 7) % 30) + '%"></span><span class="flou-barre flou-barre--fine" style="width:' + (30 + (i * 11) % 25) + '%"></span>' +
+        '<span class="flou-barre flou-barre--fine" style="width:45%"></span><span class="flou-barre flou-barre--fine" style="width:' + (60 + (i * 5) % 20) + '%"></span></div></div>');
+    }
+    $("#liste").innerHTML = '<div class="liste-floue"><div class="liste-floue__cartes" aria-hidden="true" inert>' + cartes.join("") + "</div>" + messageConnexionLogements() + "</div>";
+    $("#nb-logements").textContent = "Annonces réservées aux comptes Hive";
   }
   /* Encart « Autour du campus » : infos utiles du campus de l'élève (ou du campus par défaut) */
   function autourCampus(cp) {
@@ -1044,6 +1069,10 @@
     var root = $("#fiche");
     var m = ctx.m;
     var c = sb();
+    if (!m.session) {
+      root.innerHTML = '<a class="back glass" href="index.html">' + ico("back") + "Logements</a>" + messageConnexionLogements();
+      return;
+    }
     if (!estValide(m)) {
       var ap = ((await c.rpc("logements_apercu")).data || []).filter(function (x) { return x.id === id; })[0];
       root.innerHTML = '<a class="back glass" href="index.html">' + ico("back") + "Logements</a>" +
@@ -1786,7 +1815,7 @@
         '<p class="sub">Hive pourra le proposer à un étudiant qui cherche : tu lui évites la galère d\'une recherche à distance.</p>' +
         '<div class="form-grid">' +
         champ("Date de départ *", '<input name="dispo_le" type="date" required>') +
-        champ("Ville *", '<input name="ville" required maxlength="80" placeholder="Marseille">') +
+        champ("Ville *", '<input name="ville" required maxlength="80" placeholder="Ex. Lyon, Bordeaux, Paris">') +
         champ("Adresse ou quartier *", '<input name="adresse" required maxlength="200" placeholder="Ex. rue de Rome, 6e">') +
         champ("Type", sel("type", ["Studio", "T1", "T1 bis", "T2", "T3", "Chambre en colocation", "Résidence étudiante"], "", "Choisir")) +
         champ("Surface (m²)", '<input name="surface" type="number" min="1" max="500" step="0.1">') +
@@ -3325,7 +3354,8 @@
     var plan = (pr && pr.explorer_plan) || store.get("plan", []);
     if (pr && c && !pr.explorer_plan && plan.length) c.from("profils").update({ explorer_plan: plan }).eq("id", pr.id).then(function (r) { if (!r.error) pr.explorer_plan = plan; });
 
-    var po = POSTES[metierCourant()] || POSTES["ma-mid"];
+    /* Le poste visé du profil quand l'élève est connecté (même s'il n'a pas encore ouvert Mon parcours sur cet appareil) */
+    var po = POSTES[pr ? posteCourant(pr) : metierCourant()] || POSTES["ma-mid"];
     var tr = trackPour(po.id, groupeEcole(CTX && (CTX.campus || CTX.campusVu)));
     var metier = tr.theorique ? (po.id === "trading" || po.id === "structuration" ? "trading" : po.id) : "ma";
     $("#eyebrow-metier").textContent = "Mon orientation · " + (tr.theorique ? po.libelle : "M&A");
@@ -3338,8 +3368,15 @@
           icone: x[2], genre: x[1], titre: rs[x[0]], meta: "Recommandé pour " + po.famille.nom.toLowerCase(), tags: [["Base théorique Hive", true]] });
       });
     }
+    function pourMoi(c) {
+      if (c.metier === "tous" || (c.metier && c.metier === metier)) return true;
+      return (c.themes || []).some(function (t) {
+        var th = (D.themesCatalogue || {})[t] || {};
+        return (th.familles || []).indexOf(po.famille.id) !== -1 || (th.postes || []).indexOf(po.id) !== -1;
+      });
+    }
     function ok(c) {
-      if (c.metier !== "tous" && c.metier !== metier) return false;
+      if (!pourMoi(c)) return false;
       if (state.type !== "Tout" && c.type !== state.type) return false;
       if (state.prix === "Gratuit" && !c.gratuit) return false;
       if (state.prix === "Jusqu'à 100 €" && !c.max100) return false;
@@ -3351,14 +3388,17 @@
 
     function render() {
       var list = catalogue.filter(ok);
-      if (!$("#catalogue-note")) $("#nb").insertAdjacentHTML("afterend", '<p class="help" id="catalogue-note">Catalogue en construction : les fiches marquées « Exemple » montrent comment Explorer fonctionnera, elles ne sont pas encore de vraies offres.</p>');
+      if (!$("#catalogue-note")) $("#nb").insertAdjacentHTML("afterend", '<p class="help" id="catalogue-note">Catalogue en construction : les fiches marquées « Exemple » montrent comment Explorer fonctionnera, elles ne sont pas encore de vraies offres. Les livres renvoient vers Amazon : en tant que Partenaire Amazon, Hive réalise un bénéfice sur les achats remplissant les conditions requises, sans surcoût pour toi.</p>');
       $("#nb").textContent = list.length + (list.length > 1 ? " résultats" : " résultat") + (tr.theorique ? " pour " + tr.nom : " pour ton objectif en M&A");
       $("#resultats").innerHTML = list.length ? list.map(function (c) {
         var on = plan.indexOf(c.id) !== -1;
         return '<article class="result glass"><div class="result__head"><span class="tile">' + svg(c.icone, 20) + "</span>" +
           '<div><span class="eyebrow">' + esc(c.genre) + '</span><span class="result__title">' + esc(c.titre) + '</span><span class="muted">' + esc(c.meta) + "</span></div></div>" +
           tags((c.exemple ? [["Exemple", false]] : []).concat(c.tags || [])) +
-          '<button type="button" class="pill-btn" data-plan="' + c.id + '" aria-pressed="' + on + '">' + (on ? ico("check") + "Dans mon plan" : ico("plus") + "Ajouter à mon plan") + "</button></article>";
+          '<div class="result__actions">' +
+          (c.lien ? '<a class="btn btn--sm" href="' + esc(c.lien) + '" target="_blank" rel="sponsored nofollow noopener" data-lien-partenaire="' + esc(c.id) + '">Voir sur ' + esc(c.partenaire || "le site") + ico("arrow") + "</a>" : "") +
+          '<button type="button" class="pill-btn" data-plan="' + c.id + '" aria-pressed="' + on + '">' + (on ? ico("check") + "Dans mon plan" : ico("plus") + "Ajouter à mon plan") + "</button></div>" +
+          (c.lien ? '<p class="result__partenaire">Lien partenaire ' + esc(c.partenaire || "") + "</p>" : "") + "</article>";
       }).join("") : '<p class="empty glass">Aucun résultat avec ces filtres.</p>';
     }
 
@@ -3378,6 +3418,8 @@
       }
     });
     $("#resultats").addEventListener("click", function (e) {
+      var lp = e.target.closest("[data-lien-partenaire]");
+      if (lp) { track("shop_" + lp.getAttribute("data-lien-partenaire")); return; }
       var b = e.target.closest("[data-plan]");
       if (!b) return;
       var id = b.getAttribute("data-plan");
@@ -3480,7 +3522,7 @@
         champ("Téléphone", '<input name="telephone" type="tel" maxlength="30" autocomplete="tel">') +
         "</div>" +
         '<h3 class="mini">Le logement</h3><div class="form-grid">' +
-        champ("Ville *", '<input name="ville" required maxlength="80" placeholder="Marseille">') +
+        champ("Ville *", '<input name="ville" required maxlength="80" placeholder="Ex. Lyon, Bordeaux, Paris">') +
         champ("Adresse ou quartier", '<input name="adresse" maxlength="200" placeholder="Ex. 12 rue de Rome, 6e">') +
         champ("Type", sel("type", ["Studio", "T1", "T1 bis", "T2", "T3", "T4 et plus", "Chambre en colocation", "Résidence"], "", "Choisir")) +
         champ("Surface (m²)", '<input name="surface" type="number" min="1" max="500" step="0.1">') +
