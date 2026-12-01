@@ -1242,7 +1242,14 @@
   function libGroupe(g) { var x = CARR.groupes.filter(function (y) { return y[0] === g; })[0]; return x ? x[1] : g; }
   var ORDRE_ETAPES = { L3: 0, M1: 1, C1: 2, C2: 3, M2: 4, CDI: 5, "1-3": 6, "—": 7 };
   var MOMENT_TXT = { L3: "dès le stage de L3", M1: "dès le M1", C1: "dès la césure P1", C2: "à la césure P2", M2: "au stage de fin d'études", CDI: "au premier emploi", "1-3": "après 1 à 3 ans d'expérience", "—": "hors parcours classique" };
-  function momentPour(po, g) { var i = CARR.groupes.map(function (x) { return x[0]; }).indexOf(g); return po.moments[i < 0 ? 2 : i] || "—"; }
+  /* « — » = poste rare depuis ce groupe, pas plus difficile : on prend le niveau du groupe suivant (règle du 01/12).
+     S'il n'y en a pas (« — » en Top 20), le poste reste hors parcours classique. */
+  function momentPour(po, g) {
+    var i = CARR.groupes.map(function (x) { return x[0]; }).indexOf(g);
+    if (i < 0) i = 2;
+    for (var k = i; k < po.moments.length; k++) { if (po.moments[k] && po.moments[k] !== "—") return po.moments[k]; }
+    return "—";
+  }
   function accesTxt(code, g) { return (code === "—" ? "Très atypique" : "Réaliste " + MOMENT_TXT[code]) + " depuis une école du " + libGroupe(g); }
   function niveauDe(code) { var k = ORDRE_ETAPES[code]; return k === undefined || k >= 4 ? "Très ambitieux" : (k === 3 ? "Ambitieux" : "Accessible"); }
   /* Parcours généré pour un poste sans track écrite à la main : même forme que parcours.metiers.ma */
@@ -2500,7 +2507,8 @@
   /* Avis Hive sur un objectif : une règle chiffrée, un avis et jamais une vérité.
      Base = facilité d'accès au poste depuis le groupe de l'école ; puis le temps restant, les expériences,
      le réseau (qui compte d'autant plus que l'objectif est sélectif), les savoir-faire, les certificats et formations. */
-  var BASE_AVIS = { L3: 0.80, M1: 0.74, C1: 0.68, C2: 0.47, M2: 0.14, CDI: 0.12, "1-3": 0.10, "—": 0.06 };
+  /* Valeur de départ de l'avis selon le moment d'accès. M2 passé de 0,14 à 0,35 le 01/12 (classeur Hive_avis_parametres.xlsx). */
+  var BASE_AVIS = { L3: 0.80, M1: 0.74, C1: 0.68, C2: 0.47, M2: 0.35, CDI: 0.12, "1-3": 0.10, "—": 0.06 };
   function avisObjectif(po, groupe, annee, elements, savoirs) {
     elements = elements || []; savoirs = savoirs || [];
     var code = po ? momentPour(po, groupe) : "C2";
