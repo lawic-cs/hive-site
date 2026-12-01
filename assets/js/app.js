@@ -1232,8 +1232,12 @@
   }
   function ecoleDuCampus(cp) {
     var n = motsEcole(cp && cp.nom);
-    return (CARR.ecolesListe || []).filter(function (e) { return n && n.indexOf(motsEcole(e)) !== -1; })[0] || "autre";
+    if (n.indexOf(" dauphine ") !== -1) return CARR.universites[0];
+    var e = (CARR.ecolesListe || []).filter(function (x) { return n.trim() && n.indexOf(motsEcole(x)) !== -1; })[0];
+    if (e) return e;
+    return / universite | iae /.test(n) ? CARR.universites[1] : "autre";
   }
+  function ecolesConnues() { return (CARR.ecolesListe || []).concat(CARR.universites || []); }
   function groupeDeEcole(e) { return e && e !== "autre" ? groupeEcole({ nom: e }) : (CARR.groupeDefaut || "top20"); }
   function libGroupe(g) { var x = CARR.groupes.filter(function (y) { return y[0] === g; })[0]; return x ? x[1] : g; }
   var ORDRE_ETAPES = { L3: 0, M1: 1, C1: 2, C2: 3, M2: 4, CDI: 5, "1-3": 6, "—": 7 };
@@ -2569,7 +2573,7 @@
     var ecoleVue = null;
     if (apercu) {
       ecoleVue = store.get("parcours.ecole", null);
-      if (!ecoleVue || (ecoleVue !== "autre" && (CARR.ecolesListe || []).indexOf(ecoleVue) === -1)) ecoleVue = ecoleDuCampus(ctx && ctx.campusVu);
+      if (!ecoleVue || (ecoleVue !== "autre" && ecolesConnues().indexOf(ecoleVue) === -1)) ecoleVue = ecoleDuCampus(ctx && ctx.campusVu);
       groupe = groupeDeEcole(ecoleVue);
     }
     /* Premier passage depuis la mise à jour : les choix gardés dans le navigateur passent dans le profil */
@@ -3237,8 +3241,13 @@
     }
     function installerApercu() {
       var a = $("#apercu");
-      var ecoles = (CARR.ecolesListe || []).map(function (e) { return '<option value="' + esc(e) + '"' + (e === ecoleVue ? " selected" : "") + ">" + esc(e) + "</option>"; }).join("") +
-        '<option value="autre"' + (ecoleVue === "autre" ? " selected" : "") + ">Autre école</option>";
+      function opt(e, lib) { return '<option value="' + esc(e) + '"' + (e === ecoleVue ? " selected" : "") + ">" + esc(lib || e) + "</option>"; }
+      var ecoles = CARR.groupes.map(function (g) {
+        var l = (CARR.ecolesListe || []).filter(function (e) { return groupeDeEcole(e) === g[0]; }).sort(function (a, b) { return a.localeCompare(b, "fr"); });
+        return l.length ? '<optgroup label="' + esc(g[1]) + '">' + l.map(function (e) { return opt(e); }).join("") + "</optgroup>" : "";
+      }).join("") +
+        '<optgroup label="Universités">' + (CARR.universites || []).map(function (e) { return opt(e, e + " · " + libGroupe(groupeDeEcole(e))); }).join("") + "</optgroup>" +
+        '<optgroup label="Autre">' + opt("autre", "Autre école · calcul prudent (Top 20)") + "</optgroup>";
       var postes = CARR.familles.map(function (fa) {
         return '<optgroup label="' + esc(fa.nom) + '">' + fa.postes.map(function (x) {
           return '<option value="' + esc(x[0]) + '"' + (x[0] === st.poste ? " selected" : "") + ">" + esc(x[1]) + "</option>";

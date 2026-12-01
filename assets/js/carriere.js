@@ -15,15 +15,17 @@ window.HIVE_DATA.carriere = {
      Mots cherchés dans le nom du campus (mot entier, sans accents ni majuscules). */
   ecoles: {
     top3: ["HEC", "ESSEC", "ESCP"],
-    top5: ["EDHEC", "emlyon", "EM Lyon"],
+    top5: ["EDHEC", "emlyon", "EM Lyon", "Dauphine"],
     top10: ["SKEMA", "NEOMA", "Audencia", "Grenoble EM", "GEM", "Grenoble Ecole de Management", "TBS", "Toulouse Business School", "KEDGE"],
     top15: ["IESEG", "Rennes School of Business", "Rennes SB", "Montpellier Business School", "MBS", "ICN"],
-    top20: ["EM Strasbourg", "IMT-BS", "IMT Business School", "ESSCA", "BSB", "Burgundy School of Business", "Excelia"]
+    top20: ["EM Strasbourg", "IMT-BS", "IMT Business School", "ESSCA", "BSB", "Burgundy School of Business", "Excelia", "Université", "IAE"]
   },
   /* École absente de la liste : calcul prudent */
   groupeDefaut: "top20",
 
-  /* Écoles proposées dans l'aperçu (visiteur) ; le groupe se déduit de la liste ci-dessus */
+  /* Écoles proposées dans l'aperçu (visiteur), rangées par groupe ; le groupe se déduit de la liste ci-dessus.
+     Universités (règle du 01/12) : Paris Dauphine compte dans le Top 5, les autres universités et les IAE dans le Top 20. */
+  universites: ["Université Paris Dauphine-PSL", "Autre université ou IAE"],
   ecolesListe: ["Audencia", "Burgundy School of Business", "EDHEC", "emlyon", "EM Strasbourg", "ESCP", "ESSCA", "ESSEC", "Excelia", "Grenoble EM", "HEC", "ICN", "IESEG", "IMT Business School", "KEDGE", "Montpellier Business School", "NEOMA", "Rennes School of Business", "SKEMA", "TBS"],
 
   /* Statut de chaque parcours, affiché à l'élève et dans l'Espace Hive.
