@@ -2677,6 +2677,23 @@
       "</div>";
   }
 
+  /* Bandeau de Mon parcours : l'avis Hive en anneau (le détail est dans « Comprendre mon objectif ») */
+  function anneauHtml(av) {
+    var C = 188.5, d = Math.round(av.score / 100 * C * 10) / 10;
+    return '<div class="jauge-avis jauge-avis--anneau"><div class="jauge-avis__haut">' +
+      '<svg class="anneau" width="76" height="76" viewBox="0 0 76 76" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + av.score + '" aria-label="Avis Hive : ' + esc(av.niveau) + ", " + av.score + ' sur 100">' +
+      '<circle cx="38" cy="38" r="30" class="anneau__fond"></circle><circle cx="38" cy="38" r="30" class="anneau__val" stroke-dasharray="' + d + " " + C + '" transform="rotate(-90 38 38)"></circle>' +
+      '<text x="38" y="44" text-anchor="middle" class="anneau__score">' + av.score + "</text></svg>" +
+      '<span class="jauge-avis__niveau"><span class="eyebrow">Avis Hive</span><strong>' + esc(av.niveau) + '</strong><span class="muted">' + av.score + "/100</span></span></div>" +
+      '<p class="jauge-avis__texte">' + esc(av.avis) + "</p></div>";
+  }
+  function pourquoiHtml(av, detail) {
+    return '<div class="jauge-avis__details pourquoi">' + (detail ? '<p class="help" id="detail">' + esc(detail) + "</p>" : "") +
+      "<ul>" + av.facteurs.map(function (f) { return "<li><span>" + esc(f[0]) + "</span><b>" + esc(f[1]) + "</b></li>"; }).join("") + "</ul>" +
+      (av.base < 0.5 ? '<p class="jauge-avis__reseau">' + ico("users") + "<span>Plus l'objectif est sélectif, plus un réseau bien ciblé compte : un contact rencontré tôt vaut mieux qu'une candidature spontanée en fin d'études.</span></p>" : "") +
+      '<p class="jauge-avis__note">Un avis calculé, pas une vérité. Il monte avec tes expériences, ton réseau et tes savoir-faire.</p></div>';
+  }
+
   async function pageParcours(ctx) {
     var P = D.parcours, c = sb();
     var pr = ctx && ctx.m && ctx.m.profil, session = !!(ctx && ctx.m && ctx.m.session && pr);
@@ -2876,17 +2893,20 @@
       var recos = recommandations(), av = avis();
       var heures = av.base >= 0.6 ? 2 : (av.base >= 0.35 ? 3 : 4);
       $("#charge").textContent = "Environ " + heures + " h par semaine suffisent";
-      function carte(x, i, num) {
+      function carte(x, i) {
         var faisable = ["stage", "savoir", "networking", "formation", "certificat"].indexOf(x.cat) !== -1;
-        return '<article class="action-carte">' + (num ? '<span class="action-carte__num">' + (i + 1) + "</span>" : "") +
+        return '<article class="action-carte">' +
+          (faisable ? '<input type="checkbox" class="action-carte__case" data-action-faite="' + i + '" aria-label="' + esc("C'est fait : " + x.titre) + '">' : '<span class="action-carte__puce" aria-hidden="true"></span>') +
           '<div class="action-carte__texte"><strong>' + esc(x.titre) + '</strong><span class="muted">' + esc(x.detail) +
           (x.livre ? ' · <a class="lien-livre" href="' + esc(lienAmazon(x.livre)) + '" target="_blank" rel="sponsored nofollow noopener">Voir le livre sur Amazon</a> <small>(lien partenaire)</small>' : "") + "</span></div>" +
-          '<span class="action-carte__quand">' + esc(x.quand) + "</span>" +
-          (faisable ? '<button type="button" class="btn btn--sm btn--light" data-action-faite="' + i + '">C\'est fait</button>' : "") + "</article>";
+          '<span class="action-carte__quand">' + esc(x.quand) + "</span></article>";
       }
+      var faitesSemaine = st.elements.filter(function (e) { return e.created_at && (Date.now() - new Date(e.created_at)) < 7 * 864e5; }).length;
+      $("#semaine-texte").textContent = faitesSemaine ? faitesSemaine + (faitesSemaine > 1 ? " actions faites cette semaine" : " action faite cette semaine") : "Coche une action dès qu'elle est faite";
+      $("#semaine-barre").style.width = Math.min(100, Math.round(faitesSemaine / 3 * 100)) + "%";
       st.recos = recos;
-      $("#actions").innerHTML = recos.slice(0, 3).map(function (x, i) { return carte(x, i, true); }).join("");
-      $("#objectifs").innerHTML = recos.map(function (x, i) { return carte(x, i, false); }).join("");
+      $("#actions").innerHTML = recos.slice(0, 3).map(function (x, i) { return carte(x, i); }).join("");
+      $("#objectifs").innerHTML = recos.map(function (x, i) { return carte(x, i); }).join("");
       $("#actions").hidden = st.toutes;
       $("#objectifs").hidden = !st.toutes;
       $("#voir-objectifs").textContent = st.toutes ? "Revenir aux 3 prioritaires" : "Voir toutes les recommandations (" + recos.length + ")";
@@ -2896,74 +2916,76 @@
 
     function renderHead() {
       var t = M();
-      $("#eyebrow-metier").textContent = "Mon orientation · " + (limite && metierRenseigne(pr.metier_vise) ? pr.metier_vise : t.nom);
       $("#metier").textContent = t.titre;
-      $("#detail").textContent = (t.theorique ? accesTxt(t.moment, t.groupe) + " · " + t.niveau + " · Repli : " + t.repli : "Repli : " + t.repli + (t.salaire ? " · " + t.salaire : "")) +
+      var detail = (t.theorique ? accesTxt(t.moment, t.groupe) + " · " + t.niveau + " · Repli : " + t.repli : "Repli : " + t.repli + (t.salaire ? " · " + t.salaire : "")) +
         " · Calculé pour : " + ANNEE_COURT[st.annee];
-      var faits = PERIODES_STAGE.filter(function (k) { return stagesDe(k).length; }).length;
-      var prochain = planifiables()[0];
-      $("#stats").innerHTML = '<div class="stat"><b>' + faits + " / 4</b><span>stages faits ou signés</span></div>" +
-        '<div class="stat"><b>' + esc(prochain ? PERIODES[prochain].court : "Premier emploi") + "</b><span>prochaine étape</span></div>";
-      $("#jauge").innerHTML = (inconnu && !store.get("parcours.poste", null) ? '<p class="help">Avis calculé sur le parcours exemple en M&amp;A : le tien est en cours de construction.</p>' : "") + jaugeHtml(avis(), false);
+      var av = avis();
+      $("#jauge").innerHTML = (inconnu && !store.get("parcours.poste", null) ? '<p class="help">Avis calculé sur le parcours exemple en M&amp;A : le tien est en cours de construction.</p>' : "") + anneauHtml(av);
+      $("#pourquoi").innerHTML = pourquoiHtml(av, detail);
     }
 
     function resumeLigne(e) {
       var po = POSTES[e.poste_id];
       return [e.sous_type, e.structure, e.personnes ? e.personnes + (e.personnes > 1 ? " personnes" : " personne") : "", po ? "≈ " + po.libelle : ""].filter(Boolean).join(" · ");
     }
+    var NOEUDS = ["L3", "M1", "C1", "C2", "M2", "CDI"];
+    var ANNEE_DE = { L3: "L3", M1: "M1", C1: "CES", C2: "CES", M2: "M2", CDI: "EMPLOI" };
+    var NOM_NOEUD = { L3: "L3", M1: "M1", C1: "Césure P1", C2: "Césure P2", M2: "M2", CDI: "Premier emploi" };
+    var STATUT_TXT = { faite: "Faite", "en-cours": "En cours", "a-venir": "À venir", objectif: "Objectif" };
+    function statutNoeud(p) {
+      if (p === "CDI") return st.annee === "diplome" ? "en-cours" : "objectif";
+      var o = ORDRE_ETAPES[p];
+      return o < st.cur ? "faite" : (o === st.cur ? "en-cours" : "a-venir");
+    }
+    function aPlanifier(p) { return p === "CDI" || (PERIODES_STAGE.indexOf(p) !== -1 && ORDRE_ETAPES[p] >= st.cur && !stagesDe(p).length); }
+    function resumeNoeud(p) {
+      var sg = PERIODES_STAGE.indexOf(p) !== -1 ? stagesDe(p) : [];
+      if (sg.length) return (ORDRE_ETAPES[p] >= st.cur ? "Signé : " : "") + sg[0].titre + (sg[0].structure ? " · " + sg[0].structure : "");
+      var els = st.elements.filter(function (e) { return e.periode === p && e.categorie !== "savoir"; });
+      var n = ["formation", "networking", "certificat"].map(function (k) {
+        var x = els.filter(function (e) { return e.categorie === k; });
+        if (!x.length) return "";
+        if (k === "networking") { var q = x.reduce(function (m, e) { return m + (Number(e.personnes) || 1); }, 0); return q + (q > 1 ? " contacts" : " contact"); }
+        return x.length + " " + (k === "formation" ? (x.length > 1 ? "formations" : "formation") : (x.length > 1 ? "certificats" : "certificat"));
+      }).filter(Boolean).join(" · ");
+      return n || (statutNoeud(p) === "faite" ? "Rien d'enregistré" : (p === "M1" ? "Année de cours" : "En cours"));
+    }
     function renderAnnees() {
-      $("#annees").innerHTML = ANNEES_PARCOURS.map(function (a) {
-        var s = statutAnnee(a), body = "";
-        if (s === "faite" || (s === "en-cours" && a.id !== "EMPLOI")) {
-          var els = st.elements.filter(function (e) { return a.periodes.indexOf(e.periode) !== -1 && e.categorie !== "savoir"; });
-          var stg = els.filter(function (e) { return e.categorie === "stage"; });
-          var autres = ["formation", "networking", "certificat"].map(function (k) {
-            var n = els.filter(function (e) { return e.categorie === k; });
-            if (!n.length) return "";
-            if (k === "networking") { var p = n.reduce(function (x, e) { return x + (Number(e.personnes) || 1); }, 0); return p + (p > 1 ? " contacts" : " contact"); }
-            return n.length + " " + (k === "formation" ? (n.length > 1 ? "formations" : "formation") : (n.length > 1 ? "certificats" : "certificat"));
-          }).filter(Boolean).join(" · ");
-          body = (stg.length ? stg.map(function (e) {
-            return '<div class="brick brick--done"><small>' + esc((e.sous_type || "Stage") + (a.periodes.length > 1 ? " · " + PERIODES[e.periode].court : "")) + "</small><strong>" + esc(e.titre) + "</strong><span>" + esc(e.structure || "") + "</span></div>";
-          }).join("") : '<div class="brick brick--done brick--vide"><strong>' + (s === "faite" ? "Rien d'enregistré" : (a.id === "M1" ? "Année de cours" : "En cours")) + "</strong><span>" + (s === "faite" ? "Ajoute ce que tu as fait cette année" : "Ajoute ce que tu fais cette année") + "</span></div>") +
-            (autres ? '<span class="year__resume">' + esc(autres) + "</span>" : "") +
-            (s === "en-cours" ? a.periodes.filter(function (p) { return PERIODES_STAGE.indexOf(p) !== -1 && ORDRE_ETAPES[p] >= st.cur && !stagesDe(p).length; }).map(planBrick).join("") : "");
-          return '<article class="year year--' + s + ' year--ouvrable" data-annee="' + a.id + '" tabindex="0" role="button" aria-label="' + esc(a.label + " : voir et compléter ce que tu as fait") + '">' +
-            '<div class="year__head"><span class="year__label">' + esc(a.label) + '</span><span class="year__status">' + STATUTS[s] + "</span></div>" +
-            '<span class="year__dates">' + esc(st.cal.annees[a.id]) + "</span>" + body + '<span class="year__ouvrir">' + ico("plus") + "Voir et compléter</span></article>";
+      var k0 = Math.max(0, NOEUDS.indexOf(st.sel));
+      $("#annees").innerHTML = NOEUDS.map(function (p, k) {
+        var s = statutNoeud(p);
+        var tete = '<span class="frise__point" aria-hidden="true">' + (s === "faite" ? ico("check") : (s === "objectif" ? ico("target") : "")) + "</span>" +
+          '<span class="year__label">' + esc(NOM_NOEUD[p]) + '</span><span class="year__status">' + STATUT_TXT[s] + "</span>";
+        var ordre = ' style="order:' + 2 * k + '"';
+        if (aPlanifier(p)) {
+          var o = options(p), i = choix(p);
+          return '<button type="button" class="year frise__noeud year--' + s + '" data-periode="' + p + '" aria-pressed="' + (st.sel === p) + '"' + ordre + ">" + tete +
+            (o.length ? '<span class="frise__choix">' + esc(o[i][0]) + '</span><span class="brick__level">' + esc(P.niveaux[i]) + "</span>" : "") +
+            (st.retours[PERIODES[p].label] ? '<span class="tag tag--retour">Message envoyé</span>' : "") + "</button>";
         }
-        body = a.periodes.filter(function (p) { return p !== "M1"; }).map(briquePeriode).join("") ||
-          '<div class="brick brick--now"><small>Année de cours</small><strong>Construire ton profil</strong><span>Savoir-faire, réseau, candidatures pour la césure</span></div>';
-        return '<article class="year year--' + s + '"><div class="year__head"><span class="year__label">' + esc(a.label) + '</span><span class="year__status">' + STATUTS[s] + "</span></div>" +
-          '<span class="year__dates">' + esc(st.cal.annees[a.id]) + "</span>" + body + "</article>";
+        return '<button type="button" class="year frise__noeud year--' + s + ' year--ouvrable" data-annee="' + ANNEE_DE[p] + '"' + ordre +
+          ' aria-label="' + esc(NOM_NOEUD[p] + " : voir et compléter ce que tu as fait") + '">' + tete +
+          '<span class="brick frise__choix">' + esc(resumeNoeud(p)) + '</span><span class="year__ouvrir">' + ico("plus") + "Compléter</span></button>";
       }).join("");
-    }
-    function briquePeriode(p) {
-      var sg = stagesDe(p);
-      if (!sg.length) return planBrick(p);
-      return sg.map(function (e) {
-        return '<div class="brick brick--done brick--signe"><small>' + esc(PERIODES[p].label) + "</small><strong>" + esc(e.titre) + "</strong><span>" + esc(e.structure || "") + "</span>" +
-          '<span class="brick__level">Signé</span></div>';
-      }).join("");
-    }
-    function planBrick(p) {
-      var o = options(p), i = choix(p);
-      if (!o.length) return "";
-      return '<button type="button" class="brick brick--plan" data-periode="' + p + '" aria-pressed="' + (st.sel === p) + '">' +
-        "<small>" + esc(PERIODES[p].label) + "</small><strong>" + esc(o[i][0]) + "</strong><span>" + esc(st.cal.periodes[p]) + "</span>" +
-        '<span class="brick__level">' + esc(P.niveaux[i]) + "</span>" + (st.retours[PERIODES[p].label] ? '<span class="tag tag--retour">Message envoyé</span>' : "") + "</button>";
+      /* Sur téléphone, la période ouverte s'affiche juste sous son point de la frise */
+      $("#options").style.order = 2 * k0 + 1;
+      $("#stage").style.order = 2 * k0 + 1;
     }
 
     function renderOptions() {
       var p = st.sel, o = options(p), i = choix(p);
-      if (!o.length) { $("#options-contenu").innerHTML = ""; return; }
+      if (!o.length) { $("#options-contenu").innerHTML = ""; $("#options").hidden = true; return; }
+      $("#options").hidden = false;
+      var signable = p !== "CDI" && !stagesDe(p).length, maintenant = ORDRE_ETAPES[p] === st.cur;
       $("#options-contenu").innerHTML =
-        '<div class="section-head"><h2>' + esc(PERIODES[p].label) + " : tes 3 options</h2><span class=\"muted\">" + esc(st.cal.periodes[p]) + "</span></div>" +
+        '<div class="section-head"><h3>' + esc(PERIODES[p].label) + " : tes 3 options</h3><span class=\"muted\">" + esc(st.cal.periodes[p]) + "</span></div>" +
         '<div class="levels levels--stack">' + o.map(function (x, k) {
-          return '<button type="button" class="level" data-choix="' + k + '" aria-pressed="' + (k === i) + '"><small>' + esc(P.niveaux[k]) + "</small><strong>" + esc(x[0]) + "</strong><span>" + esc(x[1]) + "</span></button>";
+          return '<button type="button" class="level" data-choix="' + k + '" aria-pressed="' + (k === i) + '"><small>' + esc(P.niveaux[k]) + (k === i ? " · ton choix" : "") + "</small><strong>" + esc(x[0]) + "</strong><span>" + esc(x[1]) + "</span></button>";
         }).join("") + "</div>" +
-        '<div class="options-pied"><p class="target">' + ico("target") + "<span>" + (p === "CDI" ? "Ton objectif : " : "Ton choix : ") + esc(o[i][0]) + "</span></p>" +
-        (p !== "CDI" ? '<button type="button" class="link-btn link-btn--dark" data-retour-periode="' + p + '">Cette période ne se passe pas comme prévu ?</button>' : "") + "</div>";
+        '<div class="periode__actions">' +
+        (signable ? '<button type="button" class="btn btn--sm" data-stage-open>J\'ai signé ce stage</button>' : "") +
+        (maintenant ? '<button type="button" class="btn btn--sm btn--ghost" data-annee="' + ANNEE_DE[p] + '">Ajouter ce que j\'ai fait</button>' : "") +
+        (p !== "CDI" ? '<button type="button" class="link-btn link-btn--dark" data-retour-periode="' + p + '">Ça ne se passe pas comme prévu ?</button>' : "") + "</div>";
     }
 
     function renderEchelle() {
@@ -2981,25 +3003,31 @@
 
     function renderSavoirs() {
       var sv = savoirs(), ok = sv.filter(function (x) { return x.statut === "maitrise"; }).length, ratio = ok / sv.length;
-      $("#savoirs-contenu").innerHTML = '<h2 id="savoirs-titre">Prêt pour les entretiens ?</h2>' +
-        '<p class="sub">' + ok + (ok > 1 ? " savoir-faire maîtrisés sur " : " savoir-faire maîtrisé sur ") + sv.length + " · " + (ratio >= 0.8 ? "prêt pour les entretiens" : (ratio >= 0.4 ? "presque prêt" : "à préparer en priorité")) + "</p>" +
-        '<div class="progress" role="progressbar" aria-label="Savoir-faire maîtrisés" aria-valuemin="0" aria-valuemax="' + sv.length + '" aria-valuenow="' + ok + '"><div style="width:' + Math.round(ratio * 100) + '%"></div></div>' +
-        '<ul class="savoirs">' + sv.map(function (x, i) {
-          return '<li><span class="savoirs__nom">' + esc(x.titre) + '</span><span class="savoirs__choix" role="group" aria-label="' + esc(x.titre) + '">' + STATUTS_SAVOIR.map(function (s) {
-            return '<button type="button" class="savoir-btn" data-savoir="' + i + '" data-statut="' + s[0] + '" aria-pressed="' + (x.statut === s[0]) + '">' + s[1] + "</button>";
-          }).join("") + "</span></li>";
-        }).join("") + "</ul>";
+      var nbMetier = Math.max(0, sv.length - SAVOIRS_COMMUNS.length), C = 150.8, d = Math.round(ratio * C * 10) / 10;
+      function pastille(x, i) {
+        var k = Math.max(0, STATUTS_SAVOIR.map(function (s) { return s[0]; }).indexOf(x.statut)), lib = STATUTS_SAVOIR[k][1];
+        return '<button type="button" class="savoir-btn pastille pastille--' + x.statut + '" data-savoir="' + i + '" aria-label="' + esc(x.titre + " : " + lib.toLowerCase() + ". Touche pour changer.") + '">' +
+          '<span class="savoirs__nom">' + esc(x.titre) + '</span><span class="pastille__etat">' + esc(lib) + "</span></button>";
+      }
+      $("#savoirs-contenu").innerHTML = '<div class="entretiens__tete">' +
+        '<svg class="anneau anneau--petit" width="60" height="60" viewBox="0 0 60 60" role="img" aria-label="' + ok + " savoir-faire maîtrisés sur " + sv.length + '">' +
+        '<circle cx="30" cy="30" r="24" class="anneau__fond"></circle><circle cx="30" cy="30" r="24" class="anneau__val" stroke-dasharray="' + d + " " + C + '" transform="rotate(-90 30 30)"></circle>' +
+        '<text x="30" y="35" text-anchor="middle" class="anneau__score">' + ok + "/" + sv.length + "</text></svg>" +
+        '<div><h2 id="savoirs-titre">Prêt pour les entretiens ?</h2><p class="sub">' + ok + (ok > 1 ? " savoir-faire maîtrisés sur " : " savoir-faire maîtrisé sur ") + sv.length + " · " +
+        (ratio >= 0.8 ? "prêt pour les entretiens" : (ratio >= 0.4 ? "presque prêt" : "à préparer en priorité")) + "</p></div></div>" +
+        (nbMetier ? '<p class="eyebrow">Techniques du métier</p><div class="pastilles">' + sv.slice(0, nbMetier).map(pastille).join("") + "</div>" : "") +
+        '<p class="eyebrow">Pour tous les métiers</p><div class="pastilles">' + sv.slice(nbMetier).map(function (x, j) { return pastille(x, j + nbMetier); }).join("") + "</div>" +
+        '<p class="help">Touche une pastille pour changer son état : à travailler, en cours, maîtrisé.</p>';
     }
 
+    /* Dates clés : seulement quand elles existent, dans la période qui arrive */
     function renderDates() {
-      var t = M();
-      if (t.theorique || !t.dates || !t.dates.length || st.annee !== "M1") {
-        $("#dates").innerHTML = '<p class="sub">Les dates clés de recrutement ' + (t.theorique ? "de ce métier" : "pour ton année") + " arriveront avec la version complète du parcours.</p>";
-        return;
-      }
-      $("#dates").innerHTML = t.dates.map(function (d) {
+      var t = M(), box = $("#dates");
+      if (t.theorique || !t.dates || !t.dates.length || st.annee !== "M1" || st.sel !== planifiables()[0]) { box.innerHTML = ""; box.hidden = true; return; }
+      box.hidden = false;
+      box.innerHTML = '<p class="eyebrow">Dates clés</p><div class="dates">' + t.dates.map(function (d) {
         return '<div class="date"><span class="date__day"><b>' + esc(d[0]) + "</b><small>" + esc(d[1]) + "</small></span><span><strong>" + esc(d[2]) + '</strong><span class="muted">' + esc(d[3]) + "</span></span></div>";
-      }).join("");
+      }).join("") + "</div>";
     }
 
     function renderAll() {
@@ -3135,8 +3163,7 @@
       var b = e.target.closest("[data-periode]");
       if (b) {
         st.sel = b.getAttribute("data-periode");
-        renderAnnees(); renderOptions();
-        if (window.innerWidth < 1024) $("#options").scrollIntoView({ behavior: "smooth", block: "start" });
+        renderAnnees(); renderOptions(); renderDates();
         return;
       }
       var y = e.target.closest("[data-annee]");
@@ -3149,6 +3176,9 @@
     $("#options").addEventListener("click", function (e) {
       var b = e.target.closest("[data-choix]");
       if (b) { setChoix(st.sel, Number(b.getAttribute("data-choix"))); renderAnnees(); renderOptions(); renderActions(); return; }
+      if (e.target.closest("[data-stage-open]")) { stageOuvert = true; renderStage(); $("#stage").scrollIntoView({ behavior: "smooth", block: "nearest" }); return; }
+      var y = e.target.closest("[data-annee]");
+      if (y) { resumeAnnee(y.getAttribute("data-annee")); return; }
       var r = e.target.closest("[data-retour-periode]");
       if (r) ouvrirRetour(r.getAttribute("data-retour-periode"));
     });
@@ -3156,6 +3186,7 @@
       if (e.target.closest("#voir-objectifs")) { st.toutes = !st.toutes; renderActions(); return; }
       var b = e.target.closest("[data-action-faite]");
       if (!b) return;
+      b.checked = false; /* la case se coche pour de bon quand l'action entre dans l'historique */
       var x = st.recos[Number(b.getAttribute("data-action-faite"))];
       if (!x) return;
       if (x.cat === "savoir") {
@@ -3179,9 +3210,22 @@
       var b = e.target.closest("[data-savoir]");
       if (!b) return;
       var sv = savoirs()[Number(b.getAttribute("data-savoir"))];
-      if (!sv || sv.statut === b.getAttribute("data-statut")) return;
-      var ok = await enregistrerElement({ categorie: "savoir", titre: sv.titre, statut: b.getAttribute("data-statut"), periode: null }, sv.id);
+      if (!sv) return;
+      var ids = STATUTS_SAVOIR.map(function (s) { return s[0]; }), suivant = ids[(Math.max(0, ids.indexOf(sv.statut)) + 1) % ids.length];
+      var ok = await enregistrerElement({ categorie: "savoir", titre: sv.titre, statut: suivant, periode: null }, sv.id);
       if (ok) renderAll();
+    });
+
+    /* Onglets sur téléphone : Maintenant, Mon plan, Entretiens (sur ordinateur, tout est visible) */
+    $("#onglets").addEventListener("click", function (e) {
+      var b = e.target.closest("[data-onglet-btn]");
+      if (!b) return;
+      var k = b.getAttribute("data-onglet-btn");
+      $("#parcours-complet").setAttribute("data-onglet", k);
+      $$("[data-onglet-btn]").forEach(function (x) { x.setAttribute("aria-pressed", String(x === b)); });
+      var top = $("#onglets").getBoundingClientRect().top;
+      if (top < 0) $("#onglets").scrollIntoView({ block: "start" });
+      track("parcours_onglet_" + k);
     });
 
     /* Boutons « Signaler une erreur » sur chaque bloc (phase de test) */
@@ -3244,6 +3288,7 @@
     }
     function renderStage() {
       var s = stageInfo();
+      box.hidden = false;
       if (s && !stageOuvert) {
         var date = new Date(s.debut + "T12:00:00").toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" });
         var actif = session && pr.zone_type === "stage";
@@ -3257,11 +3302,7 @@
           '<button type="button" class="link-btn" data-stage-modifier>Modifier mon stage</button>';
         return;
       }
-      if (!stageOuvert) {
-        box.innerHTML = "<h2>Stage signé ?</h2><p>Ajoute-le : Hive peut chercher ton logement près du stage, aux bonnes dates.</p>" +
-          '<button type="button" class="btn btn--light" data-stage-open aria-expanded="false">Ajouter mon stage</button>';
-        return;
-      }
+      if (!stageOuvert) { box.innerHTML = ""; box.hidden = true; return; }
       var e0 = s || {};
       box.innerHTML = "<h2>Ton stage signé</h2>" +
         '<form id="stage-form" novalidate>' +
@@ -3348,7 +3389,7 @@
       }, 1200);
     }
     if (session) {
-      $(".maintenant__tete").insertAdjacentHTML("afterend", '<label class="rappel-toggle"><input type="checkbox" data-rappel' + (pr.rappel_hebdo ? " checked" : "") + "><span>Rappel par mail chaque lundi : ce qu'il me reste à faire ce semestre</span></label>");
+      $(".semaine__pied").insertAdjacentHTML("beforeend", '<label class="rappel-toggle"><input type="checkbox" data-rappel' + (pr.rappel_hebdo ? " checked" : "") + "><span>Rappel par mail chaque lundi : ce qu'il me reste à faire ce semestre</span></label>");
       $("[data-rappel]").addEventListener("change", async function (e) {
         var on = e.target.checked;
         var u = await c.from("profils").update({ rappel_hebdo: on }).eq("id", pr.id);
@@ -3414,10 +3455,12 @@
       zone.appendChild(complet);
       complet.setAttribute("inert", "");
       complet.setAttribute("aria-hidden", "true");
+      complet.removeAttribute("data-onglet");
+      $("#onglets").hidden = true;
       zone.insertAdjacentHTML("beforeend", '<section class="glass card flou-cta" aria-labelledby="flou-titre">' +
         '<div class="eyebrow">Ton parcours complet</div><h2 id="flou-titre">La suite est réservée aux étudiants inscrits gratuitement</h2>' +
         '<ul class="flou-cta__liste">' + [
-          "Les 3 actions qui comptent maintenant, recalculées au fil de ton année",
+          "Cette semaine : les actions qui comptent, recalculées au fil de ton année",
           "Tes stages année par année, avec trois options : ambitieuse, cible, sécurité",
           "Les savoir-faire, formations et certificats utiles pour ce poste",
           "Ton historique, les dates clés et un rappel par mail chaque lundi"
@@ -3443,6 +3486,8 @@
       zone.appendChild(complet);
       complet.setAttribute("inert", "");
       complet.setAttribute("aria-hidden", "true");
+      complet.removeAttribute("data-onglet");
+      $("#onglets").hidden = true;
       zone.insertAdjacentHTML("beforeend", '<section class="glass card flou-cta" aria-labelledby="flou-titre">' +
         '<div class="eyebrow">Ton parcours sur mesure</div><h2 id="flou-titre">Il s\'ouvre dès que ton compte est validé</h2>' +
         '<ul class="flou-cta__liste">' + [

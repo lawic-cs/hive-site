@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Outfit:wght@400;500;600&display=swap">
-  <link rel="stylesheet" href="assets/css/hive.css?v=20261201h">
+  <link rel="stylesheet" href="assets/css/hive.css?v=20261201i">
 </head>
 <body data-page="parcours">
 <div class="app">
@@ -23,7 +23,6 @@
         </div>
         <div class="page-head__actions">
           <a class="btn btn--ghost" href="explorer.html"><span class="ico" data-icon="search"></span>Explorer le catalogue</a>
-          <button type="button" class="btn" data-traj-open aria-expanded="false" aria-controls="trajectoire">Modifier ma trajectoire</button>
         </div>
       </header>
 
@@ -48,62 +47,68 @@
         </div>
       </section>
 
-      <div id="parcours-complet">
-      <section class="maintenant" id="maintenant" data-zone="Les 3 actions qui comptent maintenant" aria-labelledby="actions-titre">
-        <div class="maintenant__tete">
-          <div>
-            <div class="eyebrow">Tes prochaines étapes</div>
-            <h2 id="actions-titre">Les 3 actions qui comptent maintenant</h2>
+      <div id="parcours-complet" data-onglet="maintenant">
+      <section class="objectif-bandeau" id="objectif" data-zone="Objectif et avis Hive" aria-labelledby="metier">
+        <div class="objectif-bandeau__texte">
+          <div class="eyebrow">Objectif · premier emploi</div>
+          <div class="objectif-bandeau__titre">
+            <span class="goal__title" id="metier"></span>
+            <button type="button" class="link-btn objectif-bandeau__modifier" data-traj-open aria-expanded="false" aria-controls="trajectoire">Modifier</button>
           </div>
-          <span class="maintenant__charge" id="charge"></span>
         </div>
+        <div class="objectif-bandeau__avis" id="jauge"></div>
+      </section>
+
+      <nav class="onglets" id="onglets" aria-label="Parties de mon parcours">
+        <button type="button" data-onglet-btn="maintenant" aria-pressed="true">Maintenant</button>
+        <button type="button" data-onglet-btn="plan" aria-pressed="false">Mon plan</button>
+        <button type="button" data-onglet-btn="entretiens" aria-pressed="false">Entretiens</button>
+      </nav>
+
+      <section class="glass card semaine" id="maintenant" data-tab="maintenant" data-zone="Cette semaine" aria-labelledby="actions-titre">
+        <div class="semaine__tete">
+          <h2 id="actions-titre">Cette semaine</h2>
+          <span class="semaine__charge" id="charge"></span>
+        </div>
+        <div class="semaine__prog"><span id="semaine-texte"></span><div class="progress"><div id="semaine-barre"></div></div></div>
         <div class="actions" id="actions" aria-live="polite"></div>
         <div class="actions actions--toutes" id="objectifs" hidden></div>
-        <button type="button" class="btn btn--light btn--sm objectifs-btn" id="voir-objectifs" aria-expanded="false" aria-controls="objectifs">Voir toutes les recommandations</button>
-      </section>
-
-      <section class="goal glass" data-zone="Objectif et avis Hive" aria-labelledby="metier">
-        <div class="goal__top">
-          <div>
-            <div class="eyebrow">Objectif · premier emploi</div>
-            <div class="goal__title" id="metier"></div>
-            <p class="sub" id="detail"></p>
-          </div>
-          <div class="stats" id="stats"></div>
+        <div class="semaine__pied">
+          <button type="button" class="link-btn link-btn--dark objectifs-btn" id="voir-objectifs" aria-expanded="false" aria-controls="objectifs">Voir toutes les recommandations</button>
         </div>
-        <div id="jauge"></div>
-        <p class="annees-aide">Clique sur une année faite ou en cours pour voir et compléter ce que tu as fait.</p>
-        <div class="years" id="annees"></div>
       </section>
 
-      <section class="glass card" id="options" data-zone="Options de la période" aria-live="polite"><div id="options-contenu"></div></section>
+      <section class="glass card plan" id="plan" data-tab="plan" data-zone="Mon plan" aria-labelledby="plan-titre">
+        <div class="section-head"><h2 id="plan-titre">Mon plan</h2><span class="muted">Clique sur une période pour l'ouvrir</span></div>
+        <div class="plan__corps">
+          <div class="frise" id="annees"></div>
+          <div class="periode" id="options" aria-live="polite"><div id="options-contenu"></div><div class="periode__dates" id="dates"></div></div>
+          <section class="dark stage-box" id="stage" aria-live="polite" hidden></section>
+        </div>
+      </section>
 
-      <div class="cols">
-        <div class="cols__main">
-          <section class="glass card" data-zone="Échelle d'accès" aria-labelledby="echelle-titre">
-            <div class="section-head"><h2 id="echelle-titre">L'échelle d'accès</h2><span class="muted">Du plus accessible au plus sélectif</span></div>
+      <div class="cols cols--egal">
+        <section class="glass card entretiens" id="savoirs" data-tab="entretiens" data-zone="Savoir-faire pour les entretiens" aria-labelledby="savoirs-titre"><div id="savoirs-contenu"></div></section>
+        <section class="glass card comprendre" id="comprendre" data-tab="entretiens" data-zone="Comprendre mon objectif" aria-labelledby="comprendre-titre">
+          <h2 id="comprendre-titre">Comprendre mon objectif</h2>
+          <details class="repli">
+            <summary id="echelle-titre">L'échelle d'accès</summary>
+            <p class="help">Du plus accessible au plus sélectif.</p>
             <ol class="ladder" id="echelle"></ol>
-          </section>
-        </div>
-
-        <aside class="cols__side">
-          <section class="glass card" id="savoirs" data-zone="Savoir-faire pour les entretiens" aria-labelledby="savoirs-titre"><div id="savoirs-contenu"></div></section>
-
-          <section class="dark" id="stage" aria-live="polite"></section>
-
-          <section class="glass card" data-zone="Prochaines dates" aria-labelledby="dates-titre">
-            <h2 id="dates-titre">Prochaines dates</h2>
-            <div class="dates" id="dates"></div>
-          </section>
-        </aside>
+          </details>
+          <details class="repli">
+            <summary>Pourquoi cet avis ?</summary>
+            <div id="pourquoi"></div>
+          </details>
+        </section>
       </div>
       </div>
     </div>
   </main>
 </div>
 <script src="assets/vendor/supabase.js"></script>
-<script src="assets/js/data.js?v=20261201h"></script>
-<script src="assets/js/carriere.js?v=20261201h"></script>
-<script src="assets/js/app.js?v=20261201h"></script>
+<script src="assets/js/data.js?v=20261201i"></script>
+<script src="assets/js/carriere.js?v=20261201i"></script>
+<script src="assets/js/app.js?v=20261201i"></script>
 </body>
 </html>
