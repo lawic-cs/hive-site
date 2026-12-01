@@ -922,3 +922,4 @@ button.item { width: 100%; text-align: left; cursor: pointer; color: var(--encre
 .flou-cta__liste li { display: flex; gap: 8px; align-items: flex-start; }
 .flou-cta__liste .ico { flex: 0 0 auto; margin-top: 2px; }
 @media (max-width: 719px) { .flou-cta { top: 24px; } .flou-cta .btn { width: 100%; justify-content: center; } }
+.alerte-ligne--info { background: rgba(50, 44, 38, 0.06); border-color: var(--trait); margin-bottom: 12px; }

@@ -420,7 +420,7 @@
     var r = await sb().rpc("logements_apercu");
     var list = r.data || [];
     $("#liste").innerHTML = list.length ? list.map(function (l) {
-      return '<a class="listing glass listing--locked" href="compte.html">' +
+      return '<a class="listing glass listing--locked" href="compte.html?depuis=annonce">' +
         (l.photo ? photoTag(l.photo, l.type + " · " + l.arrondissement, ' width="400" height="150"') : '<img src="' + PHOTO_SECOURS + '" alt="">') +
         '<div class="listing__body">' +
         '<div class="listing__row"><span class="listing__title">' + esc(l.type + " · " + surfaceTxt(l.surface)) + '</span><span class="price">' + euros(l.prix) + "<small> /mois CC</small></span></div>" +
@@ -1554,7 +1554,9 @@
 
     function ecranConnexion(mode) {
       mode = mode || "inscription";
+      var depuisAnnonce = /depuis=annonce/.test(window.location.search);
       root.innerHTML = '<section class="glass card auth">' +
+        (depuisAnnonce && mode === "inscription" ? '<p class="alerte-ligne alerte-ligne--info">' + ico("info") + "<span>Crée ton compte gratuit pour voir l'adresse, toutes les photos et postuler. Hive valide les comptes sous 24 h.</span></p>" : "") +
         '<div class="segmented glass" role="group" aria-label="Compte"><button type="button" data-mode="inscription" aria-pressed="' + (mode === "inscription") + '">Créer mon compte</button>' +
         '<button type="button" data-mode="connexion" aria-pressed="' + (mode === "connexion") + '">Me connecter</button></div>' +
         '<form id="form-auth" class="stack">' +
@@ -2780,7 +2782,7 @@
       var prochain = planifiables()[0];
       $("#stats").innerHTML = '<div class="stat"><b>' + faits + " / 4</b><span>stages faits ou signés</span></div>" +
         '<div class="stat"><b>' + esc(prochain ? PERIODES[prochain].court : "Premier emploi") + "</b><span>prochaine étape</span></div>";
-      $("#jauge").innerHTML = jaugeHtml(avis(), false);
+      $("#jauge").innerHTML = (inconnu && !store.get("parcours.poste", null) ? '<p class="help">Avis calculé sur le parcours M&amp;A de démonstration, pas encore sur ton métier.</p>' : "") + jaugeHtml(avis(), false);
     }
 
     function resumeLigne(e) {
