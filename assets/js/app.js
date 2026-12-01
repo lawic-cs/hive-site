@@ -213,14 +213,22 @@
     CAMPUS_LISTE = liste;
     return liste;
   }
+  /* « KEDGE Business School · Marseille Luminy » → « KEDGE Luminy » ; « Montpellier Business School (MBS) · Paris » → « MBS Paris » */
   function campusCourt(c) {
     if (!c) return "";
     var parts = String(c.nom).split(" · ");
     if (parts.length < 2) return c.nom;
-    var ecole = parts[0].replace(/ (Business School|School of Management|Business School Group)$/i, "");
-    var lieu = parts[1].split(" ").pop();
+    var abr = parts[0].match(/\(([^)]+)\)/);
+    var ecole = abr ? abr[1] : parts[0].replace(/ (Business School|business school|School of Management|School of Business|Business School Group|Education|Grande École)$/i, "");
+    var mots = parts[1].split(" ");
+    var lieu = mots.length > 1 && !/^(La|Le|Les|Sophia|Clermont)$/.test(mots[0]) ? mots[mots.length - 1] : parts[1];
+    ecole = ecole.replace(/^HEC Paris$/, "HEC");
+    if (ecole.toLowerCase().indexOf(lieu.split(/[- ]/)[0].toLowerCase()) !== -1) return ecole;
     return ecole + " " + lieu;
   }
+  /* École d'un campus (texte avant « · ») et rang dans le classement */
+  function ecoleDe(cp) { return String((cp && cp.nom) || "").split(" · ")[0]; }
+  function rangEcole(e) { var i = (CARR.classement || []).indexOf(e); return i < 0 ? 99 : i; }
   function distanceM(a, b) {
     var R = 6371000, r = Math.PI / 180, dl = (b[0] - a[0]) * r, dn = (b[1] - a[1]) * r;
     var h = Math.sin(dl / 2) * Math.sin(dl / 2) + Math.cos(a[0] * r) * Math.cos(b[0] * r) * Math.sin(dn / 2) * Math.sin(dn / 2);
@@ -236,7 +244,8 @@
     var liste = await campusListe();
     var campus = null;
     if (m.profil && m.profil.campus_id) campus = liste.filter(function (x) { return x.id === m.profil.campus_id; })[0] || null;
-    CTX = { m: m, admin: admin, campus: campus, campusVu: campus || liste.filter(function (x) { return x.statut === "validé"; })[0] || D.campusDefaut, liste: liste };
+    var parDefaut = liste.filter(function (x) { return x.id === D.campusDefaut.id; })[0] || liste.filter(function (x) { return x.statut === "validé"; })[0] || D.campusDefaut;
+    CTX = { m: m, admin: admin, campus: campus, campusVu: campus || parDefaut, liste: liste };
     return CTX;
   }
   function initiales(p) { return ((p.prenom || "").charAt(0) + (p.nom || "").charAt(0)).toUpperCase() || (p.email || "?").charAt(0).toUpperCase(); }
@@ -1439,11 +1448,18 @@
       "</div>" + formZone(p, CTX && CTX.campusVu);
   }
   function champCampus(p) {
-    var liste = (CTX && CTX.liste) || [D.campusDefaut];
-    var options = liste.filter(function (x) { return x.statut === "validé" || x.id === p.campus_id; }).map(function (x) {
-      return [x.id, x.nom + (x.statut === "proposé" ? " (en attente de validation)" : "")];
-    }).concat([["autre", "Autre campus…"]]);
-    return '<div class="form-grid">' + champ("Ton campus *", sel("campus_id", options, p.campus_id || "", "Choisir").replace("<select", "<select required")) + "</div>" +
+    var liste = ((CTX && CTX.liste) || [D.campusDefaut]).filter(function (x) { return x.statut === "validé" || x.id === p.campus_id; });
+    var ecoles = [];
+    liste.forEach(function (x) { var e = ecoleDe(x); if (ecoles.indexOf(e) === -1) ecoles.push(e); });
+    ecoles.sort(function (a, b) { return rangEcole(a) - rangEcole(b) || a.localeCompare(b, "fr"); });
+    var opts = '<option value="">Choisir</option>' + ecoles.map(function (e) {
+      var cs = liste.filter(function (x) { return ecoleDe(x) === e; }).sort(function (a, b) { return a.nom.localeCompare(b.nom, "fr"); });
+      return '<optgroup label="' + esc(e) + '">' + cs.map(function (x) {
+        var lib = String(x.nom).split(" · ")[1] || x.nom;
+        return '<option value="' + esc(x.id) + '"' + (x.id === p.campus_id ? " selected" : "") + ">" + esc(lib + (x.statut === "proposé" ? " (en attente de validation)" : "")) + "</option>";
+      }).join("") + "</optgroup>";
+    }).join("") + '<optgroup label="Autre"><option value="autre">Autre campus…</option></optgroup>';
+    return '<div class="form-grid">' + champ("Ton campus *", '<select name="campus_id" required>' + opts + "</select>") + "</div>" +
       '<div class="form-grid" data-campus-autre hidden>' +
       champ("École et campus *", '<input name="campus_nom" maxlength="120" placeholder="Ex. ESSEC · Cergy">') +
       champ("Ville ou adresse du campus *", '<input name="campus_lieu" maxlength="200" placeholder="Ex. 3 avenue Bernard Hirsch, Cergy">') +
@@ -1686,6 +1702,37 @@
         piedCompte();
       brancherFormulaire(m, null, etape);
     }
+    /* Inscription : chaque étape garde en mémoire ce que l'élève a saisi (retour arrière, rechargement), jusqu'à son enregistrement */
+    var CLE_BROUILLON = "hive.inscription.brouillon";
+    function brouillons() { try { return JSON.parse(sessionStorage.getItem(CLE_BROUILLON) || "{}"); } catch (e) { return {}; } }
+    function garderBrouillon(etape, valeurs) {
+      try { var b = brouillons(); if (valeurs) b[etape] = valeurs; else delete b[etape]; sessionStorage.setItem(CLE_BROUILLON, JSON.stringify(b)); } catch (e) { /* navigation privée */ }
+    }
+    function lireChamps(f) {
+      var o = {};
+      $$("input, select, textarea", f).forEach(function (el) {
+        if (!el.name || el.type === "submit" || el.type === "button" || el.type === "password") return;
+        if (el.type === "radio") { if (el.checked) o[el.name] = el.value; }
+        else if (el.type === "checkbox") { o[el.name] = o[el.name] || []; if (el.checked) o[el.name].push(el.value); }
+        else o[el.name] = el.value;
+      });
+      return o;
+    }
+    function remplirChamps(f, o) {
+      var dependants = ["motif", "statut_recherche", "campus_id", "garantie", "domaine", "zone_type", "premiere_location"];
+      function passe(declencher) {
+        Object.keys(o || {}).forEach(function (k) {
+          $$('[name="' + k + '"]', f).forEach(function (el) {
+            if (el.type === "radio") el.checked = el.value === o[k];
+            else if (el.type === "checkbox") el.checked = (o[k] || []).indexOf(el.value) !== -1;
+            else if (o[k] != null) el.value = o[k];
+            if (declencher && dependants.indexOf(k) !== -1 && (el.type !== "radio" || el.checked)) el.dispatchEvent(new Event("change", { bubbles: true }));
+          });
+        });
+      }
+      passe(true);
+      passe(false);
+    }
     function brancherFormulaire(m, apres, etapeVue) {
       var f = $("#form-etape"), etape = etapeVue || m.profil.etape;
       var am = f.querySelector("[data-ameliorations]");
@@ -1711,9 +1758,17 @@
           if (jf) jf.innerHTML = f.domaine && f.domaine.value !== "autre" && f.metier_vise ? jaugeForm(f.metier_vise.value, f.annee_actuelle.value) : "";
         }
       });
+      if (!apres) {
+        var b0 = brouillons()[etape];
+        if (b0) remplirChamps(f, b0);
+        f.addEventListener("input", function () { garderBrouillon(etape, lireChamps(f)); });
+        f.addEventListener("change", function () { garderBrouillon(etape, lireChamps(f)); });
+      }
       var r = f.querySelector("[data-retour]");
       if (r) r.addEventListener("click", async function () {
         var prev = etapePrecedente(m.profil, etape);
+        garderBrouillon(etape, lireChamps(f));
+        if (prev === "bienvenue") garderBrouillon("bienvenue", Object.assign({}, brouillons().bienvenue || {}, { motif: m.profil.motif }));
         await c.from("profils").update(prev === "bienvenue" ? { motif: null, etape: "criteres" } : { etape: prev }).eq("id", m.profil.id);
         afficher();
       });
@@ -1746,6 +1801,7 @@
         var u = await c.from("profils").update(data).eq("id", m.profil.id);
         btn.disabled = false;
         if (u.error) { $("#etape-erreur").textContent = "L'enregistrement n'a pas marché. Vérifie tes réponses et réessaie."; return; }
+        if (!apres) garderBrouillon(cible, null);
         track(apres ? "profil_modifie" : (data.etape === "en attente" ? "inscription_envoyee" : cible + "_ok"));
         if (apres) toast("C'est enregistré.");
         afficher();

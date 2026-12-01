@@ -18,7 +18,7 @@ window.HIVE_DATA.carriere = {
     top5: ["EDHEC", "emlyon", "EM Lyon", "Dauphine"],
     top10: ["SKEMA", "NEOMA", "Audencia", "Grenoble EM", "GEM", "Grenoble Ecole de Management", "TBS", "Toulouse Business School", "KEDGE"],
     top15: ["IESEG", "Rennes School of Business", "Rennes SB", "Montpellier Business School", "MBS", "ICN"],
-    top20: ["EM Strasbourg", "IMT-BS", "IMT Business School", "ESSCA", "BSB", "Burgundy School of Business", "Excelia", "Université", "IAE"]
+    top20: ["EM Strasbourg", "IMT-BS", "IMT Business School", "ESSCA", "BSB", "Burgundy School of Business", "Excelia", "Clermont School of Business", "Clermont SB", "INSEEC", "Université", "IAE"]
   },
   /* École absente de la liste : calcul prudent */
   groupeDefaut: "top20",
@@ -26,7 +26,14 @@ window.HIVE_DATA.carriere = {
   /* Écoles proposées dans l'aperçu (visiteur), rangées par groupe ; le groupe se déduit de la liste ci-dessus.
      Universités (règle du 01/12) : Paris Dauphine compte dans le Top 5, les autres universités et les IAE dans le Top 20. */
   universites: ["Université Paris Dauphine-PSL", "Autre université ou IAE"],
-  ecolesListe: ["Audencia", "Burgundy School of Business", "EDHEC", "emlyon", "EM Strasbourg", "ESCP", "ESSCA", "ESSEC", "Excelia", "Grenoble EM", "HEC", "ICN", "IESEG", "IMT Business School", "KEDGE", "Montpellier Business School", "NEOMA", "Rennes School of Business", "SKEMA", "TBS"],
+  ecolesListe: ["Audencia", "Burgundy School of Business", "EDHEC", "emlyon", "EM Strasbourg", "ESCP", "ESSCA", "ESSEC", "Excelia", "Grenoble EM", "HEC", "ICN", "IESEG", "IMT Business School", "KEDGE", "Montpellier Business School", "NEOMA", "Rennes School of Business", "SKEMA", "TBS", "Clermont School of Business", "INSEEC"],
+
+  /* Classement des 20 écoles (SIGEM 2026, 01/12) : ordre des écoles dans la liste des campus.
+     Le nom de chaque campus commence par l'un de ces noms, suivi de « · » et du campus. */
+  classement: ["HEC Paris", "ESSEC Business School", "ESCP Business School", "EDHEC Business School", "emlyon business school", "SKEMA Business School",
+    "NEOMA Business School", "Audencia", "Grenoble École de Management (GEM)", "KEDGE Business School", "TBS Education", "Institut Mines-Télécom Business School (IMT-BS)",
+    "Rennes School of Business (Rennes SB)", "Montpellier Business School (MBS)", "Burgundy School of Business (BSB)", "Excelia Business School",
+    "EM Strasbourg Business School", "ICN Business School", "Clermont School of Business (Clermont SB)", "INSEEC Grande École"],
 
   /* Statut de chaque parcours, affiché à l'élève et dans l'Espace Hive.
      Par défaut : « complet » pour la famille fonctionnelle (M&A), « theorique » pour les autres.
