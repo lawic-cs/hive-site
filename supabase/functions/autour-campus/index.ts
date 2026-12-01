@@ -25,7 +25,7 @@ async function overpass(q: string) {
           body: methode === "POST" ? "data=" + encodeURIComponent(q) : undefined,
           headers: {
             "Accept": "application/json, text/plain, */*",
-            "User-Agent": "HiveSite/1.0 (+https://lawic-cs.github.io/hive-site/)",
+            "User-Agent": "HiveSite/1.0 (+https://hive-student.fr/)",
             ...(methode === "POST" ? { "Content-Type": "application/x-www-form-urlencoded" } : {}),
           },
           signal: AbortSignal.timeout(30000),

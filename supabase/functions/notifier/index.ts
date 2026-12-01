@@ -5,7 +5,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 
 const DESTINATAIRE = "loic.mellifere@outlook.fr";
 const EXPEDITEUR = { name: "Hive", email: "loic.mellifere@outlook.fr" };
-const SITE = "https://lawic-cs.github.io/hive-site/";
+const SITE = "https://hive-student.fr/";
 const ADMIN = SITE + "admin.html";
 /* Postes de la base théorique (assets/js/carriere.js, 30/11) : M&A = parcours complet, les autres = parcours théorique.
    Un métier hors de ces listes (saisi dans « Autre ») = parcours à créer. À régénérer si carriere.js change. */
