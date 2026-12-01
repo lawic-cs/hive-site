@@ -186,6 +186,9 @@ window.HIVE_DATA = {
     { id: "stage-tr", exemple: true, metier: "trading", type: "Stages", format: "Sur place", gratuit: true, max100: true, rencontres: true, icone: "cal", genre: "Stage · césure P1", titre: "Assistant trader", meta: "Banque de financement et d'investissement · Paris · 6 mois", tags: [["Correspond à ta césure P1", true]] }
   ],
 
+  /* Identifiant Partenaire Amazon (liens de recherche vers les livres conseillés) */
+  amazonTag: "hivepartnersh-21",
+
   /* Thèmes du catalogue → familles et postes de carriere.js qui les voient */
   themesCatalogue: {
     ma: { familles: ["ma"] },

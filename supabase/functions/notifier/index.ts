@@ -30,7 +30,7 @@ function dateFr(d?: string | null) { return d ? new Date(d.length === 10 ? d + "
 function heureFr(d?: string | null) { return d ? new Date(d).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Paris" }) : ""; }
 function nom(p: any) { return ((p?.prenom || "") + " " + (p?.nom || "")).trim() || p?.email || "Étudiant"; }
 const MOTIF: Record<string, string> = { logement: "Logement", parcours: "Parcours", "les deux": "Logement et parcours" };
-const SOURCE: Record<string, string> = { proprietaire: "un propriétaire", agence: "une agence", eleve: "un étudiant qui part" };
+const SOURCE: Record<string, string> = { proprietaire: "un propriétaire", agence: "une agence", eleve: "un étudiant qui part", contact: "un propriétaire ou une agence" };
 
 function lignes(l: [string, string | null | undefined, boolean?][]) {
   return '<table style="border-collapse:collapse;width:100%;font-size:14px">' + l.filter((x) => x[1]).map((x) =>
