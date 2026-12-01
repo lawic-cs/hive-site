@@ -209,7 +209,6 @@
         if (!r.error && r.data) liste = r.data;
       } catch (e) { /* repli plus bas */ }
     }
-    if (!liste.some(function (x) { return x.statut === "validé"; })) liste = [D.campusDefaut].concat(liste);
     CAMPUS_LISTE = liste;
     return liste;
   }
@@ -225,6 +224,24 @@
     ecole = ecole.replace(/^HEC Paris$/, "HEC");
     if (ecole.toLowerCase().indexOf(lieu.split(/[- ]/)[0].toLowerCase()) !== -1) return ecole;
     return ecole + " " + lieu;
+  }
+  /* Ville d'un campus, tirée de son adresse (« …, 13009 Marseille » → « Marseille ») */
+  function villeDe(cp) {
+    var l = String((cp && cp.lieu) || "").replace(/\s*\([^)]*\)\s*$/, "").trim();
+    var m = l.match(/\b\d{5}\s+([^,]+)\s*$/) || l.match(/\b\d{5}\s+([^,]+)/);
+    if (m) return m[1].trim();
+    var parts = l.split(",").map(function (x) { return x.trim(); }).filter(Boolean);
+    return parts.length ? parts[parts.length - 1] : "";
+  }
+  /* Nom court de l'école (« KEDGE Business School » → « KEDGE », « Grenoble École de Management (GEM) » → « GEM ») */
+  function ecoleCourte(cp) {
+    var e = String((cp && cp.nom) || "").split(" · ")[0], abr = e.match(/\(([^)]+)\)/);
+    return abr ? abr[1] : e.replace(/ (Business School|business school|School of Management|School of Business|Education|Grande École)$/i, "").replace(/^HEC Paris$/, "HEC");
+  }
+  /* Textes d'exemple : {ecole}, {campus} et {ville} prennent l'école, le campus et la ville de l'élève */
+  function perso(t) {
+    var cp = CTX && CTX.campus, v = cp ? villeDe(cp) : "";
+    return String(t == null ? "" : t).replace(/\{ecole\}/g, cp ? ecoleCourte(cp) : "ton école").replace(/\{campus\}/g, cp ? campusCourt(cp) : "ton campus").replace(/\{ville\}/g, v || "ta ville");
   }
   /* École d'un campus (texte avant « · ») et rang dans le classement */
   function ecoleDe(cp) { return String((cp && cp.nom) || "").split(" · ")[0]; }
@@ -244,8 +261,8 @@
     var liste = await campusListe();
     var campus = null;
     if (m.profil && m.profil.campus_id) campus = liste.filter(function (x) { return x.id === m.profil.campus_id; })[0] || null;
-    var parDefaut = liste.filter(function (x) { return x.id === D.campusDefaut.id; })[0] || liste.filter(function (x) { return x.statut === "validé"; })[0] || D.campusDefaut;
-    CTX = { m: m, admin: admin, campus: campus, campusVu: campus || parDefaut, liste: liste };
+    /* Le campus choisi par l'élève à l'inscription ; aucun campus par défaut (visiteur ou profil sans campus) */
+    CTX = { m: m, admin: admin, campus: campus, campusVu: campus, liste: liste };
     return CTX;
   }
   function initiales(p) { return ((p.prenom || "").charAt(0) + (p.nom || "").charAt(0)).toUpperCase() || (p.email || "?").charAt(0).toUpperCase(); }
@@ -318,7 +335,6 @@
   /* ---------- Logements ---------- */
   var PHOTO_SECOURS = "assets/img/studio.png";
   var VISITES = false; // bouton « Demander une visite » masqué pour l'instant (décision du 30/11)
-  var CAMPUS = [43.23123, 5.44410];
   var AUTOUR = { bibliotheque: ["book", "Bibliothèque"], sport: ["spark", "Salle de sport"], alimentaire: ["cart", "Supermarché"], gare: ["bus", "Gare TGV"] };
   function photoTag(src, alt, extra) {
     return '<img src="' + esc(src) + '" alt="' + esc(alt) + '" loading="lazy" referrerpolicy="no-referrer"' + (extra || "") +
@@ -413,7 +429,47 @@
     $("#liste").innerHTML = '<div class="liste-floue"><div class="liste-floue__cartes" aria-hidden="true" inert>' + cartes.join("") + "</div>" + messageConnexionLogements() + "</div>";
     $("#nb-logements").textContent = "Annonces réservées aux comptes Hive";
   }
-  /* Encart « Autour du campus » : infos utiles du campus de l'élève (ou du campus par défaut) */
+  /* « Autour du campus » calculé depuis OpenStreetMap (Overpass), dans le navigateur de l'équipe à la validation d'un campus */
+  async function autourOSM(lat, lon) {
+    var a = "(around:", q = "[out:json][timeout:25];(" +
+      "node" + a + "900," + lat + "," + lon + ")[highway=bus_stop];node" + a + "900," + lat + "," + lon + ")[railway=tram_stop];" +
+      "node" + a + "1300," + lat + "," + lon + ")[station=subway];node" + a + "1300," + lat + "," + lon + ')[railway~"^(station|halt)$"];' +
+      "nwr" + a + "2000," + lat + "," + lon + ")[amenity=library];nwr" + a + "600," + lat + "," + lon + ')[amenity~"^(cafe|fast_food|restaurant)$"];' +
+      "nwr" + a + "2500," + lat + "," + lon + ")[shop=laundry];nwr" + a + "2000," + lat + "," + lon + ')[shop~"^(supermarket|convenience)$"];' +
+      "nwr" + a + "2000," + lat + "," + lon + ")[amenity=pharmacy];);out center tags;";
+    var r = await fetch("https://overpass-api.de/api/interpreter", { method: "POST", body: "data=" + encodeURIComponent(q), headers: { "Content-Type": "application/x-www-form-urlencoded" } });
+    if (!r.ok) throw new Error("Overpass " + r.status);
+    var j = await r.json();
+    function d(e) { var la = e.lat != null ? e.lat : (e.center ? e.center.lat : lat), lo = e.lon != null ? e.lon : (e.center ? e.center.lon : lon); return distanceM([lat, lon], [la, lo]); }
+    function m(x) { return x >= 1000 ? String(Math.round(x / 100) / 10).replace(".", ",") + " km" : Math.max(10, Math.round(x / 10) * 10) + " m"; }
+    var els = (j.elements || []).map(function (e) { return { d: d(e), t: e.tags || {} }; }).sort(function (x, y) { return x.d - y.d; });
+    function f(p) { return els.filter(p); }
+    function nom(e) { return e.t.name ? "« " + e.t.name + " » " : ""; }
+    var out = [], tr = [];
+    var metro = f(function (e) { return e.t.station === "subway"; }), tram = f(function (e) { return e.t.railway === "tram_stop"; });
+    var gare = f(function (e) { return /^(station|halt)$/.test(e.t.railway || "") && e.t.station !== "subway" && e.t.subway !== "yes" && e.t.station !== "light_rail"; });
+    var bus = f(function (e) { return e.t.highway === "bus_stop"; });
+    if (metro[0]) tr.push("métro " + nom(metro[0]) + "à " + m(metro[0].d));
+    if (tram[0]) tr.push("tram " + nom(tram[0]) + "à " + m(tram[0].d));
+    if (gare[0]) tr.push("gare " + nom(gare[0]) + "à " + m(gare[0].d));
+    if (bus[0]) {
+      var arrets = bus.filter(function (b) { return b.t.name; }).map(function (b) { return b.t.name; }).filter(function (x, i, l) { return l.indexOf(x) === i; });
+      tr.push("bus : arrêt " + nom(bus[0]) + "à " + m(bus[0].d) + (arrets.length > 1 ? " (" + arrets.length + " arrêts à moins de 900 m)" : ""));
+    }
+    if (tr.length) { var t0 = tr.join(" · "); out.push({ icone: "bus", titre: "Transports", texte: t0.charAt(0).toUpperCase() + t0.slice(1) }); }
+    var bib = f(function (e) { return e.t.amenity === "library"; });
+    if (bib[0]) out.push({ icone: "book", titre: "Bibliothèque", texte: (bib[0].t.name || "Une bibliothèque") + " à " + m(bib[0].d) });
+    var resto = f(function (e) { return /^(cafe|fast_food|restaurant)$/.test(e.t.amenity || ""); });
+    if (resto.length) { var pr = resto.filter(function (e) { return e.t.name; })[0]; out.push({ icone: "food", titre: "Se restaurer", texte: resto.length + (resto.length > 1 ? " cafés et restaurants" : " café ou restaurant") + " à moins de 600 m" + (pr ? ", le plus proche : " + pr.t.name + " à " + m(pr.d) : "") }); }
+    var lav = f(function (e) { return e.t.shop === "laundry"; });
+    if (lav[0]) out.push({ icone: "wash", titre: "Laverie", texte: (lav[0].t.name ? lav[0].t.name + " à " : "À ") + m(lav[0].d) + (lav[0].t.name ? "" : " du campus") });
+    var co = f(function (e) { return /^(supermarket|convenience)$/.test(e.t.shop || "") && !!e.t.name; });
+    if (co[0]) { var c2 = co.filter(function (x) { return x.t.name !== co[0].t.name; })[0]; out.push({ icone: "cart", titre: "Courses", texte: co[0].t.name + " à " + m(co[0].d) + (c2 ? ", " + c2.t.name + " à " + m(c2.d) : "") }); }
+    var ph = f(function (e) { return e.t.amenity === "pharmacy"; });
+    if (ph[0]) out.push({ icone: "cross", titre: "Santé", texte: "Pharmacie la plus proche à " + m(ph[0].d) + (ph.length > 1 ? ", " + ph.length + " pharmacies à moins de 2 km" : "") });
+    return out;
+  }
+  /* Encart « Autour du campus » : infos utiles du campus de l'élève */
   function autourCampus(cp) {
     var box = $("#autour-campus");
     if (!box) return;
@@ -462,8 +518,8 @@
         '<span class="listing__locked">' + ico("lock") + "Adresse et autres photos après validation</span>" +
         '<span class="when">' + ico("cal") + esc(dispoTxt(l)) + "</span>" +
         tags([[meubleTxt(l.meuble), false], ["Toutes charges comprises", false]]) + "</div></a>";
-    }).join("") : '<p class="empty glass">Les annonces arrivent bientôt.</p>';
-    $("#nb-logements").textContent = "Aperçu : " + list.length + " annonces";
+    }).join("") : '<p class="empty glass">Pas encore d\'annonce près de ' + esc(CTX && CTX.campus ? campusCourt(CTX.campus) : "ton campus") + " : Hive cherche pour toi et te prévient dès qu'un logement correspond.</p>";
+    $("#nb-logements").textContent = "Aperçu : " + list.length + (list.length > 1 ? " annonces" : " annonce");
   }
 
   /* Comptes validés : toutes les annonces, propositions, carte */
@@ -496,6 +552,8 @@
     function calculerCompat() { zone = zoneRecherche(p, cp); all.forEach(function (l) { C[l.id] = compat(l, p, zone); }); }
     calculerCompat();
     function dansZone(l) { return !zone || C[l.id].km == null || C[l.id].km <= zone.rayon * 1000; }
+    /* Au-delà de 60 km de la zone, une annonce n'est pas montrée du tout (autre ville) */
+    function dansRegion(l) { return !zone || C[l.id].km == null || C[l.id].km <= LOIN_MAX_KM * 1000; }
 
     /* Zone de recherche : bandeau, modification et carte */
     if (!$("#zone-barre")) $(".toolbar").insertAdjacentHTML("beforebegin", '<section class="zone-barre glass" id="zone-barre" aria-live="polite"></section>');
@@ -588,7 +646,7 @@
     }
     var map = null, layer = null;
     function render() {
-      var visible = all.filter(matches);
+      var visible = all.filter(matches).filter(dansRegion);
       ["dispo", "bientot"].forEach(function (s) {
         $('[data-count="' + s + '"]').textContent = visible.filter(function (l) { return (s === "bientot") === bientot(l) && (state.loin || dansZone(l)); }).length;
       });
@@ -602,7 +660,7 @@
         : loin.length + (loin.length > 1 ? " autres logements, plus loin" : " autre logement, plus loin") + " que " + zone.rayon + " km. <button type=\"button\" class=\"link-btn link-btn--dark\" data-loin>Les afficher</button>") + "</p>" : "";
       $("#liste").innerHTML = (list.length ? list.map(card).join("") : (filtre
         ? '<p class="empty glass">Aucun logement ne correspond. <button type="button" class="btn btn--ghost" data-reset>Tout afficher</button></p>'
-        : '<p class="empty glass">' + (state.tab === "bientot" ? "Aucun logement ne se libère bientôt dans ta zone pour l'instant." : "Aucun logement disponible dans ta zone pour l'instant." + (zone && zone.type !== "campus" ? " Hive cherche pour toi et te prévient dès qu'un logement correspond." : "")) + "</p>")) + plusLoin;
+        : '<p class="empty glass">' + (state.tab === "bientot" ? "Aucun logement ne se libère bientôt dans ta zone pour l'instant." : "Aucun logement disponible dans ta zone pour l'instant." + (zone ? " Hive cherche autour de " + esc(zone.court) + " et te prévient dès qu'un logement correspond." : "")) + "</p>")) + plusLoin;
       if (window.L) {
         var pts = list.filter(function (l) { return l.lat && l.lon; }).map(function (l) {
           return { lat: l.lat, lon: l.lon, label: euros(l.prix), title: l.titre, href: "logement.html?id=" + l.id };
@@ -830,7 +888,7 @@
   }
 
   /* Zone de recherche de logement : le campus par défaut, le lieu de stage, ou un autre endroit ; avec une distance maximale */
-  var RAYONS = [3, 5, 8, 12, 15, 20, 30], RAYON_DEFAUT = 12;
+  var RAYONS = [3, 5, 8, 12, 15, 20, 30], RAYON_DEFAUT = 12, LOIN_MAX_KM = 60;
   function zoneRecherche(p, cp) {
     var r = (p && p.zone_rayon_km) || RAYON_DEFAUT;
     if (p && p.zone_type === "stage" && p.stage_lat != null) return { type: "stage", lat: p.stage_lat, lon: p.stage_lon, rayon: r, court: "ton stage", label: "ton lieu de stage" + (p.stage_lieu ? " · " + p.stage_lieu : "") };
@@ -849,7 +907,7 @@
       '<label class="choice' + (aStage ? "" : " is-off") + '"><input type="radio" name="zone_type" value="stage"' + (t === "stage" ? " checked" : "") + (aStage ? "" : " disabled") + "><span>Près de mon lieu de stage" + (aStage ? " · " + esc(p.stage_lieu || "") : " (ajoute ton stage signé dans Mon parcours)") + "</span></label>" +
       '<label class="choice"><input type="radio" name="zone_type" value="autre"' + (t === "autre" ? " checked" : "") + "><span>Un autre endroit</span></label>" +
       "</fieldset>" +
-      '<div data-zone-autre' + (t === "autre" ? "" : " hidden") + ">" + champAdresseLibre("zone_adresse", "Adresse ou ville *", t === "autre" ? p.zone_label : "", "Ex. 12 rue de Rome, Marseille") + "</div>" +
+      '<div data-zone-autre' + (t === "autre" ? "" : " hidden") + ">" + champAdresseLibre("zone_adresse", "Adresse ou ville *", t === "autre" ? p.zone_label : "", cp && villeDe(cp) ? "Ex. une adresse ou un quartier de " + villeDe(cp) : "Ex. une adresse, un quartier ou une ville") + "</div>" +
       champ("Distance maximale", sel("zone_rayon_km", RAYONS.map(function (k) { return [String(k), k + " km"]; }), String(p.zone_rayon_km || RAYON_DEFAUT))) +
       '<p class="help">Hive te montre d\'abord les logements à moins de cette distance. Les autres restent visibles en un clic.</p>';
   }
@@ -1112,7 +1170,7 @@
     var autour = (l.autour || []).filter(function (a) { return a.nom; });
     var aroundHtml = '<div class="around around--2">' +
       (cp && cp.lat && l.lat ? '<div class="around__item" data-trajet-campus><span class="bubble">' + svg("target") + "</span><span><strong>" + esc(campusCourt(cp)) + '</strong><span class="muted">' + esc(kmTxt(distanceM([l.lat, l.lon], [cp.lat, cp.lon]))) + " · calcul du trajet…</span></span></div>"
-        : (l.trajet_campus_txt ? '<div class="around__item"><span class="bubble">' + svg("target") + "</span><span><strong>Campus</strong><span class=\"muted\">" + esc(l.trajet_campus_txt) + "</span></span></div>" : "")) +
+        : "") +
       autour.map(function (a) {
         var k = AUTOUR[a.type] || ["pin", a.type];
         return '<div class="around__item"><span class="bubble">' + svg(k[0]) + "</span><span><strong>" + esc(k[1]) + '</strong><span class="muted">' +
@@ -1423,8 +1481,10 @@
     var d = Object.assign({
       prenom: f.prenom.value.trim(), nom: f.nom.value.trim(), telephone: f.telephone.value.trim() || null,
       campus_id: f.campus_id.value && f.campus_id.value !== "autre" ? f.campus_id.value : null,
-      _campusAutre: f.campus_id.value === "autre" ? { nom: f.campus_nom.value.trim(), lieu: f.campus_lieu.value.trim() } : null
+      _campusAutre: f.campus_id.value === "autre" ? { nom: f.campus_nom.value.trim(), lieu: f.campus_lieu.value.trim(),
+        lat: f.campus_lieu.dataset.lat ? Number(f.campus_lieu.dataset.lat) : null, lon: f.campus_lieu.dataset.lon ? Number(f.campus_lieu.dataset.lon) : null } : null
     }, lireProgramme(f));
+    if (d._campusAutre && d._campusAutre.lat == null) d._erreur = "Choisis l'adresse de ton campus dans la liste proposée : Hive s'en sert pour te proposer les logements autour.";
     var mo = f.querySelector('[name="motif"]:checked');
     if (mo) d.motif = mo.value;
     return d;
@@ -1448,7 +1508,7 @@
       "</div>" + formZone(p, CTX && CTX.campusVu);
   }
   function champCampus(p) {
-    var liste = ((CTX && CTX.liste) || [D.campusDefaut]).filter(function (x) { return x.statut === "validé" || x.id === p.campus_id; });
+    var liste = ((CTX && CTX.liste) || []).filter(function (x) { return x.statut === "validé" || x.id === p.campus_id; });
     var ecoles = [];
     liste.forEach(function (x) { var e = ecoleDe(x); if (ecoles.indexOf(e) === -1) ecoles.push(e); });
     ecoles.sort(function (a, b) { return rangEcole(a) - rangEcole(b) || a.localeCompare(b, "fr"); });
@@ -1462,8 +1522,8 @@
     return '<div class="form-grid">' + champ("Ton campus *", '<select name="campus_id" required>' + opts + "</select>") + "</div>" +
       '<div class="form-grid" data-campus-autre hidden>' +
       champ("École et campus *", '<input name="campus_nom" maxlength="120" placeholder="Ex. ESSEC · Cergy">') +
-      champ("Ville ou adresse du campus *", '<input name="campus_lieu" maxlength="200" placeholder="Ex. 3 avenue Bernard Hirsch, Cergy">') +
-      '<p class="help">Hive ajoute ton campus après vérification. En attendant, ton inscription continue normalement.</p></div>';
+      champAdresseLibre("campus_lieu", "Adresse du campus *", "", "Ex. 3 avenue Bernard Hirsch, Cergy") +
+      '<p class="help">Hive ajoute ton campus à la liste après vérification. En attendant, ton inscription continue normalement et tes logements sont cherchés autour de cette adresse.</p></div>';
   }
   function lireCriteres(f) {
     var a = $$('[name="ameliorations"]:checked', f).map(function (x) { return x.value; });
@@ -1517,7 +1577,7 @@
       champ("Quel métier vises-tu à la sortie de l'école ? *", '<input name="metier_autre" maxlength="80" placeholder="Ex. juriste d\'affaires, chef de projet événementiel"' + (fam === "autre" ? " required" : "") + val(autre ? mv : null) + ">") + "</div>" +
       '<p class="help">Le métier de ton premier emploi après le diplôme, pas celui de ton prochain stage.</p>' +
       champ("Ton profil LinkedIn *", '<input name="linkedin_url" type="url" required maxlength="300" placeholder="https://www.linkedin.com/in/..."' + val(p.linkedin_url) + ">") +
-      champ("Ton objectif en une phrase", '<textarea name="objectif" maxlength="500" placeholder="Ex. un stage de césure en M&A small cap à Paris en juillet 2027">' + esc(p.objectif || "") + "</textarea>") +
+      champ("Ton objectif en une phrase", '<textarea name="objectif" maxlength="500" placeholder="' + esc("Ex. un stage de césure" + (villeDe(CTX && CTX.campus) ? " à " + villeDe(CTX && CTX.campus) : "") + " en juillet " + (new Date().getFullYear() + 1) + " dans le métier que je vise") + '">' + esc(p.objectif || "") + "</textarea>") +
       zoneDictee();
   }
   function lireParcours(f) {
@@ -1738,6 +1798,7 @@
       brancherZone(f, m.profil);
       function majAm() { if (am) am.hidden = (f.querySelector('[name="statut_recherche"]:checked') || {}).value !== "en veille"; }
       majAm();
+      if (f.campus_lieu) brancherAdresseLibre(f.campus_lieu, null);
       f.addEventListener("change", function (e) {
         if (e.target.name === "statut_recherche") majAm();
         if (e.target.name === "premiere_location") { var pr = f.querySelector("[data-premiere]"); if (pr) pr.hidden = !e.target.checked; }
@@ -1791,7 +1852,7 @@
         var btn = f.querySelector('[type="submit"]');
         btn.disabled = true;
         if (data._campusAutre) {
-          var ins = await c.from("campus").insert({ nom: data._campusAutre.nom, lieu: data._campusAutre.lieu, statut: "proposé", propose_par: m.profil.id }).select("id").single();
+          var ins = await c.from("campus").insert({ nom: data._campusAutre.nom, lieu: data._campusAutre.lieu, lat: data._campusAutre.lat, lon: data._campusAutre.lon, statut: "proposé", propose_par: m.profil.id }).select("id").single();
           if (ins.error) { btn.disabled = false; $("#etape-erreur").textContent = "Ton campus n'a pas pu être ajouté. Réessaie."; return; }
           data.campus_id = ins.data.id;
           CAMPUS_LISTE = null; CTX = null;
@@ -2061,6 +2122,7 @@
     function lien(url, txt) { return '<a href="' + esc(url) + '" target="_blank" rel="noopener">' + esc(txt) + "</a>"; }
     var triCourant = [];
 
+    var campusAdmin = [];
     async function charger() {
       var res = await Promise.all([
         c.from("profils").select("*").order("created_at", { ascending: false }),
@@ -2075,6 +2137,7 @@
       ]);
       var profils = res[0].data || [], cands = res[1].data || [], logs = res[2].data || [], props = res[3].data || [];
       var offres = res[4].data || [], campus = res[5].data || [], clics = res[6].data || [], signaux = res[7].data || [];
+      campusAdmin = campus;
       var elementsDe = {};
       (res[8].data || []).forEach(function (x) { (elementsDe[x.user_id] = elementsDe[x.user_id] || []).push(x); });
       var signauxNouv = signaux.filter(function (x) { return x.statut === "nouveau"; });
@@ -2086,6 +2149,7 @@
       var actifs = profils.filter(function (p) { return p.statut_compte !== "archivé"; });
       var offresNouv = offres.filter(function (o) { return o.statut === "nouveau"; });
       var campusProp = campus.filter(function (x) { return x.statut === "proposé"; });
+      var sansAutour = campus.filter(function (x) { return x.statut === "validé" && x.lat != null && !(x.autour && x.autour.length); });
       var candsNouv = cands.filter(function (x) { return x.statut === "envoyée"; });
       var nom = function (p) { return ((p.prenom || "") + " " + (p.nom || "")).trim() || p.email; };
       var nbClics = { marche: 0, investir: 0 };
@@ -2112,7 +2176,7 @@
       var NIV = (D.parcours && D.parcours.niveaux) || ["Haut", "Cible", "Sécurité"];
       var LIB_OPTION = { l3: "Stage de L3", p1: "Césure P1", p2: "Césure P2", fe: "Fin d'études", emploi: "Premier emploi" };
       function parcoursAdmin(p) {
-        var els = elementsDe[p.id] || [], po = posteDe(p.metier_vise), cp = campusDe[p.campus_id], g = groupeEcole(cp || ctx.campusVu);
+        var els = elementsDe[p.id] || [], po = posteDe(p.metier_vise), cp = campusDe[p.campus_id], g = groupeEcole(cp);
         var difficultes = signaux.filter(function (x) { return x.user_id === p.id && x.type === "retour"; });
         if (!po && !els.length && !p.annee_actuelle && !difficultes.length) return "";
         var sp = statutPoste(po), tr = po ? trackPour(po.id, g) : null, h = "";
@@ -2202,7 +2266,10 @@
           var eleve = profils.filter(function (p) { return p.id === x.propose_par; })[0];
           return '<article class="admin-row"><div><strong>' + esc(x.nom) + '</strong><span class="muted">' + esc([x.lieu, eleve ? "proposé par " + nom(eleve) : ""].filter(Boolean).join(" · ")) + "</span></div>" +
             '<div class="pack__actions"><button type="button" class="btn btn--sm" data-campus-ok="' + x.id + '">Valider</button><button type="button" class="btn btn--ghost btn--sm" data-campus-non="' + x.id + '">Refuser</button></div></article>';
-        }).join("") : '<p class="sub">Aucun campus à valider.</p>') + "</section>" +
+        }).join("") : '<p class="sub">Aucun campus à valider.</p>') +
+        (sansAutour.length ? '<div class="admin-row"><div><strong>« Autour du campus » à compléter</strong><span class="muted" data-autour-etat>' + sansAutour.length +
+          (sansAutour.length > 1 ? " campus validés n'ont" : " campus validé n'a") + " pas encore d'encart (transports, bibliothèque, courses…), calculé depuis OpenStreetMap.</span></div>" +
+          '<div class="pack__actions"><button type="button" class="btn btn--sm" data-autour-completer>Compléter</button></div></div>' : "") + "</section>" +
 
         '<section class="glass card" id="suppressions"><div class="section-head"><h2>Demandes de suppression</h2><span class="muted">' + archives.length + "</span></div>" +
         (archives.length ? archives.map(function (p) {
@@ -2267,14 +2334,42 @@
       if (co || cn) {
         var cid = (co || cn).getAttribute(co ? "data-campus-ok" : "data-campus-non"), maj = { statut: co ? "validé" : "refusé" };
         if (co) {
-          var x = (await c.from("campus").select("lieu, nom").eq("id", cid).single()).data || {};
-          try {
+          var x = (await c.from("campus").select("lieu, nom, lat, lon").eq("id", cid).single()).data || {};
+          if (x.lat != null) { maj.lat = x.lat; maj.lon = x.lon; }
+          else try {
             var g = await (await fetch("https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=fr&accept-language=fr&q=" + encodeURIComponent(x.lieu || x.nom))).json();
             if (g && g[0]) { maj.lat = Number(g[0].lat); maj.lon = Number(g[0].lon); }
           } catch (err) { /* sans coordonnées : distances indisponibles pour ce campus */ }
         }
         var uc = await c.from("campus").update(maj).eq("id", cid);
+        if (co && !uc.error && maj.lat != null) {
+          try {
+            var au = await autourOSM(maj.lat, maj.lon);
+            if (au.length) await c.from("campus").update({ autour: au }).eq("id", cid).is("autour", null);
+          } catch (err) { /* l'encart « Autour du campus » reste vide pour ce campus */ }
+        }
         toast(uc.error ? "Ça n'a pas marché : " + uc.error.message : (co ? (maj.lat ? "Campus validé et placé sur la carte." : "Campus validé, mais l'adresse n'a pas été trouvée sur la carte.") : "Campus refusé."));
+        charger();
+        return;
+      }
+      if (e.target.closest("[data-autour-completer]")) {
+        var bt = e.target.closest("[data-autour-completer]"), etat = root.querySelector("[data-autour-etat]"), faits = 0, rates = 0;
+        var aFaire = campusAdmin.filter(function (x) { return x.statut === "validé" && x.lat != null && !(x.autour && x.autour.length); });
+        bt.disabled = true;
+        for (var k = 0; k < aFaire.length; k++) {
+          var x = aFaire[k];
+          if (etat) etat.textContent = "Calcul en cours : " + (k + 1) + " / " + aFaire.length + " (" + x.nom + ")…";
+          try {
+            /* Résultats déjà calculés dans ce navigateur (cache), sinon OpenStreetMap */
+            var au = store.get("autour." + x.id, null) || await autourOSM(x.lat, x.lon);
+            if (au && au.length) {
+              store.set("autour." + x.id, au);
+              var ua = await c.from("campus").update({ autour: au }).eq("id", x.id).is("autour", null);
+              if (ua.error) rates++; else faits++;
+            } else rates++;
+          } catch (err) { rates++; }
+        }
+        toast(faits + " encart(s) « Autour du campus » ajouté(s)" + (rates ? ", " + rates + " à refaire plus tard (OpenStreetMap n'a pas répondu)" : "") + ".");
         charger();
         return;
       }
@@ -2348,7 +2443,7 @@
 
     function isTicket(o) { return o.categorie === "Billets"; }
     function upcoming(o) { return !isTicket(o) || new Date(o.date + "T23:59:00") >= today; }
-    function all() { return mine.concat(D.objets).filter(upcoming); }
+    function all() { return mine.concat(D.objets.map(function (o) { return Object.assign({}, o, { lieu: perso(o.lieu) }); })).filter(upcoming); }
     function dateCourte(iso) {
       return new Date(iso + "T12:00:00").toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" });
     }
@@ -2546,7 +2641,7 @@
     render();
   }
 
-  /* ---------- Parcours : de l'entrée à KEDGE au premier emploi ---------- */
+  /* ---------- Parcours : de l'entrée en école au premier emploi ---------- */
   /* Poste suivi dans Mon parcours : le choix fait sur la page, sinon le métier visé du profil, sinon la démo M&A */
   function posteCourant(pr) {
     if (pr && metierRenseigne(pr.metier_vise) && store.get("parcours.depuis", null) !== pr.metier_vise) {
@@ -2713,8 +2808,8 @@
     var ecoleVue = null;
     if (apercu) {
       ecoleVue = store.get("parcours.ecole", null);
-      if (!ecoleVue || (ecoleVue !== "autre" && ecolesConnues().indexOf(ecoleVue) === -1)) ecoleVue = ecoleDuCampus(ctx && ctx.campusVu);
-      groupe = groupeDeEcole(ecoleVue);
+      if (ecoleVue && ecoleVue !== "autre" && ecolesConnues().indexOf(ecoleVue) === -1) ecoleVue = null;
+      groupe = ecoleVue ? groupeDeEcole(ecoleVue) : (CARR.groupeDefaut || "top20");
     }
     /* Premier passage depuis la mise à jour : les choix gardés dans le navigateur passent dans le profil */
     if (session && c && !pr.parcours_choix && Object.keys(st.choix).length) {
@@ -3023,10 +3118,15 @@
     /* Dates clés : seulement quand elles existent, dans la période qui arrive */
     function renderDates() {
       var t = M(), box = $("#dates");
-      if (t.theorique || !t.dates || !t.dates.length || st.annee !== "M1" || st.sel !== planifiables()[0]) { box.innerHTML = ""; box.hidden = true; return; }
+      var MOIS = ["Janv.", "Févr.", "Mars", "Avr.", "Mai", "Juin", "Juil.", "Août", "Sept.", "Oct.", "Nov.", "Déc."];
+      var d0 = st.cal.debuts.C1, debutMois = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
+      var dates = (!t.theorique && t.dates && st.sel === "C1" && ORDRE_ETAPES.C1 > st.cur ? t.dates : []).map(function (d) {
+        return { quand: new Date(d0.getFullYear(), d0.getMonth() + d[0], 1), titre: d[1], detail: d[2] };
+      }).filter(function (x) { return x.quand >= debutMois; });
+      if (!dates.length) { box.innerHTML = ""; box.hidden = true; return; }
       box.hidden = false;
-      box.innerHTML = '<p class="eyebrow">Dates clés</p><div class="dates">' + t.dates.map(function (d) {
-        return '<div class="date"><span class="date__day"><b>' + esc(d[0]) + "</b><small>" + esc(d[1]) + "</small></span><span><strong>" + esc(d[2]) + '</strong><span class="muted">' + esc(d[3]) + "</span></span></div>";
+      box.innerHTML = '<p class="eyebrow">Dates clés</p><div class="dates">' + dates.map(function (x) {
+        return '<div class="date"><span class="date__day"><b>' + MOIS[x.quand.getMonth()] + "</b><small>" + x.quand.getFullYear() + "</small></span><span><strong>" + esc(x.titre) + '</strong><span class="muted">' + esc(x.detail) + "</span></span></div>";
       }).join("") + "</div>";
     }
 
@@ -3404,9 +3504,14 @@
     function renderApercu() {
       var po = POSTES[st.poste], t = M(), sav = savoirs()[0];
       var r = t.theorique ? (po.famille.ressources || {}) : (POSTES["ma-mid"].famille.ressources || {});
+      if (!ecoleVue) {
+        $("#apercu-jauge").innerHTML = '<p class="help apercu__invite">Choisis ton école : Hive calcule tes chances d\'accéder à ce poste depuis ton école.</p>';
+        $("#apercu-statut").textContent = "";
+      } else {
       $("#apercu-jauge").innerHTML = jaugeHtml(avis(), false);
       $("#apercu-statut").textContent = (statutPoste(po) === "relu" ? STATUTS_POSTE.relu[0] + " · " : "") + accesTxt(momentPour(po, groupe), groupe) +
         (ecoleVue === "autre" ? " (école hors classement : calcul prudent)" : "") + ".";
+      }
       $("#apercu-etape").innerHTML = sav ? '<div class="eyebrow">Ta première étape</div>' +
         '<article class="action-carte"><span class="action-carte__num">1</span><div class="action-carte__texte"><strong>Maîtriser : ' + esc(sav.titre) + "</strong>" +
         '<span class="muted">Au plus tôt : ça sert à chaque entretien, inutile de l\'étaler sur plusieurs années.' + (r.livre ? " Pour t'y mettre : " + aLivre(r.livre) + " <small>(lien partenaire Amazon)</small>." : "") + "</span></div>" +
@@ -3429,7 +3534,7 @@
       a.innerHTML = '<div class="eyebrow">Aperçu gratuit</div><h2 id="apercu-titre">Où peux-tu aller depuis ton école ?</h2>' +
         '<p class="sub">Choisis ton école, le poste que tu vises à la sortie et ton année : Hive te donne tes chances et ta première étape.</p>' +
         '<div class="form-grid apercu__choix">' +
-        '<label class="field-l">Ton école<select id="apercu-ecole">' + ecoles + "</select></label>" +
+        '<label class="field-l">Ton école<select id="apercu-ecole"><option value=""' + (ecoleVue ? "" : " selected") + ">Choisis ton école</option>" + ecoles + "</select></label>" +
         '<label class="field-l">Poste visé à la sortie de l\'école<select id="apercu-poste">' + postes + "</select></label>" +
         '<label class="field-l">Où en es-tu aujourd\'hui ?<select id="apercu-annee">' + ANNEE_ACTUELLE.map(function (x) {
           return '<option value="' + x[0] + '"' + (x[0] === st.annee ? " selected" : "") + ">" + esc(x[1]) + "</option>";
@@ -3437,8 +3542,8 @@
         '<div id="apercu-jauge" aria-live="polite"></div><p class="help" id="apercu-statut"></p><div id="apercu-etape" class="apercu__etape"></div>';
       a.hidden = false;
       a.addEventListener("change", function () {
-        ecoleVue = $("#apercu-ecole").value;
-        groupe = groupeDeEcole(ecoleVue);
+        ecoleVue = $("#apercu-ecole").value || null;
+        groupe = ecoleVue ? groupeDeEcole(ecoleVue) : (CARR.groupeDefaut || "top20");
         st.poste = $("#apercu-poste").value;
         st.annee = $("#apercu-annee").value;
         store.set("parcours.ecole", ecoleVue);
@@ -3527,7 +3632,7 @@
     var metier = tr.theorique ? (po.id === "trading" || po.id === "structuration" ? "trading" : po.id) : "ma";
     $("#eyebrow-metier").textContent = "Mon orientation · " + (tr.theorique ? po.libelle : "M&A");
     /* Postes sans track complète : les 3 ressources de référence de la base théorique */
-    var catalogue = D.catalogue.slice();
+    var catalogue = D.catalogue.map(function (x) { return Object.assign({}, x, { titre: perso(x.titre), meta: perso(x.meta) }); });
     if (tr.theorique) {
       var rs = po.famille.ressources || {};
       [["livre", "Livre de référence", "book"], ["fr", "Formation française", "check"], ["intl", "Formation ou certification internationale", "check"]].forEach(function (x) {
