@@ -69,6 +69,26 @@ window.HIVE_DATA = {
           fe: [["M&A mid cap · boutique réputée", "Vise une boutique qui embauche ses stagiaires."], ["M&A small/mid cap · boutique réputée", "Recommandé : le stage qui mène au premier emploi."], ["M&A small cap", "Pour garder un stage de fin d'études en M&A."]],
           emploi: [["Analyste M&A mid cap · boutique réputée", "Fixe de 50 à 70 k€ en boutique small/mid cap"], ["Analyste M&A small/mid cap", "Souvent proposé à la fin du stage de fin d'études"], ["Consultant Transaction Services · Big Four", "Repli, avec passerelle possible vers l'M&A"]]
         },
+        /* Règle du 02/12 « viser l'objectif dès qu'il est réaliste » : pour chaque poste M&A, l'objectif (stage, emploi),
+           l'option plus sélective (haut) et l'option plus sûre (secu) qui remplacent les options ci-dessus
+           à partir de la période où le poste devient réaliste (moments d'accès de carriere.js). */
+        cibles: {
+          "ma-large": { stage: "M&A large cap · banque ou boutique d'élite", emploi: "Analyste M&A large cap · banque ou boutique d'élite",
+            haut: "M&A large cap · bulge bracket (Goldman Sachs, J.P. Morgan)", hautEmploi: "Analyste M&A · bulge bracket (Goldman Sachs, J.P. Morgan)",
+            secu: "M&A mid cap · boutique réputée", secuEmploi: "Analyste M&A mid cap · boutique réputée" },
+          "ma-mid": { stage: "M&A mid cap · boutique réputée", emploi: "Analyste M&A mid cap · boutique réputée",
+            haut: "M&A large cap · banque ou boutique d'élite", hautEmploi: "Analyste M&A large cap · banque ou boutique d'élite",
+            secu: "M&A small cap", secuEmploi: "Analyste M&A small cap" },
+          "ma-small": { stage: "M&A small cap", emploi: "Analyste M&A small cap",
+            haut: "M&A mid cap · boutique réputée", hautEmploi: "Analyste M&A mid cap · boutique réputée",
+            secu: "Transaction Services · Big Four", secuEmploi: "Consultant Transaction Services · Big Four" },
+          "ma-regional": { stage: "Corporate Finance · M&A régional", emploi: "Analyste Corporate Finance · M&A régional",
+            haut: "M&A small cap", hautEmploi: "Analyste M&A small cap",
+            secu: "Transaction Services · cabinet tier 2", secuEmploi: "Consultant Transaction Services · cabinet tier 2" },
+          "ma-secteur": { stage: "M&A · boutique sectorielle (santé, tech, énergie…)", emploi: "Analyste M&A · boutique sectorielle",
+            haut: "M&A large cap · équipe sectorielle d'une banque", hautEmploi: "Analyste M&A large cap · équipe sectorielle",
+            secu: "M&A small cap", secuEmploi: "Analyste M&A small cap" }
+        },
         utiles: { "Lecture des états financiers": "Indispensable en due diligence et en valorisation", "Rigueur et contrôle": "Très attendue par les boutiques", "Excel": "Base de la modélisation financière" },
         manque: ["Valorisation : DCF, comparables, transactions", "Modélisation LBO", "Réseau d'anciens en M&A"],
         /* Dates clés de recrutement, en mois avant le début de la césure P1 (l'année est calculée pour chaque élève) */

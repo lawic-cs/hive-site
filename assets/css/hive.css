@@ -1077,3 +1077,14 @@ button.item { width: 100%; text-align: left; cursor: pointer; color: var(--encre
 .cols--egal { align-items: flex-start; }
 .plan .section-head .muted { font-size: 13px; }
 @media (max-width: 719px) { .entretiens__tete h2 { font-size: 19px; line-height: 24px; } }
+
+/* Règle du 02/12 : viser l'objectif dès qu'il est réaliste */
+@media (min-width: 720px) { .levels--stack { grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr)); } }
+.level--objectif { box-shadow: inset 0 0 0 1px var(--moka); }
+.level--objectif strong::after { content: " · ton objectif"; font-weight: 500; font-size: 12px; opacity: 0.75; }
+.periode__note { display: flex; gap: 8px; align-items: flex-start; margin: 0; padding: 10px 12px; border-radius: 12px; background: rgba(90, 64, 50, 0.07); color: var(--encre); font-size: 14px; line-height: 20px; }
+.periode__note > .ico { flex: none; display: inline-flex; margin-top: 2px; color: var(--moka); }
+.periode__note svg { width: 16px; height: 16px; }
+.tag--realiste { margin-top: 4px; align-self: center; gap: 4px; background: var(--moka); border-color: var(--moka); color: var(--ivoire); font-size: 11.5px; }
+.tag--realiste svg { width: 12px; height: 12px; }
+@media (max-width: 719px) { .frise .tag--realiste { grid-column: 2 / 4; justify-self: start; } }

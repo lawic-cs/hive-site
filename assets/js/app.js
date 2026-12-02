@@ -1358,22 +1358,61 @@
   }
   function accesTxt(code, g) { return (code === "—" ? "Très atypique" : "Réaliste " + MOMENT_TXT[code]) + " depuis une école du " + libGroupe(g); }
   function niveauDe(code) { var k = ORDRE_ETAPES[code]; return k === undefined || k >= 4 ? "Très ambitieux" : (k === 3 ? "Ambitieux" : "Accessible"); }
+  /* Règle du 02/12 « viser l'objectif dès qu'il est réaliste » :
+     - à partir de la période où le poste devient réaliste (moment d'accès depuis le groupe de l'école), l'objectif est l'option Cible,
+       cochée par défaut ; l'option plus sûre passe en Sécurité ;
+     - la période d'avant, l'objectif apparaît en Haut (« Tente-le directement ») ;
+     - si l'avis Hive est « Réaliste » grâce au travail de l'élève (expériences, réseau, savoir-faire), tout avance d'une période ;
+     - un choix déjà fait par l'élève n'est jamais modifié (choix gardés par intitulé, voir pageParcours). */
+  var RANG_OPTION = { l3: 0, p1: 2, p2: 3, fe: 4, emploi: 5 };
+  var PERIODE_DE_CLE = { l3: "L3", p1: "C1", p2: "C2", fe: "M2", emploi: "CDI" };
+  var PERIODE_DES = { L3: "ton stage de L3", C1: "ta césure P1", C2: "ta césure P2", M2: "ton stage de fin d'études", CDI: "ton premier emploi" };
+  var AVANCE_SCORE = 70, AVANCE_PERSO = 0.10;
+  function rangAcces(code) { return ORDRE_ETAPES[code] === undefined ? 7 : ORDRE_ETAPES[code]; }
+  function avanceMeritee(av) { return !!av && av.score >= AVANCE_SCORE && av.perso >= AVANCE_PERSO; }
+  /* Première période (clé d'options) où l'objectif est réaliste */
+  function realisteCle(A) { return ["l3", "p1", "p2", "fe", "emploi"].filter(function (x) { return RANG_OPTION[x] >= A; })[0] || null; }
+  function descObjectif(cle, reel) {
+    if (cle === reel) return "Recommandé : ton objectif devient réaliste ici.";
+    return cle === "emploi" ? "Recommandé : ton objectif de premier emploi." : (cle === "fe" ? "Recommandé : vise une structure qui embauche ses stagiaires." : "Recommandé : reste sur ton objectif.");
+  }
+  var DESC_TENTER = { stage: "Tente-le directement : sélectif à ce stade, à ta portée si tu t'y prépares.", emploi: "Tente-le directement : rare depuis ton école, possible avec un réseau bien ciblé." };
+  /* Applique la règle à des options écrites à la main (track M&A) ; c = { stage, emploi, haut, hautEmploi, secu, secuEmploi } */
+  function viserObjectif(base, A, c) {
+    var reel = realisteCle(A), out = {};
+    Object.keys(base).forEach(function (cle) {
+      var k = RANG_OPTION[cle], emploi = cle === "emploi", tgt = emploi ? c.emploi : c.stage;
+      function un(o) {
+        if (k === undefined) return o;
+        if (k >= A) return [
+          [emploi ? c.hautEmploi : c.haut, emploi ? "Les recrutements les plus disputés." : "Le plus sélectif : à tenter en plus, si tes entretiens techniques sont solides."],
+          [tgt, descObjectif(cle, reel)],
+          [emploi ? c.secuEmploi : c.secu, emploi ? "Repli, avec passerelle possible vers ton objectif." : "Plus sûr à ce stade, et sur la même voie."]];
+        if (k === A - 1 && !o.some(function (x) { return x[0] === tgt; })) return [[tgt, emploi ? DESC_TENTER.emploi : DESC_TENTER.stage], o[1], o[2]];
+        return o;
+      }
+      var o = base[cle];
+      out[cle] = Array.isArray(o) ? un(o) : { avecExp: un(o.avecExp), sansExp: un(o.sansExp) };
+    });
+    return out;
+  }
   /* Parcours généré pour un poste sans track écrite à la main : même forme que parcours.metiers.ma */
-  function trackTheorique(po, g) {
-    var fa = po.famille, N = po.libelle, code = momentPour(po, g), A = ORDRE_ETAPES[code] === undefined ? 7 : ORDRE_ETAPES[code];
+  function trackTheorique(po, g, avance) {
+    var fa = po.famille, N = po.libelle, code = momentPour(po, g), A = rangAcces(code) - (avance ? 1 : 0), reel = realisteCle(A);
     var V = (po.voies || []).concat(fa.voies || []).filter(function (v, i, arr) { return v && v !== N && arr.indexOf(v) === i; }).slice(0, 4);
     while (V.length < 3) V.push(V.length ? V[V.length - 1] : "Stage dans le domaine");
     var haut = N + " · structure très sélective";
+    var CLE_DE = { 0: "l3", 2: "p1", 3: "p2", 4: "fe" };
     function opts(k) {
-      if (k >= A) return [[haut, "Les structures les plus sélectives du métier."], [N, k === A ? "Le moment où ce poste devient réaliste depuis ton école." : "Rester dans le métier et monter en gamme."], [V[0], "Une voie plus sûre, avec passerelle vers ce poste."]];
-      if (k === A - 1) return [[N, "Tenter directement : sélectif à ce stade."], [V[0], "Recommandé : la voie d'accès qui prépare ce poste."], [V[1], "Pour sécuriser une expérience dans le bon domaine."]];
+      if (k >= A) return [[haut, "Les structures les plus sélectives du métier."], [N, descObjectif(CLE_DE[k], reel)], [V[0], "Plus sûr à ce stade, avec passerelle vers ton objectif."]];
+      if (k === A - 1) return [[N, DESC_TENTER.stage], [V[0], "Recommandé : la voie d'accès qui prépare ce poste."], [V[1], "Pour sécuriser une expérience dans le bon domaine."]];
       return [[V[0], "La meilleure voie d'accès à ce stade."], [V[1], "Recommandé : une expérience utile pour la suite."], [V[2], "Pour sécuriser une première expérience."]];
     }
-    var emploi = A <= 5 ? [[haut, "Les recrutements les plus disputés."], [N, "Ton objectif de premier emploi."], [V[0], "Repli, avec passerelle possible vers ce poste."]]
-      : [[N, A === 6 ? "Recrutement direct rare depuis ton école." : "Parcours très atypique depuis ton école."], [V[0], A === 6 ? "Recommandé : un premier poste qui y mène après 1 à 3 ans." : "Recommandé : un premier poste dans le domaine."], [V[1], "Pour sécuriser un premier emploi."]];
+    var emploi = A <= 5 ? [[haut, "Les recrutements les plus disputés."], [N, descObjectif("emploi", reel)], [V[0], "Repli, avec passerelle possible vers ce poste."]]
+      : [[N, A === 6 ? "Tente-le directement : recrutement direct rare depuis ton école." : "Parcours très atypique depuis ton école."], [V[0], A === 6 ? "Recommandé : un premier poste qui y mène après 1 à 3 ans." : "Recommandé : un premier poste dans le domaine."], [V[1], "Pour sécuriser un premier emploi."]];
     var p1 = opts(2), r = fa.ressources || {}, comp = fa.competences || [];
     return {
-      theorique: true, poste: po, groupe: g, moment: code, niveau: niveauDe(code),
+      theorique: true, poste: po, groupe: g, moment: code, niveau: niveauDe(code), avance: !!avance, realiste: reel, rangObjectif: A, cibleStage: N, cibleEmploi: N,
       nom: N, titre: N, repli: V[0], salaire: null,
       echelle: [["v2", V[2], "Voie d'accès"], ["v1", V[1], "Voie d'accès"], ["v0", V[0], "La voie d'accès la plus directe"], ["cible", N, accesTxt(code, g)]],
       cibleEchelle: "cible",
@@ -1395,14 +1434,23 @@
     };
   }
   /* Track d'un poste : M&A = track écrite à la main (fonctionnelle) ; autres postes = track théorique */
-  function trackPour(posteId, g) {
+  /* avance : l'avis Hive est « Réaliste » grâce au travail de l'élève, l'objectif avance d'une période (règle du 02/12) */
+  function trackPour(posteId, g, avance) {
     var po = POSTES[posteId];
     if (!po || po.famille.fonctionnel) {
-      var ma = D.parcours.metiers.ma;
+      var ma = D.parcours.metiers.ma, pm = po || POSTES["ma-mid"] || null;
       var marche = { "ma-large": "large", "ma-mid": "mid", "ma-secteur": "mid", "ma-small": "small", "ma-regional": "small" };
-      return Object.assign({}, ma, { titre: po ? po.libelle : ma.titre, poste: po || POSTES["ma-mid"] || null, fonctionnel: true, cibleEchelle: (po && marche[po.id]) || ma.cibleEchelle });
+      var code = pm ? momentPour(pm, g) : "C2", A = rangAcces(code) - (avance ? 1 : 0);
+      var cb = (ma.cibles || {})[pm && pm.id] || (ma.cibles || {})["ma-mid"];
+      return Object.assign({}, ma, { titre: po ? po.libelle : ma.titre, poste: pm, fonctionnel: true, cibleEchelle: (po && marche[po.id]) || ma.cibleEchelle,
+        groupe: g, moment: code, niveau: niveauDe(code), avance: !!avance, realiste: realisteCle(A), rangObjectif: A,
+        cibleStage: cb ? cb.stage : null, cibleEmploi: cb ? cb.emploi : null,
+        optionsAvant: ma.options, options: cb ? viserObjectif(ma.options, A, cb) : ma.options });
     }
-    return trackTheorique(po, g);
+    var t = trackTheorique(po, g, avance);
+    /* Avant la règle du 02/12, les choix étaient gardés par position dans les options calculées sans avance */
+    t.optionsAvant = avance ? trackTheorique(po, g, false).options : t.options;
+    return t;
   }
   function pourTrack(t) { return t && t.theorique ? "pour " + t.nom : "en M&A"; }
   function etapesDe(p) { var m = p.motif || "les deux"; return m === "logement" ? ["criteres", "dossier"] : (m === "parcours" ? ["parcours"] : ["criteres", "dossier", "parcours"]); }
@@ -2187,6 +2235,7 @@
         if (po && p.annee_actuelle) {
           var av = avisObjectif(po, g, p.annee_actuelle, els, sav);
           h += '<p class="admin-parcours__avis"><strong>Avis Hive : ' + esc(av.niveau) + "</strong> · " + av.score + "/100</p>";
+          if (avanceMeritee(av) && p.statut_compte === "validé") tr = trackPour(po.id, g, true);
         }
         var annees = ANNEES_PARCOURS.map(function (a) {
           var x = els.filter(function (e) { return a.periodes.indexOf(e.periode) !== -1 && e.categorie !== "savoir"; });
@@ -2201,9 +2250,17 @@
         var maitrise = sav.filter(function (x) { return x.statut === "maitrise"; }), enCours = sav.filter(function (x) { return x.statut === "en_cours"; });
         h += "<h4>Savoir-faire</h4><p>" + maitrise.length + " maîtrisé(s) sur " + sav.length + (maitrise.length ? " : " + esc(maitrise.map(function (x) { return x.titre; }).join(", ")) : "") +
           (enCours.length ? '<br><span class="muted">En cours : ' + esc(enCours.map(function (x) { return x.titre; }).join(", ")) + "</span>" : "") + "</p>";
-        var cleM = tr && tr.theorique ? po.id : "ma", ch = (p.parcours_choix || {})[cleM] || {};
-        var opts = Object.keys(LIB_OPTION).filter(function (k) { return ch[k] !== undefined; }).map(function (k) { return LIB_OPTION[k] + " : " + (NIV[ch[k]] || "?"); });
-        h += "<h4>Options choisies</h4><p>" + (opts.length ? esc(opts.join(" · ")) : '<span class="muted">Options par défaut (Cible partout)</span>') + "</p>";
+        /* Choix gardés par poste et par intitulé depuis le 02/12 (avant : clé « ma » et position dans la liste) */
+        var pc = p.parcours_choix || {}, ch = Object.assign({}, po && po.famille.fonctionnel ? pc.ma || {} : {}, po ? pc[po.id] || {} : {});
+        var aExp = els.some(function (e) { return e.categorie === "stage"; });
+        function libChoix(k) {
+          if (typeof ch[k] === "string") return ch[k];
+          var av0 = tr && (tr.optionsAvant || tr.options) && (tr.optionsAvant || tr.options)[k], l = av0 && (Array.isArray(av0) ? av0 : (aExp ? av0.avecExp : av0.sansExp));
+          return l && l[ch[k]] ? l[ch[k]][0] : (NIV[ch[k]] || "?");
+        }
+        var opts = Object.keys(LIB_OPTION).filter(function (k) { return ch[k] !== undefined; }).map(function (k) { return LIB_OPTION[k] + " : " + libChoix(k); });
+        h += "<h4>Options choisies</h4><p>" + (opts.length ? esc(opts.join(" · ")) : '<span class="muted">Options par défaut (Cible partout, objectif conseillé dès qu\'il est réaliste)</span>') + "</p>";
+        if (tr && tr.realiste) h += '<p class="help">Objectif conseillé dès : ' + esc(LIB_OPTION[tr.realiste]) + (tr.avance ? " (avancé d'une période : avis « Réaliste »)" : "") + ".</p>";
         var af = Array.isArray(p.parcours_a_faire) ? p.parcours_a_faire : [];
         h += "<h4>Ses 3 actions du moment</h4>" + (af.length ? "<ol>" + af.slice(0, 3).map(function (x) { return "<li>" + esc(x.titre) + (x.quand ? ' <span class="muted">· ' + esc(x.quand) + "</span>" : "") + "</li>"; }).join("") + "</ol>" +
           '<p class="help">Calculées à sa dernière visite sur Mon parcours' + (p.rappel_hebdo ? " ; reprises dans son mail du lundi" : "") + ".</p>" : '<p class="muted">Pas encore calculées (il n\'a pas ouvert Mon parcours depuis la mise à jour).</p>');
@@ -2748,7 +2805,7 @@
       : ["Très difficile, pas impossible", "Très difficile, jamais impossible : commence dès maintenant un réseau ciblé et monte marche par marche."];
     function pts(x) { var n = Math.round(x * 100); return (n > 0 ? "+" : n < 0 ? "−" : "") + Math.abs(n); }
     return {
-      score: score, niveau: niv[0], avis: niv[1], base: base, code: code,
+      score: score, niveau: niv[0], avis: niv[1], base: base, code: code, perso: exp + reseau + sav + autres,
       facteurs: [
         ["Difficulté depuis une école du " + libGroupe(groupe) + " (" + (code === "—" ? "accès très atypique" : "accès " + MOMENT_TXT[code]) + ")", String(Math.round(base * 100))],
         ["Temps devant toi : " + R + (R > 1 ? " périodes de stage" : " période de stage") + (R >= 3 ? ", commencer tôt laisse le temps de tout maîtriser" : ""), pts(temps)],
@@ -2854,8 +2911,11 @@
     }
 
     function calculer() {
-      st.track = trackPour(st.poste, groupe);
-      st.metier = st.track.theorique ? st.poste : "ma";
+      st.track = trackPour(st.poste, groupe, false);
+      /* Avis « Réaliste » grâce au travail de l'élève : l'objectif avance d'une période */
+      if (!limite && avanceMeritee(avis())) st.track = trackPour(st.poste, groupe, true);
+      /* Choix gardés par poste visé (avant le 02/12 : une seule clé « ma » pour tous les postes M&A) */
+      st.metier = st.poste || "ma";
       st.cur = ordreActuel(st.annee);
       st.cal = calendrier(st.annee);
       var aPlanifier = planifiables();
@@ -2866,19 +2926,45 @@
     function planifiables() {
       return PERIODES_STAGE.filter(function (k) { return ORDRE_ETAPES[k] >= st.cur && !stagesDe(k).length; });
     }
-    function options(per) {
-      var o = M().options[PERIODE_OPTION[per]];
+    function optionsDe(liste, per) {
+      var o = liste && liste[PERIODE_OPTION[per]];
       if (!o) return [];
       return Array.isArray(o) ? o : (st.elements.some(function (e) { return e.categorie === "stage"; }) ? o.avecExp : o.sansExp);
     }
+    /* Choix de l'élève, gardé par intitulé : il ne change jamais quand les options bougent (règle du 02/12).
+       Ancien format (position dans la liste) : relu dans les options d'avant la règle. */
+    function choixGarde(per) {
+      var cle = PERIODE_OPTION[per], fonc = POSTES[st.poste] && POSTES[st.poste].famille.fonctionnel;
+      var x = (st.choix[st.metier] || {})[cle];
+      if (x === undefined && fonc && st.choix.ma) x = st.choix.ma[cle];
+      if (typeof x === "number") { var av = optionsDe(M().optionsAvant || M().options, per); x = av[x] ? av[x][0] : undefined; }
+      return typeof x === "string" && x ? x : null;
+    }
+    function options(per) {
+      var o = optionsDe(M().options, per), x = choixGarde(per);
+      if (!o.length || !x || o.some(function (y) { return y[0] === x; })) return o;
+      /* Option choisie qui n'est plus proposée : gardée telle quelle, en 4e carte */
+      var avant = optionsDe(M().optionsAvant, per).filter(function (y) { return y[0] === x; })[0];
+      return o.concat([[x, avant ? avant[1] : "L'option que tu avais choisie.", "Ton choix"]]);
+    }
+    function niveauOpt(o, i) { return (o[i] && o[i][2]) || P.niveaux[i] || ""; }
+    /* Objectif dans le plan (règle du 02/12) : période où il devient réaliste, période d'avant où on peut le tenter */
+    function cibleObjectif(per) { var t = M(); return per === "CDI" ? t.cibleEmploi : t.cibleStage; }
+    function estRealiste(per) { return !!M().realiste && PERIODE_OPTION[per] === M().realiste; }
+    function estTenter(per) {
+      var t = M(), k = RANG_OPTION[PERIODE_OPTION[per]], tgt = cibleObjectif(per);
+      return k !== undefined && k === t.rangObjectif - 1 && !!tgt && options(per).some(function (y) { return y[0] === tgt; });
+    }
     function choix(per) {
-      var cle = PERIODE_OPTION[per], x = (st.choix[st.metier] || {})[cle];
-      if (x !== undefined && !options(per)[x]) x = undefined;
-      return x === undefined ? 1 : x;
+      var o = options(per), x = choixGarde(per);
+      var i = x ? o.map(function (y) { return y[0]; }).indexOf(x) : -1;
+      return i === -1 ? (o.length > 1 ? 1 : 0) : i;
     }
     function setChoix(per, i) {
+      var o = options(per);
+      if (!o[i]) return;
       st.choix[st.metier] = st.choix[st.metier] || {};
-      st.choix[st.metier][PERIODE_OPTION[per]] = i;
+      st.choix[st.metier][PERIODE_OPTION[per]] = o[i][0];
       store.set("parcours.choix", st.choix);
       if (session && c) c.from("profils").update({ parcours_choix: st.choix }).eq("id", pr.id).then(function (r) {
         if (r.error) toast("Ton choix n'a pas pu être enregistré : " + r.error.message); else pr.parcours_choix = st.choix;
@@ -3012,7 +3098,9 @@
     function renderHead() {
       var t = M();
       $("#metier").textContent = t.titre;
-      var detail = (t.theorique ? accesTxt(t.moment, t.groupe) + " · " + t.niveau + " · Repli : " + t.repli : "Repli : " + t.repli + (t.salaire ? " · " + t.salaire : "")) +
+      var detail = (t.moment ? accesTxt(t.moment, t.groupe || groupe) + " · " : "") +
+        (t.avance ? "Ton avis « Réaliste » l'avance d'une période dans ton plan · " : "") +
+        (t.theorique ? t.niveau + " · Repli : " + t.repli : "Repli : " + t.repli + (t.salaire ? " · " + t.salaire : "")) +
         " · Calculé pour : " + ANNEE_COURT[st.annee];
       var av = avis();
       $("#jauge").innerHTML = (inconnu && !store.get("parcours.poste", null) ? '<p class="help">Avis calculé sur le parcours exemple en M&amp;A : le tien est en cours de construction.</p>' : "") + anneauHtml(av);
@@ -3055,7 +3143,8 @@
         if (aPlanifier(p)) {
           var o = options(p), i = choix(p);
           return '<button type="button" class="year frise__noeud year--' + s + '" data-periode="' + p + '" aria-pressed="' + (st.sel === p) + '"' + ordre + ">" + tete +
-            (o.length ? '<span class="frise__choix">' + esc(o[i][0]) + '</span><span class="brick__level">' + esc(P.niveaux[i]) + "</span>" : "") +
+            (o.length ? '<span class="frise__choix">' + esc(o[i][0]) + '</span><span class="brick__level">' + esc(niveauOpt(o, i)) + "</span>" : "") +
+            (estRealiste(p) ? '<span class="tag tag--realiste">' + ico("target") + "Objectif réaliste</span>" : "") +
             (st.retours[PERIODES[p].label] ? '<span class="tag tag--retour">Message envoyé</span>' : "") + "</button>";
         }
         return '<button type="button" class="year frise__noeud year--' + s + ' year--ouvrable" data-annee="' + ANNEE_DE[p] + '"' + ordre +
@@ -3072,10 +3161,16 @@
       if (!o.length) { $("#options-contenu").innerHTML = ""; $("#options").hidden = true; return; }
       $("#options").hidden = false;
       var signable = p !== "CDI" && !stagesDe(p).length, maintenant = ORDRE_ETAPES[p] === st.cur;
+      var t = M(), tgt = cibleObjectif(p), garde = o.length > 3 ? " Tu avais choisi une autre option : elle reste ton choix tant que tu ne la changes pas." : "";
+      var note = estRealiste(p)
+        ? '<p class="periode__note">' + ico("target") + "<span><strong>Ton objectif devient réaliste ici : Hive te le conseille dès " + esc(PERIODE_DES[p]) + ".</strong> " +
+          (t.avance ? "Une période plus tôt que prévu pour ton école, grâce à ton travail (avis Hive « Réaliste »)." : "C'est le moment où il devient réaliste depuis une école du " + esc(libGroupe(t.groupe || groupe)) + ".") + garde + "</span></p>"
+        : (estTenter(p) ? '<p class="periode__note">' + ico("target") + "<span><strong>Tu peux déjà tenter ton objectif.</strong> Sélectif à ce stade, il devient réaliste " +
+          esc(MOMENT_TXT[PERIODE_DE_CLE[t.realiste]] || MOMENT_TXT[t.moment] || "plus tard") + "." + garde + "</span></p>" : (garde ? '<p class="periode__note"><span>' + garde.trim() + "</span></p>" : ""));
       $("#options-contenu").innerHTML =
-        '<div class="section-head"><h3>' + esc(PERIODES[p].label) + " : tes 3 options</h3><span class=\"muted\">" + esc(st.cal.periodes[p]) + "</span></div>" +
-        '<div class="levels levels--stack">' + o.map(function (x, k) {
-          return '<button type="button" class="level" data-choix="' + k + '" aria-pressed="' + (k === i) + '"><small>' + esc(P.niveaux[k]) + (k === i ? " · ton choix" : "") + "</small><strong>" + esc(x[0]) + "</strong><span>" + esc(x[1]) + "</span></button>";
+        '<div class="section-head"><h3>' + esc(PERIODES[p].label) + " : tes " + o.length + " options</h3><span class=\"muted\">" + esc(st.cal.periodes[p]) + "</span></div>" + note +
+        '<div class="levels levels--stack" style="--n:' + o.length + '">' + o.map(function (x, k) {
+          return '<button type="button" class="level' + (x[0] === tgt ? " level--objectif" : "") + '" data-choix="' + k + '" aria-pressed="' + (k === i) + '"><small>' + esc(niveauOpt(o, k)) + (k === i && !x[2] ? " · ton choix" : "") + "</small><strong>" + esc(x[0]) + "</strong><span>" + esc(x[1]) + "</span></button>";
         }).join("") + "</div>" +
         '<div class="periode__actions">' +
         (signable ? '<button type="button" class="btn btn--sm" data-stage-open>J\'ai signé ce stage</button>' : "") +
