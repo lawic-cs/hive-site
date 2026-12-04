@@ -569,6 +569,8 @@ async def parcours_preparation(b):
         await page.goto(B + "parcours.html"); await page.wait_for_selector("#preparation .pilier", timeout=20000)
         sl = await txt(page, "#savoirs .seuils-langues")
         R.check(P, "seuils de langue près des savoir-faire anglais et orthographe", all(w in sl for w in ("TOEIC 785", "945", "TOEFL 72", "Voltaire 500", "700")), sl)
+        sv = await page.eval_on_selector("#savoirs", "e => e.textContent")
+        R.check(P, "savoir-faire M&A : Merge model ajouté, les autres gardés", all(w in sv for w in ("Merge model", "Modélisation LBO", "Valorisation : DCF", "Analyse des états financiers", "Questions fit")), sv[:200])
         await page.screenshot(path=SHOTS + "/parcours-preparation.png", full_page=True)
     await etape(P, "piliers", s())
     fin(P, errs, db); await ctx.close()

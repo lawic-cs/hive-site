@@ -58,7 +58,7 @@ window.HIVE_DATA = {
         ],
         cibleEchelle: "mid",
         /* Savoir-faire attendus en entretien (en plus de l'anglais, de l'orthographe, du CV et du pitch) */
-        savoirs: ["Valorisation : DCF, comparables, transactions", "Modélisation LBO", "Analyse des états financiers", "Tests en ligne : raisonnement, Excel, PowerPoint", "Questions fit : pourquoi le M&A, pourquoi cette banque"],
+        savoirs: ["Valorisation : DCF, comparables, transactions", "Modélisation LBO", "Merge model", "Analyse des états financiers", "Tests en ligne : raisonnement, Excel, PowerPoint", "Questions fit : pourquoi le M&A, pourquoi cette banque"],
         options: {
           l3: [["Boutique de conseil financier", "Une première expérience proche des transactions."], ["Direction financière d'une PME ou ETI", "Recommandé : un premier élément crédible en finance."], ["Cabinet d'expertise comptable", "Pour sécuriser une première expérience financière."]],
           p1: {

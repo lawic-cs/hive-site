@@ -84,7 +84,7 @@ un `insert` en rôle `anon` ou `authenticated` dans une transaction annulée, av
 ## 10. Savoir-faire M&A alignés sur le classeur (basse)
 Les maîtrises clés M&A de Loïc sont Modélisation LBO, Valorisation, Merge model. Ajouter « Merge model » aux savoir-faire
 de `data.js` (`parcours.metiers.ma.savoirs`) sans retirer les autres (ils servent à l'avis Hive).
-- [ ] Fait
+- [x] Fait le 04/12/2026 : « Merge model » ajouté après « Modélisation LBO » ; 6 savoir-faire M&A (9 avec les communs), aucun retiré.
 
 ## Attendre Loïc
 - « Ta première étape » (aperçu visiteur) : Loïc dit « c'est la base » ; garder l'étape ou montrer le chemin (formation puis livre) ?
