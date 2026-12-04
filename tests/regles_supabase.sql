@@ -38,6 +38,8 @@ set local role anon;
 -- Menu : clic sur une rubrique « Bientôt » (shell)
 select pg_temp.essai('visiteur · clic Marché', 'accepté', $q$ insert into interets (rubrique) values ('marche') $q$);
 select pg_temp.essai('visiteur · clic Investir', 'accepté', $q$ insert into interets (rubrique) values ('investir') $q$);
+select pg_temp.essai('visiteur · clic vers un livre Amazon', 'accepté', $q$ insert into clics_liens (page, type, libelle, url) values ('parcours', 'livre', 'Vernimmen', 'https://link.amazon/B0b3fk4Ql') $q$);
+select pg_temp.essai('visiteur · clic de type inconnu', 'refusé', $q$ insert into clics_liens (page, type, libelle, url) values ('parcours', 'pub', 'x', 'https://exemple.fr') $q$);
 select pg_temp.essai('visiteur · clic Mon appartement', 'accepté', $q$ insert into interets (rubrique) values ('appartement') $q$);
 -- Page Proposer un logement (pageProposer) : source « contact », sans email
 select pg_temp.essai('visiteur · Proposer un logement', 'accepté', $q$
@@ -65,6 +67,7 @@ select set_config('request.jwt.claims', json_build_object('sub', eleve, 'role', 
 set local role authenticated;
 
 select pg_temp.essai('élève · clic Marché', 'accepté', $q$ insert into interets (rubrique) values ('marche') $q$);
+select pg_temp.essai('élève · clic vers le site d''une formation', 'accepté', $q$ insert into clics_liens (page, type, libelle, url) values ('parcours', 'formation', 'Trainy', 'https://trainy.co/') $q$);
 select pg_temp.essai('élève · clic Mon appartement', 'accepté', $q$ insert into interets (rubrique) values ('appartement') $q$);
 select pg_temp.essai('élève · Proposer un logement (connecté)', 'accepté', $q$
   insert into logements_proposes (source, nom, telephone, ville, message, consentement)

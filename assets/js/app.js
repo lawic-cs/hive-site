@@ -168,6 +168,14 @@
     document.addEventListener("click", function (e) {
       var m = e.target.closest("[data-toast]");
       if (m) toast(m.getAttribute("data-toast"));
+      var sortant = e.target.closest("a[href]");
+      if (sortant && /^https?:/i.test(sortant.href) && sortant.host !== location.host) {
+        var typ = sortant.getAttribute("data-clic") || (/amazon/i.test(sortant.host) ? "livre" : "site");
+        track("lien_" + typ);
+        var cl = sb();
+        if (cl && !(CTX && CTX.admin)) cl.from("clics_liens").insert({ page: String(PAGE || "").slice(0, 40), type: typ,
+          libelle: (sortant.getAttribute("data-clic-libelle") || sortant.textContent || "").replace(/\s+/g, " ").trim().slice(0, 200), url: sortant.href.slice(0, 500) }).then(function () {}, function () {});
+      }
       var b = e.target.closest("[data-bientot]");
       if (b) {
         e.preventDefault();
@@ -1449,7 +1457,16 @@
     return "https://www.amazon.fr/s?k=" + encodeURIComponent(String(titre).replace(/[()]/g, " ").replace(/\s+/g, " ").trim()) + "&i=stripbooks" + (D.amazonTag ? "&tag=" + D.amazonTag : "");
   }
   function aLivre(titre, cls) {
-    return '<a class="' + (cls || "lien-livre") + '" href="' + esc(lienAmazon(titre)) + '" target="_blank" rel="sponsored nofollow noopener">' + esc(titre) + "</a>";
+    return '<a class="' + (cls || "lien-livre") + '" href="' + esc(lienAmazon(titre)) + '" target="_blank" rel="sponsored nofollow noopener" data-clic="livre">' + esc(titre) + "</a>";
+  }
+  /* Site officiel d'une formation ou d'un événement (data.js, liensSites) ; sans site connu, le titre seul */
+  function lienSite(titre) {
+    var nt = norm(String(titre || "")), x = (D.liensSites || []).filter(function (k) { return nt.indexOf(k[0]) !== -1; })[0];
+    return x ? x[1] : null;
+  }
+  function aSite(titre, type) {
+    var u = lienSite(titre);
+    return u ? '<a class="lien-site" href="' + esc(u) + '" target="_blank" rel="noopener" data-clic="' + type + '" data-clic-libelle="' + esc(titre) + '">' + esc(titre) + "</a>" : esc(titre);
   }
   var PHRASE_GRATUIT = "Hive est entièrement gratuit pour les étudiants.";
   function ecoleDuCampus(cp) {
@@ -2265,14 +2282,15 @@
         c.from("logements_proposes").select("*").order("created_at", { ascending: false }),
         c.from("campus").select("*").order("created_at", { ascending: false }),
         c.from("interets").select("rubrique"),
+        c.from("clics_liens").select("type, libelle, url"),
         c.from("signalements").select("*").order("created_at", { ascending: false }),
         c.from("parcours_elements").select("*").order("created_at")
       ]);
       var profils = res[0].data || [], cands = res[1].data || [], logs = res[2].data || [], props = res[3].data || [];
-      var offres = res[4].data || [], campus = res[5].data || [], clics = res[6].data || [], signaux = res[7].data || [];
+      var offres = res[4].data || [], campus = res[5].data || [], clics = res[6].data || [], sortants = res[7].data || [], signaux = res[8].data || [];
       campusAdmin = campus;
       var elementsDe = {};
-      (res[8].data || []).forEach(function (x) { (elementsDe[x.user_id] = elementsDe[x.user_id] || []).push(x); });
+      (res[9].data || []).forEach(function (x) { (elementsDe[x.user_id] = elementsDe[x.user_id] || []).push(x); });
       var signauxNouv = signaux.filter(function (x) { return x.statut === "nouveau"; });
       var campusDe = {};
       campus.forEach(function (x) { campusDe[x.id] = x; });
@@ -2467,6 +2485,16 @@
             '<select data-statut-signal="' + x.id + '" aria-label="Statut">' + ["nouveau", "traité"].map(function (sx) { return "<option" + (x.statut === sx ? " selected" : "") + ">" + sx + "</option>"; }).join("") + "</select></article>";
         }).join("") : '<p class="sub">Aucun signalement pour le moment.</p>') + "</section>" +
 
+        (function () {
+          /* Liens vers d'autres sites : livres, formations, événements (table clics_liens, sans identifiant) */
+          var parLien = {}, parType = { livre: 0, formation: 0, evenement: 0, site: 0 };
+          sortants.forEach(function (x) { var k = x.type + "|" + (x.libelle || x.url); parLien[k] = (parLien[k] || 0) + 1; parType[x.type] = (parType[x.type] || 0) + 1; });
+          var top = Object.keys(parLien).sort(function (a, b) { return parLien[b] - parLien[a]; }).slice(0, 30);
+          var nomType = { livre: "Livre", formation: "Formation", evenement: "Événement", site: "Autre site" };
+          return '<section class="glass card" id="liens-cliques"><h2>Liens les plus cliqués</h2><p class="sub">Clics des étudiants vers d\'autres sites (Amazon, formations, événements), comptés même sans accord pour Clarity, sans savoir qui a cliqué.</p>' +
+            dl([["Livres", String(parType.livre) + " clic(s)"], ["Formations", String(parType.formation) + " clic(s)"], ["Événements", String(parType.evenement) + " clic(s)"], ["Autres sites", String(parType.site) + " clic(s)"]]) +
+            (top.length ? dl(top.map(function (k) { var t = k.split("|"); return [nomType[t[0]] + " · " + t.slice(1).join("|"), String(parLien[k]) + " clic(s)"]; })) : '<p class="sub">Aucun clic pour le moment.</p>') + "</section>";
+        })() +
         '<section class="glass card"><h2>Intérêt pour les rubriques à venir</h2><p class="sub">Clics des étudiants sur les rubriques grisées.</p>' +
         dl([["Marché", String(nbClics.marche || 0) + " clic(s)"], ["Investir", String(nbClics.investir || 0) + " clic(s)"], ["Mon appartement", String(nbClics.appartement || 0) + " clic(s)"]]) + "</section>";
     }
@@ -3166,7 +3194,7 @@
         return '<article class="action-carte">' +
           (faisable ? '<input type="checkbox" class="action-carte__case" data-action-faite="' + i + '" aria-label="' + esc("C'est fait : " + x.titre) + '">' : '<span class="action-carte__puce" aria-hidden="true"></span>') +
           '<div class="action-carte__texte"><strong>' + esc(x.titre) + '</strong><span class="muted">' + esc(x.detail) +
-          (x.livre ? ' · <a class="lien-livre" href="' + esc(lienAmazon(x.livre)) + '" target="_blank" rel="sponsored nofollow noopener">Voir le livre sur Amazon</a> <small>(lien partenaire)</small>' : "") + "</span></div>" +
+          (x.livre ? ' · <a class="lien-livre" href="' + esc(lienAmazon(x.livre)) + '" target="_blank" rel="sponsored nofollow noopener" data-clic="livre" data-clic-libelle="' + esc(x.livre) + '">Voir le livre sur Amazon</a> <small>(lien partenaire)</small>' : "") + "</span></div>" +
           '<span class="action-carte__quand">' + esc(x.quand) + "</span></article>";
       }
       var faitesSemaine = st.elements.filter(function (e) { return e.created_at && (Date.now() - new Date(e.created_at)) < 7 * 864e5; }).length;
@@ -3355,7 +3383,7 @@
             return '<button type="button" class="savoir-btn pastille pastille--' + x.statut + '" data-pil-savoir="' + i + '" aria-label="' + esc(x.titre + " : " + statutLib[x.statut].toLowerCase() + ". Touche pour changer.") + '">' +
               '<span class="savoirs__nom">' + esc(x.titre) + '</span><span class="pastille__etat">' + esc(statutLib[x.statut]) + "</span></button>";
           }).join("") + "</div>",
-          esc(PIL.conseils.technique) + (pp.formations[0] ? " Formation : " + esc(pp.formations[0]) + "." : "") + (pp.livres[0] ? " Livre : " + aLivre(pp.livres[0]) + "." : "")),
+          esc(PIL.conseils.technique) + (pp.formations[0] ? " Formation : " + aSite(pp.formations[0], "formation") + "." : "") + (pp.livres[0] ? " Livre : " + aLivre(pp.livres[0]) + "." : "")),
         pilier("operationnels", "Networking opérationnel", somme(ops), N.operationnels,
           fam.operationnels ? '<p class="muted">Qui contacter : ' + esc(fam.operationnels) + ".</p>" : "", esc(PIL.conseils.reseau),
           '<button type="button" class="btn btn--ghost btn--sm" data-pil-ajout="ops">Ajouter un échange</button>'),
@@ -3365,9 +3393,9 @@
         pilier("livres", "Livres", livres.length, N.livres,
           '<ul class="pilier__liste">' + st.pil.livres.map(function (t, i) { return ligne(aLivre(t), fait(livres, t), 'data-pil-livre="' + i + '"'); }).join("") + "</ul>", ""),
         pilier("formations", "Formations", autresF.length, N.formations,
-          '<ul class="pilier__liste">' + st.pil.formations.map(function (t, i) { return ligne(esc(t), fait(autresF, t), 'data-pil-formation="' + i + '"'); }).join("") + "</ul>", ""),
+          '<ul class="pilier__liste">' + st.pil.formations.map(function (t, i) { return ligne(aSite(t, "formation"), fait(autresF, t), 'data-pil-formation="' + i + '"'); }).join("") + "</ul>", ""),
         pilier("evenements", "Événements", evts.length, N.evenements,
-          '<p class="eyebrow">Ce semestre</p><ul class="pilier__liste">' + propEv.map(function (t, i) { return ligne(esc(t), fait(evts, t), 'data-pil-evenement="' + i + '"'); }).join("") + "</ul>",
+          '<p class="eyebrow">Ce semestre</p><ul class="pilier__liste">' + propEv.map(function (t, i) { return ligne(aSite(t, "evenement"), fait(evts, t), 'data-pil-evenement="' + i + '"'); }).join("") + "</ul>",
           "Exemples : ça dépend du lieu. " + (N.evenementsParSemestre || 2) + " événements proposés par semestre. " +
           '<a href="explorer.html?type=' + encodeURIComponent("Événements") + '">Tous les événements pour ton objectif</a>')
       ];
@@ -3931,7 +3959,7 @@
       var gratuit = info.prix === "Gratuit";
       return { id: "evt-" + norm(t).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""), exemple: !info.confirme, evt: x, type: "Événements", format: info.format || "",
         gratuit: gratuit, max100: gratuit, rencontres: true, icone: "users", genre: "Événement" + (info.format ? " · " + info.format.toLowerCase() : ""),
-        titre: t.replace(/ton école/g, "{ecole}"), meta: [info.quand, info.lieu, info.prix].join(" · "), pourQui: pourQui,
+        titre: t.replace(/ton école/g, "{ecole}"), meta: [info.quand, info.lieu, info.prix].join(" · "), pourQui: pourQui, site: lienSite(t),
         tags: [["Rencontres", true, "users"]] };
     });
   }
@@ -3988,7 +4016,8 @@
           '<div><span class="eyebrow">' + esc(c.genre) + '</span><span class="result__title">' + esc(c.titre) + '</span><span class="muted">' + esc(c.meta) + "</span>" + (c.pourQui ? '<span class="muted result__pour">Pour : ' + esc(c.pourQui) + "</span>" : "") + "</div></div>" +
           tags((c.exemple ? [["Exemple", false]] : []).concat(c.tags || [])) +
           '<div class="result__actions">' +
-          (c.lien ? '<a class="btn btn--sm" href="' + esc(c.lien) + '" target="_blank" rel="sponsored nofollow noopener" data-lien-partenaire="' + esc(c.id) + '">Voir sur ' + esc(c.partenaire || "le site") + ico("arrow") + "</a>" : "") +
+          (c.lien ? '<a class="btn btn--sm" href="' + esc(c.lien) + '" target="_blank" rel="sponsored nofollow noopener" data-lien-partenaire="' + esc(c.id) + '" data-clic="livre" data-clic-libelle="' + esc(c.titre) + '">Voir sur ' + esc(c.partenaire || "le site") + ico("arrow") + "</a>" : "") +
+          (!c.lien && (c.site || lienSite(c.titre)) ? '<a class="btn btn--sm btn--ghost" href="' + esc(c.site || lienSite(c.titre)) + '" target="_blank" rel="noopener" data-clic="' + (c.type === "Événements" ? "evenement" : "formation") + '" data-clic-libelle="' + esc(c.titre) + '">Voir le site' + ico("arrow") + "</a>" : "") +
           '<button type="button" class="pill-btn" data-plan="' + c.id + '" aria-pressed="' + on + '">' + (on ? ico("check") + "Dans mon plan" : ico("plus") + "Ajouter à mon plan") + "</button></div>" +
           (c.lien ? '<p class="result__partenaire">Lien partenaire ' + esc(c.partenaire || "") + "</p>" : "") + "</article>";
       }).join("") : '<p class="empty glass">Aucun résultat avec ces filtres.</p>';

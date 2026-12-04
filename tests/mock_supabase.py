@@ -34,6 +34,7 @@ class DB:
             "autour": [{"icone": "bus", "titre": "Bus vers le campus", "texte": "Lignes B1, 21 Jet et 24"}, {"icone": "book", "titre": "Bibliothèque", "texte": "BU à 300 m"}], "propose_par": None, "created_at": "2026-11-30T09:00:00Z"}]
         self.offres = []
         self.interets = []
+        self.sortants = []
         self.cands = []
         self.elements = []
         self.signaux = []
@@ -103,6 +104,8 @@ class DB:
                 return await ok(self.offres if self.admin else [o for o in self.offres if o.get("user_id") == UID])
             if table == "interets":
                 return await ok(self.interets if self.admin else [])
+            if table == "clics_liens":
+                return await ok(self.sortants if self.admin else [])
             if table == "parcours_elements":
                 return await ok(list(self.elements))
             if table == "signalements":
@@ -201,6 +204,8 @@ class DB:
                 return await ok(row if single else [row], 201)
             if table == "logements_proposes":
                 self.offres.append(dict(data, id=str(uuid.uuid4()), statut="nouveau", created_at="2026-11-30T10:00:00Z")); return await route.fulfill(status=201, body="")
+            if table == "clics_liens":
+                self.sortants.append(dict(data)); return await route.fulfill(status=201, body="")
             if table == "interets":
                 self.interets.append(dict(data, id=str(uuid.uuid4()))); return await route.fulfill(status=201, body="")
             if table == "parcours_elements":

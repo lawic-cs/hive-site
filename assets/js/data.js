@@ -163,6 +163,28 @@ window.HIVE_DATA = {
   /* Lien Amazon de chaque livre des piliers (piliers.js), vérifié sur amazon.fr le 04/12/2026.
      Un code de 10 caractères = la fiche amazon.fr/dp/<code> avec le tag partenaire ; une adresse = lien partenaire créé par Loïc.
      Un titre plus long qui commence par l'un de ces titres (base théorique : « … ; X pour le VC ») prend le même lien. */
+  /* Site officiel des formations et des événements nommés (piliers.js), ouvert sur le site le 04/12/2026.
+     Le premier mot-clé (minuscules, sans accent) trouvé dans le titre donne le lien. Chaque clic est compté (clics_liens). */
+  liensSites: [
+    ["iccf2@hec", "https://www.first-finance.fr/"], ["iccf@hec", "https://www.first-finance.fr/"], ["strategie @hec", "https://www.first-finance.fr/"],
+    ["training you", "https://training-you.fr/"], ["trainy", "https://trainy.co/"], ["reyzo", "https://reyzo.fr/"],
+    ["google skillshop", "https://skillshop.withgoogle.com/"], ["cfa level i", "https://www.cfainstitute.org/programs/cfa-program"],
+    ["cas officiels en ligne de mckinsey", "https://www.bain.com/careers/hiring-process/"],
+    ["cegos", "https://www.cegos.fr/"], ["hubspot academy", "https://academy.hubspot.com/"],
+    ["ascm cscp", "https://www.ascm.org/learning-development/certifications-credentials/cscp/"],
+    ["bpifrance universite", "https://www.bpifrance-universite.fr/"], ["startup school", "https://www.startupschool.org/"],
+    ["pl-300", "https://learn.microsoft.com/fr-fr/credentials/certifications/data-analyst-associate/"],
+    ["shrm-cp", "https://www.shrm.org/credentials/certification"],
+    ["sustainable investing certificate", "https://www.cfainstitute.org/programs/sustainable-investing-certificate"],
+    ["acca certifr", "https://www.accaglobal.com/gb/en/qualifications/glance/certifr/overview.html"],
+    ["academie de l'export", "https://www.teamfrance-export.fr/"], ["certificat incoterms", "https://academy.iccwbo.org/"],
+    ["fashion institute of technology", "https://www.fitnyc.edu/"], ["wall street prep", "https://www.wallstreetprep.com/"],
+    ["vivatech", "https://vivatech.com/"], ["sitl paris", "https://www.sitl.eu/"], ["changenow", "https://www.changenow.world/"],
+    ["big data & ai paris", "https://www.bigdataparis.com/"], ["dogfinance", "https://dogfinance.com/events"],
+    ["brandstorm", "https://brandstorm.loreal.com/fr"], ["fresque du climat", "https://fresqueduclimat.org/"],
+    ["young lions", "https://www.canneslions.com/"], ["andrh", "https://www.andrh.fr/"],
+    ["team france export", "https://www.teamfrance-export.fr/"], ["startup weekend", "https://www.techstars.com/communities/startup-weekend"]
+  ],
   amazonLivres: {
     "Investment Banking (Rosenbaum et Pearl)": "1119867878",
     "Venture Deals (Feld et Mendelson)": "1119594820",
