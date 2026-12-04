@@ -2818,7 +2818,7 @@
     certificat: { nom: "Certificats", un: "un certificat", icone: "check", types: ["Anglais (TOEIC, TOEFL, IELTS…)", "Français (Voltaire…)", "Finance (AMF, CFA…)", "Autre"],
       titre: "Certificat *", structure: "Organisme", detail: "Score ou niveau" }
   };
-  var PIL = D.piliers || null; /* piliers.js : chargé par parcours.html */
+  var PIL = D.piliers || null; /* piliers.js : chargé par parcours.html et explorer.html (fiches Événements) */
   var NET_PRO = "Échange avec un professionnel", NET_RH = "Échange avec un recruteur (RH)";
   var SAVOIRS_COMMUNS = ["Anglais professionnel", "Français écrit (orthographe)", "CV d'une page et pitch de 2 minutes"];
   var STATUTS_SAVOIR = [["a_travailler", "À travailler"], ["en_cours", "En cours"], ["maitrise", "Maîtrisé"]];
@@ -3319,9 +3319,13 @@
       var livres = forms.filter(function (e) { return e.sous_type === "Livre"; });
       var autresF = forms.filter(function (e) { return e.sous_type !== "Livre"; });
       var maitr = maitrisesPoste();
-      var propEv = (pp.evenements || []).filter(function (x) { return !/\?\s*$/.test(x); });
-      (fam.evenements || []).forEach(function (x) { if (propEv.length < (N.evenementsParSemestre || 2) && propEv.indexOf(x) === -1) propEv.push(x); });
-      propEv = propEv.slice(0, N.evenementsParSemestre || 2);
+      /* 2 événements par semestre (sujet 8) : ceux du poste puis ceux de sa famille, et on avance de 2 à chaque semestre
+         (semestre 1 : septembre à janvier, semestre 2 : février à août) */
+      var poolEv = (pp.evenements || []).concat(fam.evenements || []).filter(function (x, k, l) { return !/\?\s*$/.test(x) && l.indexOf(x) === k; });
+      var nEv = Math.min(N.evenementsParSemestre || 2, poolEv.length), auj = new Date(), mo = auj.getMonth();
+      var semestre = (mo >= 8 ? auj.getFullYear() : auj.getFullYear() - 1) * 2 + (mo >= 1 && mo <= 7 ? 1 : 0);
+      var propEv = [];
+      for (var k = 0; k < nEv; k++) propEv.push(poolEv[(semestre * nEv + k) % poolEv.length]);
       st.pil = { livres: pp.livres || [], formations: pp.formations || [], evenements: propEv };
       function cibleTxt(c) { return Array.isArray(c) ? c[0] + " à " + c[1] : String(c); }
       function pilier(cle, titre, n, cible, corps, conseil, bouton) {
@@ -3355,7 +3359,8 @@
           '<ul class="pilier__liste">' + st.pil.formations.map(function (t, i) { return ligne(esc(t), fait(autresF, t), 'data-pil-formation="' + i + '"'); }).join("") + "</ul>", ""),
         pilier("evenements", "Événements", evts.length, N.evenements,
           '<p class="eyebrow">Ce semestre</p><ul class="pilier__liste">' + propEv.map(function (t, i) { return ligne(esc(t), fait(evts, t), 'data-pil-evenement="' + i + '"'); }).join("") + "</ul>",
-          "Exemples : ça dépend du lieu. " + (N.evenementsParSemestre || 2) + " événements proposés par semestre.")
+          "Exemples : ça dépend du lieu. " + (N.evenementsParSemestre || 2) + " événements proposés par semestre. " +
+          '<a href="explorer.html?type=' + encodeURIComponent("Événements") + '">Tous les événements pour ton objectif</a>')
       ];
       var atteints = cartes.filter(function (h) { return h.indexOf("pilier--ok") !== -1; }).length;
       box.innerHTML = '<div class="section-head"><h2 id="preparation-titre">Ta préparation</h2><span class="muted">' + atteints + " pilier" + (atteints > 1 ? "s" : "") + " sur 6 atteint" + (atteints > 1 ? "s" : "") + "</span></div>" +
@@ -3892,9 +3897,41 @@
     }
   }
 
+  /* Fiches « Événements » (sujet 8 du 04/12) : tirées de piliers.js (postes et familles qui citent l'événement = « pour qui »),
+     complétées par les règles de data.js (lieu, prix, format). Exemples : dates à confirmer. */
+  function evenementsCatalogue() {
+    if (!PIL || !PIL.postes) return [];
+    var E = D.evenements || { defaut: {}, regles: [] }, par = {}, ordre = [];
+    function ajoute(t, cle, id) {
+      if (!t || /\?\s*$/.test(t)) return;
+      if (!par[t]) { par[t] = { postes: [], familles: [] }; ordre.push(t); }
+      if (par[t][cle].indexOf(id) === -1) par[t][cle].push(id);
+    }
+    Object.keys(PIL.familles || {}).forEach(function (f) { (PIL.familles[f].evenements || []).forEach(function (t) { ajoute(t, "familles", f); }); });
+    Object.keys(PIL.postes).forEach(function (id) { (PIL.postes[id].evenements || []).forEach(function (t) { ajoute(t, "postes", id); }); });
+    function nomFamille(id) { var fa = CARR.familles.filter(function (x) { return x.id === id; })[0]; return fa ? fa.nom : id; }
+    return ordre.map(function (t) {
+      var x = par[t], info = Object.assign({}, E.defaut), tl = t.toLowerCase();
+      var r = (E.regles || []).filter(function (k) { return tl.indexOf(k[0]) !== -1; })[0];
+      if (r) Object.assign(info, r[1]);
+      /* Pour qui : les familles entières, puis les postes cités hors de ces familles */
+      var qui = x.familles.map(nomFamille).concat(x.postes.filter(function (p) {
+        return POSTES[p] && x.familles.indexOf(POSTES[p].famille.id) === -1;
+      }).map(function (p) { return POSTES[p].libelle; }));
+      var pourQui = qui.slice(0, 2).join(", ") + (qui.length > 2 ? " et " + (qui.length - 2) + " autre" + (qui.length > 3 ? "s" : "") : "");
+      var gratuit = info.prix === "Gratuit";
+      return { id: "evt-" + norm(t).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""), exemple: true, evt: x, type: "Événements", format: info.format || "",
+        gratuit: gratuit, max100: gratuit, rencontres: true, icone: "users", genre: "Événement" + (info.format ? " · " + info.format.toLowerCase() : ""),
+        titre: t.replace(/ton école/g, "{ecole}"), meta: [info.quand, info.lieu, info.prix].join(" · "), pourQui: pourQui,
+        tags: [["Rencontres", true, "users"]] };
+    });
+  }
+
   /* ---------- Explorer ---------- */
   function pageExplorer(ctx) {
-    var state = { type: "Tout", prix: "Tout", format: "Tout", rencontres: false, q: "" };
+    var typeUrl = new URLSearchParams(window.location.search).get("type");
+    var state = { type: typeUrl || "Tout", prix: "Tout", format: "Tout", rencontres: false, q: "" };
+    if (typeUrl) $$('[data-group="type"]').forEach(function (x) { x.setAttribute("aria-pressed", String(x.getAttribute("data-value") === typeUrl)); });
     var pr = ctx && ctx.m && ctx.m.session && ctx.m.profil, c = sb();
     var plan = (pr && pr.explorer_plan) || store.get("plan", []);
     if (pr && c && !pr.explorer_plan && plan.length) c.from("profils").update({ explorer_plan: plan }).eq("id", pr.id).then(function (r) { if (!r.error) pr.explorer_plan = plan; });
@@ -3905,7 +3942,7 @@
     var metier = tr.theorique ? (po.id === "trading" || po.id === "structuration" ? "trading" : po.id) : "ma";
     $("#eyebrow-metier").textContent = "Mon orientation · " + (tr.theorique ? po.libelle : "M&A");
     /* Postes sans track complète : les 3 ressources de référence de la base théorique */
-    var catalogue = D.catalogue.map(function (x) { return Object.assign({}, x, { titre: perso(x.titre), meta: perso(x.meta) }); });
+    var catalogue = D.catalogue.concat(evenementsCatalogue()).map(function (x) { return Object.assign({}, x, { titre: perso(x.titre), meta: perso(x.meta) }); });
     if (tr.theorique) {
       var rs = po.famille.ressources || {};
       [["livre", "Livre de référence", "book"], ["fr", "Formation française", "check"], ["intl", "Formation ou certification internationale", "check"]].forEach(function (x) {
@@ -3914,6 +3951,7 @@
       });
     }
     function pourMoi(c) {
+      if (c.evt) return c.evt.familles.indexOf(po.famille.id) !== -1 || c.evt.postes.indexOf(po.id) !== -1;
       if (c.metier === "tous" || (c.metier && c.metier === metier)) return true;
       return (c.themes || []).some(function (t) {
         var th = (D.themesCatalogue || {})[t] || {};
@@ -3938,7 +3976,7 @@
       $("#resultats").innerHTML = list.length ? list.map(function (c) {
         var on = plan.indexOf(c.id) !== -1;
         return '<article class="result glass"><div class="result__head"><span class="tile">' + svg(c.icone, 20) + "</span>" +
-          '<div><span class="eyebrow">' + esc(c.genre) + '</span><span class="result__title">' + esc(c.titre) + '</span><span class="muted">' + esc(c.meta) + "</span></div></div>" +
+          '<div><span class="eyebrow">' + esc(c.genre) + '</span><span class="result__title">' + esc(c.titre) + '</span><span class="muted">' + esc(c.meta) + "</span>" + (c.pourQui ? '<span class="muted result__pour">Pour : ' + esc(c.pourQui) + "</span>" : "") + "</div></div>" +
           tags((c.exemple ? [["Exemple", false]] : []).concat(c.tags || [])) +
           '<div class="result__actions">' +
           (c.lien ? '<a class="btn btn--sm" href="' + esc(c.lien) + '" target="_blank" rel="sponsored nofollow noopener" data-lien-partenaire="' + esc(c.id) + '">Voir sur ' + esc(c.partenaire || "le site") + ico("arrow") + "</a>" : "") +

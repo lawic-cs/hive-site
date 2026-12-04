@@ -102,7 +102,6 @@ window.HIVE_DATA = {
     { id: "ty-valo", metier: "ma", type: "Formations", format: "En ligne", gratuit: false, max100: false, rencontres: false, icone: "book", genre: "Formation · en ligne · en anglais", titre: "Breaking into M&A – Valuation", meta: "Training You · 17 vidéos · 42 min", tags: [["Prépa entretiens", true], ["Valorisation", false]] },
     { id: "ty-fiches", metier: "ma", type: "Formations", format: "En ligne", gratuit: false, max100: false, rencontres: false, icone: "book", genre: "Formation · en ligne", titre: "Réussir les entretiens en M&A – Fiches banques", meta: "Training You · process, deals récents, questions d'entretien", tags: [["Prépa entretiens", true], ["Pourquoi cette banque ?", false]] },
     { id: "lbo", exemple: true, metier: "ma", type: "Formations", format: "En ligne", gratuit: false, max100: true, rencontres: false, icone: "chart", genre: "Formation · en ligne", titre: "Modélisation financière et LBO sur Excel", meta: "8 h · cas pratiques corrigés", tags: [["Utile pour ton objectif", false]] },
-    { id: "afterwork", exemple: true, metier: "ma", type: "Événements", format: "Sur place", gratuit: true, max100: true, rencontres: true, icone: "users", genre: "Événement · sur place", titre: "Afterwork des anciens de {ecole} en M&A", meta: "{ville} · gratuit", tags: [["Rencontres", true, "users"]] },
     { id: "portes-ma", exemple: true, metier: "ma", type: "Portes ouvertes", format: "Sur place", gratuit: true, max100: true, rencontres: true, icone: "target", genre: "Portes ouvertes", titre: "Journée découverte d'une boutique M&A mid cap", meta: "Paris · sur inscription", tags: [["Rencontres", true, "users"]] },
     { id: "stage-ma", exemple: true, metier: "ma", type: "Stages", format: "Sur place", gratuit: true, max100: true, rencontres: true, icone: "cal", genre: "Stage · césure P1", titre: "Analyste M&A small cap", meta: "Boutique M&A · {ville} · 6 mois dès juillet", tags: [["Correspond à ta césure P1", true]] },
     { id: "ty-audit", metier: "ma", type: "Formations", format: "En ligne", gratuit: false, max100: false, rencontres: false, icone: "book", genre: "Formation · en ligne", titre: "Réussir les entretiens en Audit", meta: "Training You · 29 vidéos · 1 h 45", tags: [["Prépa entretiens", true], ["Option sécurité", false]] },
@@ -129,6 +128,29 @@ window.HIVE_DATA = {
     { id: "salle", exemple: true, metier: "trading", type: "Portes ouvertes", format: "Sur place", gratuit: true, max100: true, rencontres: true, icone: "target", genre: "Portes ouvertes", titre: "Découverte d'une salle des marchés", meta: "Paris · sur inscription", tags: [["Rencontres", true, "users"]] },
     { id: "stage-tr", exemple: true, metier: "trading", type: "Stages", format: "Sur place", gratuit: true, max100: true, rencontres: true, icone: "cal", genre: "Stage · césure P1", titre: "Assistant trader", meta: "Banque de financement et d'investissement · Paris · 6 mois", tags: [["Correspond à ta césure P1", true]] }
   ],
+
+  /* Événements (sujet 8 du 04/12) : les fiches d'Explorer sont construites depuis piliers.js ; « pour qui » = les postes et
+     familles qui citent l'événement. Ce sont des exemples : dates à confirmer par Loïc avant publication.
+     Pour chaque événement, la première règle dont le mot-clé est dans le titre complète les valeurs par défaut. */
+  evenements: {
+    defaut: { quand: "Date à confirmer", lieu: "Lieu à confirmer", prix: "Prix à confirmer", format: "Sur place" },
+    regles: [
+      ["afterwork", { lieu: "{ville}", prix: "Gratuit" }],
+      ["forum entreprises", { lieu: "{campus}", prix: "Gratuit" }],
+      ["club", { lieu: "{campus}", prix: "Gratuit" }],
+      ["incubateur de ton école", { lieu: "{campus}", prix: "Gratuit" }],
+      ["vivatech", { quand: "Juin (date à confirmer)", lieu: "Paris" }],
+      ["sitl paris", { lieu: "Paris" }],
+      ["salon solutions rh", { lieu: "Paris" }],
+      ["changenow", { lieu: "Paris" }],
+      ["salon big data", { lieu: "Paris" }],
+      ["journée découverte", { lieu: "Sur inscription", prix: "Gratuit" }],
+      ["insight day", { lieu: "Sur inscription", prix: "Gratuit" }],
+      ["visite", { lieu: "Sur inscription", prix: "Gratuit" }],
+      ["concours", { format: "" }],
+      ["case competition", { format: "" }]
+    ]
+  },
 
   /* Identifiant Partenaire Amazon (liens de recherche vers les livres conseillés) */
   amazonTag: "hivepartnersh-21",
