@@ -321,6 +321,7 @@ async def immo_autre_ville(b):
                 await page.goto(B + "explorer.html"); await page.wait_for_timeout(1500)
                 ex = await page.inner_text("#resultats")
                 R.check(P, "Explorer : exemples à son école et sa ville", "anciens de ESSEC" in ex and "Cergy" in ex and "KEDGE" not in ex and "Marseille" not in ex)
+                R.check(P, "Explorer M&A : livre Mastering Private Equity", "Mastering Private Equity" in ex and "IFRS" not in ex)
                 await page.goto(B + "parcours.html"); await page.wait_for_timeout(1500)
                 R.check(P, "avis Hive calculé pour son école (Top 3)", "Top 3" in await page.eval_on_selector("#pourquoi", "e => e.textContent"))
         await etape(P, "logements, zone, Explorer, parcours", s())
@@ -329,7 +330,7 @@ async def immo_autre_ville(b):
 async def immo_mobile(b):
     P = "Logement · téléphone"
     db = DB(); db.profil.update({"motif": "les deux"}); ctx, page, errs = await ctx_for(b, db, MOB)
-    for url in ("index.html", "logement.html?id=tnl-87474486", "compte.html", "proposer.html", "cgu.html"):
+    for url in ("index.html", "logement.html?id=tnl-87474486", "compte.html", "mon-appartement.html", "proposer.html", "cgu.html"):
         async def s(url=url):
             await page.goto(B + url); await page.wait_for_timeout(1300)
             o = await debord(page)

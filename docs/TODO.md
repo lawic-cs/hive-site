@@ -66,7 +66,7 @@ Dans le catalogue Explorer de `data.js` (même forme que les livres existants, `
 - La boîte à outils de l'auditeur financier, 3e éd. : https://link.amazon/B09GxtdXx (thème « dcg »)
 - Comptabilité financière en IFRS, 5e éd. : https://link.amazon/B04jtOnRo (thème « dcg »)
 Ne pas inventer d'auteur ni de nombre de pages : mettre seulement ce qui est sûr.
-- [ ] Fait
+- [x] Fait le 04/12/2026 : 3 livres ajoutés (titre, édition, lien partenaire) ; nouveau thème « pe » (famille Private Equity) : Mastering PE visible en PE et en M&A, les 2 autres pour les postes audit, contrôle et expertise.
 
 ## 8. Événements : 2 par semestre et un catalogue (moyenne)
 Dans Mon parcours, 2 événements proposés par semestre (voir sujet 4). Dans Explorer, un vrai filtre « Événements » :
