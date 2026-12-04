@@ -61,7 +61,9 @@
     ["moi", "Compte", "compte.html", "me", "mobile"]
   ];
   var SECTION = { logements: "logements", logement: "logements", proposer: "logements", marche: "marche", parcours: "parcours", explorer: "parcours", investir: "investir", compte: "moi", admin: "moi", cgu: "moi", appartement: "appartement" };
-  var BIENTOT = { marche: true, investir: true };
+  /* Rubriques fermées aux élèves (« arrive bientôt », clics comptés dans interets) ; l'admin y accède. Mon appartement fermé le 04/12. */
+  var BIENTOT = { marche: true, investir: true, appartement: true };
+  var NOM_BIENTOT = { marche: "Le marché entre étudiants", investir: "L'espace Investir", appartement: "Mon appartement" };
 
   /* ---------- Outils ---------- */
   function svg(name, size) {
@@ -120,7 +122,7 @@
       return NAV.filter(function (n) { return withPill ? n[4] !== "connecte" : n[4] !== "mobile"; }).map(function (n) {
         var icone = n[0] === "moi" ? '<span class="avatar avatar--nav" data-avatar aria-hidden="true">' + svg("me", 18) + "</span>" : svg(n[3], withPill ? 22 : 20);
         var inner = withPill ? '<span class="pill">' + icone + '</span><span data-nav-label="' + n[0] + '">' + n[1] + "</span>" : icone + n[1];
-        var soon = n[4] === "bientot";
+        var soon = n[4] === "bientot" || !!BIENTOT[n[0]];
         return '<a href="' + n[2] + '"' + (n[0] === cur ? ' aria-current="page"' : "") + (n[4] === "connecte" ? " data-connecte hidden" : "") +
           (soon ? ' class="is-soon" data-bientot="' + n[0] + '" aria-disabled="true" title="Bientôt disponible"' : "") + ">" + inner +
           (soon && !withPill ? '<span class="soon-tag">Bientôt</span>' : "") + "</a>";
@@ -141,7 +143,7 @@
     var top = document.createElement("div");
     top.className = "topbar topbar--mobile";
     top.innerHTML = '<a class="brand" href="index.html"><img src="assets/img/logo.png" alt="" width="30" height="30"><span>HIVE</span></a>' +
-      '<span class="topbar__actions"><a class="top-link" href="mon-appartement.html" data-connecte hidden aria-label="Mon appartement" title="Mon appartement"' + (cur === "appartement" ? ' aria-current="page"' : "") + ">" + svg("building", 20) + "</a>" +
+      '<span class="topbar__actions"><a class="top-link" href="mon-appartement.html" data-connecte hidden aria-label="Mon appartement" title="Mon appartement"' + (cur === "appartement" ? ' aria-current="page"' : "") + (BIENTOT.appartement ? ' data-bientot="appartement" aria-disabled="true"' : "") + ">" + svg("building", 20) + "</a>" +
       '<a class="avatar avatar--top" href="compte.html" data-avatar aria-label="Mon compte">' + svg("me", 18) + "</a></span>";
     var page = $(".page");
     page.insertBefore(top, page.firstChild);
@@ -170,7 +172,7 @@
       if (b) {
         e.preventDefault();
         var rub = b.getAttribute("data-bientot");
-        toast((rub === "marche" ? "Le marché entre étudiants" : "L'espace Investir") + " arrive bientôt. Merci de ton intérêt !");
+        toast((NOM_BIENTOT[rub] || "Cette rubrique") + " arrive bientôt. Merci de ton intérêt !");
         track("clic_bientot_" + rub);
         var c = sb();
         if (c) c.from("interets").insert({ rubrique: rub }).then(function () {}, function () {});
@@ -289,7 +291,8 @@
       $$("[data-profil-carte], .avatar--top").forEach(function (el) { el.setAttribute("title", "Ton dossier est à compléter"); });
     }
     if (ctx.admin) $$("[data-bientot]").forEach(function (a) {
-      a.removeAttribute("data-bientot"); a.removeAttribute("aria-disabled"); a.removeAttribute("title"); a.classList.remove("is-soon");
+      a.removeAttribute("data-bientot"); a.removeAttribute("aria-disabled"); a.classList.remove("is-soon");
+      if (a.getAttribute("title") === "Bientôt disponible") a.removeAttribute("title");
       var t = a.querySelector(".soon-tag"); if (t) t.remove();
     });
     $$("[data-campus]").forEach(function (el) { el.textContent = ctx.campus ? campusCourt(ctx.campus) : el.getAttribute("data-campus"); });
@@ -297,8 +300,8 @@
   function pageBientot(rub) {
     var page = $(".page");
     $$(".page > :not(.topbar)").forEach(function (el) { el.remove(); });
-    page.insertAdjacentHTML("beforeend", '<section class="glass card wait"><span class="bubble">' + svg(rub === "marche" ? "shop" : "invest", 22) + "</span>" +
-      "<h2>" + (rub === "marche" ? "Le marché entre étudiants" : "Investir") + " arrive bientôt</h2>" +
+    page.insertAdjacentHTML("beforeend", '<section class="glass card wait"><span class="bubble">' + svg(({ marche: "shop", investir: "invest", appartement: "building" })[rub] || "home", 22) + "</span>" +
+      "<h2>" + (({ marche: "Le marché entre étudiants", investir: "Investir", appartement: "Mon appartement" })[rub] || "Cette rubrique") + " arrive bientôt</h2>" +
       '<p class="sub">Cette rubrique est en préparation. En attendant, Hive t\'aide à trouver ton logement.</p>' +
       '<a class="btn" href="index.html">Voir les logements</a></section>');
   }
@@ -2282,7 +2285,7 @@
       var sansAutour = campus.filter(function (x) { return x.statut === "validé" && x.lat != null && !(x.autour && x.autour.length); });
       var candsNouv = cands.filter(function (x) { return x.statut === "envoyée"; });
       var nom = function (p) { return ((p.prenom || "") + " " + (p.nom || "")).trim() || p.email; };
-      var nbClics = { marche: 0, investir: 0 };
+      var nbClics = { marche: 0, investir: 0, appartement: 0 };
       clics.forEach(function (x) { nbClics[x.rubrique] = (nbClics[x.rubrique] || 0) + 1; });
       function chip(n, txt, ancre) { return '<a class="stat-chip' + (n ? " is-on" : "") + '" href="#' + ancre + '"><b>' + n + "</b>" + esc(txt) + "</a>"; }
       function fiche(p) {
@@ -2465,7 +2468,7 @@
         }).join("") : '<p class="sub">Aucun signalement pour le moment.</p>') + "</section>" +
 
         '<section class="glass card"><h2>Intérêt pour les rubriques à venir</h2><p class="sub">Clics des étudiants sur les rubriques grisées.</p>' +
-        dl([["Marché", String(nbClics.marche || 0) + " clic(s)"], ["Investir", String(nbClics.investir || 0) + " clic(s)"]]) + "</section>";
+        dl([["Marché", String(nbClics.marche || 0) + " clic(s)"], ["Investir", String(nbClics.investir || 0) + " clic(s)"], ["Mon appartement", String(nbClics.appartement || 0) + " clic(s)"]]) + "</section>";
     }
 
     root.addEventListener("click", async function (e) {

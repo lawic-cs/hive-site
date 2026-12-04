@@ -41,7 +41,7 @@ Fonctions utiles : `shell` (menu), `sb` (client Supabase), `contexte` (campus de
 - Rien d'écrit en dur pour une école ou une ville : tout suit l'école et le campus choisis à l'inscription.
 - Textes : tutoiement pour les étudiants, vouvoiement pour les propriétaires et agences (page Proposer).
   Jamais « pas encore disponible » ni « démo » ; un parcours hors M&A est « en cours de construction ».
-  Marché et Investir gardent « arrive bientôt ».
+  Marché, Investir et Mon appartement (fermé le 04/12) gardent « arrive bientôt » : grisés pour les élèves, clics comptés (`interets`), ouverts à l'admin.
 - Seul admin : lalande.loic@gmail.com. Supprimer un compte = l'archiver. Clarity ne se charge qu'après accord.
 - Mon plan (règle du 02/12) : l'objectif est conseillé dès la période où il devient réaliste ; un choix de l'élève
   (gardé par intitulé dans `profils.parcours_choix`) n'est jamais modifié.
@@ -53,7 +53,7 @@ Fonctions utiles : `shell` (menu), `sb` (client Supabase), `contexte` (campus de
 - Une nouvelle valeur envoyée par un formulaire doit être autorisée par la règle d'insertion, pas seulement par la contrainte
   (incident du 04/12 : « Proposer un logement » refusé). Vérifie en SQL dans une transaction annulée :
   `begin; set local role anon; insert …; rollback;`
-  Après toute migration, lance `tests/regles_supabase.sql` avec `execute_sql` (attendu : ligne BILAN « 51 OK, 0 KO », rien n'est gardé).
+  Après toute migration, lance `tests/regles_supabase.sql` avec `execute_sql` (attendu : ligne BILAN « 53 OK, 0 KO », rien n'est gardé).
 - Migrations : outil Supabase `apply_migration` (nom en snake_case). Si le connecteur Supabase manque, écris le SQL dans
   `supabase/migrations/AAAAMMJJ_nom.sql` et demande à Loïc de l'appliquer.
 - Mails : expéditeur `Hive <contact@hive-student.fr>` (domaine authentifié chez Brevo : DKIM brevo1/brevo2, DMARC, code Brevo dans le DNS Hostinger),
@@ -64,7 +64,7 @@ Fonctions utiles : `shell` (menu), `sb` (client Supabase), `contexte` (campus de
 
 ```
 pip install playwright --break-system-packages   # si besoin ; navigateur : /usr/bin/google-chrome ou CHROME_PATH
-python3 tests/campagne.py tout 2>&1 | grep -E "^✘|BILAN"     # attendu : BILAN tout : 238 OK, 0 KO
+python3 tests/campagne.py tout 2>&1 | grep -E "^✘|BILAN"     # attendu : BILAN tout : 240 OK, 0 KO
 python3 tests/test_objectif.py 2>&1 | grep -E "^✘|BILAN"     # attendu : 26 OK, 0 KO
 ```
 Les autres `tests/test_*.py` impriment des constats ciblés (parcours, admin, mobile, zone…) : lance ceux du sujet.
@@ -73,7 +73,7 @@ Si un comportement change exprès, mets le test à jour dans le même commit. Ca
 
 ## Mettre en ligne
 
-1. Change la version de cache dans toutes les pages : `?v=AAAAMMJJ` + une lettre (aujourd'hui `20261204m`), par exemple
+1. Change la version de cache dans toutes les pages : `?v=AAAAMMJJ` + une lettre (aujourd'hui `20261204n`), par exemple
    `grep -rl "v=20261204e" --include=*.html . | xargs sed -i 's/v=20261204e/v=20261204f/g'`.
 2. Tests verts, puis commit sur `main` (message court en français) et `git push`. GitHub Pages publie en 1 à 2 minutes.
 3. Coche le sujet dans `docs/TODO.md` (date + 1 ligne de résultat) dans le même commit.

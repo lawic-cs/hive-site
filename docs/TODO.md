@@ -91,6 +91,8 @@ de `data.js` (`parcours.metiers.ma.savoirs`) sans retirer les autres (ils serven
 
 - [x] 04/12/2026 : incident corrigé : à l'inscription, l'avis Hive ignorait le campus choisi à l'étape d'avant (KEDGE, Mid Cap, M1 : 6/100 au lieu de 51/100). Le contexte est relu dès que le campus est enregistré ; test ajouté (test_objectif, 26 OK).
 
+- [x] 04/12/2026 : Mon appartement fermé aux élèves comme Marché et Investir (menu et icône du téléphone grisés « Bientôt », page « Mon appartement arrive bientôt », clics comptés dans `interets` avec la rubrique « appartement », visibles dans l'Espace Hive) ; l'admin garde l'accès. Migration `interets_rubrique_appartement` ; règles Supabase : 53 OK.
+
 ## Attendre Loïc
 - « Ta première étape » (aperçu visiteur) : Loïc dit « c'est la base » ; garder l'étape ou montrer le chemin (formation puis livre) ?
 - LinkedIn : déduire écoles et expériences. Piste : import du PDF du profil LinkedIn, validé par l'élève. Étude seulement.
