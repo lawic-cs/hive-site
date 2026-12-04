@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Outfit:wght@400;500;600&display=swap">
-  <link rel="stylesheet" href="assets/css/hive.css?v=20261204b">
+  <link rel="stylesheet" href="assets/css/hive.css?v=20261204c">
 </head>
 <body data-page="parcours">
 <div class="app">
@@ -28,7 +28,18 @@
 
       <section class="glass card apercu" id="apercu" hidden aria-labelledby="apercu-titre"></section>
 
-      <section class="glass card" id="trajectoire" hidden aria-labelledby="trajectoire-titre">
+      <div id="parcours-complet" data-onglet="maintenant">
+      <section class="objectif-bandeau" id="objectif" data-zone="Objectif et avis Hive" aria-labelledby="metier">
+        <div class="objectif-bandeau__texte">
+          <div class="eyebrow">Objectif · premier emploi</div>
+          <div class="objectif-bandeau__titre">
+            <span class="goal__title" id="metier"></span>
+            <button type="button" class="link-btn objectif-bandeau__modifier" data-traj-open aria-expanded="false" aria-controls="trajectoire">Modifier</button>
+          </div>
+        </div>
+        <div class="objectif-bandeau__avis" id="jauge"></div>
+      </section>
+      <section class="glass card trajectoire" id="trajectoire" hidden aria-labelledby="trajectoire-titre">
         <h2 id="trajectoire-titre">Modifier ma trajectoire</h2>
         <p class="sub" id="traj-aide">Change de poste visé ou dis-nous où tu en es : ton programme s'adapte, même si tu découvres Hive en M2.</p>
         <div class="form-grid">
@@ -45,18 +56,6 @@
           <button type="button" class="btn" data-recalc>Recalculer mon parcours</button>
           <button type="button" class="btn btn--ghost" data-traj-close>Annuler</button>
         </div>
-      </section>
-
-      <div id="parcours-complet" data-onglet="maintenant">
-      <section class="objectif-bandeau" id="objectif" data-zone="Objectif et avis Hive" aria-labelledby="metier">
-        <div class="objectif-bandeau__texte">
-          <div class="eyebrow">Objectif · premier emploi</div>
-          <div class="objectif-bandeau__titre">
-            <span class="goal__title" id="metier"></span>
-            <button type="button" class="link-btn objectif-bandeau__modifier" data-traj-open aria-expanded="false" aria-controls="trajectoire">Modifier</button>
-          </div>
-        </div>
-        <div class="objectif-bandeau__avis" id="jauge"></div>
       </section>
 
       <nav class="onglets" id="onglets" aria-label="Parties de mon parcours">
@@ -107,8 +106,8 @@
   </main>
 </div>
 <script src="assets/vendor/supabase.js"></script>
-<script src="assets/js/data.js?v=20261204b"></script>
-<script src="assets/js/carriere.js?v=20261204b"></script>
-<script src="assets/js/app.js?v=20261204b"></script>
+<script src="assets/js/data.js?v=20261204c"></script>
+<script src="assets/js/carriere.js?v=20261204c"></script>
+<script src="assets/js/app.js?v=20261204c"></script>
 </body>
 </html>

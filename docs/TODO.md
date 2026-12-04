@@ -24,7 +24,7 @@ Le panneau (poste visé, « Où en es-tu ? », avis Hive, « Recalculer mon parc
 et s'ouvre juste sous le bandeau « Objectif · premier emploi » quand on clique sur « Modifier » ; il se referme après
 Recalculer ou Annuler. L'avis Hive n'apparaît plus qu'une fois (dans le bandeau ; le panneau montre l'avis recalculé en direct
 seulement quand on change le poste ou l'année). Vérifier téléphone 360 px.
-- [ ] Fait
+- [x] Fait le 04/12/2026 : panneau déplacé sous le bandeau, caché par défaut, refermé après Recalculer ou Annuler ; avis en direct seulement si le poste ou l'année change ; 360 px vérifié.
 
 ## 4. Mon parcours : les 6 piliers de préparation (haute)
 Données : `assets/js/piliers.js` (à charger dans `parcours.html`, et `admin.html` si utile). Normes : 3 maîtrises clés à 100 %,

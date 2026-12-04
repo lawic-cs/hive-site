@@ -3471,8 +3471,11 @@
       }).join("") + "</optgroup>";
     }).join("");
     $("#choix-annee").innerHTML = ANNEE_ACTUELLE.map(function (x) { return '<option value="' + x[0] + '">' + esc(x[1]) + "</option>"; }).join("");
+    /* L'avis Hive n'est montré qu'une fois (bandeau) : le panneau n'affiche l'avis recalculé que si le poste ou l'année change */
     function majJaugeChoix() {
-      $("#jauge-choix").innerHTML = jaugeHtml(avisObjectif(POSTES[$("#choix-metier").value], groupe, $("#choix-annee").value, st.elements, savoirs()), true);
+      var po = $("#choix-metier").value, an = $("#choix-annee").value;
+      $("#jauge-choix").innerHTML = po === st.poste && an === st.annee ? "" :
+        jaugeHtml(avisObjectif(POSTES[po], groupe, an, st.elements, savoirs()), true);
     }
     function ouvrirPanel() {
       $("#choix-metier").value = st.poste;
@@ -3480,6 +3483,7 @@
       majJaugeChoix();
       panel.hidden = false;
       openBtn.setAttribute("aria-expanded", "true");
+      if (panel.scrollIntoView) panel.scrollIntoView({ block: "nearest", behavior: "smooth" });
     }
     function closePanel() { panel.hidden = true; openBtn.setAttribute("aria-expanded", "false"); }
     openBtn.addEventListener("click", function () { if (!panel.hidden) closePanel(); else { ouvrirPanel(); $("#choix-metier").focus(); } });
