@@ -53,6 +53,7 @@ Fonctions utiles : `shell` (menu), `sb` (client Supabase), `contexte` (campus de
 - Une nouvelle valeur envoyée par un formulaire doit être autorisée par la règle d'insertion, pas seulement par la contrainte
   (incident du 04/12 : « Proposer un logement » refusé). Vérifie en SQL dans une transaction annulée :
   `begin; set local role anon; insert …; rollback;`
+  Après toute migration, lance `tests/regles_supabase.sql` avec `execute_sql` (attendu : ligne BILAN « 51 OK, 0 KO », rien n'est gardé).
 - Migrations : outil Supabase `apply_migration` (nom en snake_case). Si le connecteur Supabase manque, écris le SQL dans
   `supabase/migrations/AAAAMMJJ_nom.sql` et demande à Loïc de l'appliquer.
 - Fonction `notifier` : mails Brevo, constante `SITE = "https://hive-student.fr/"`. `autour-campus` : inutilisable (Overpass refuse).
@@ -70,7 +71,7 @@ Si un comportement change exprès, mets le test à jour dans le même commit. Ca
 
 ## Mettre en ligne
 
-1. Change la version de cache dans toutes les pages : `?v=AAAAMMJJ` + une lettre (aujourd'hui `20261204h`), par exemple
+1. Change la version de cache dans toutes les pages : `?v=AAAAMMJJ` + une lettre (aujourd'hui `20261204i`), par exemple
    `grep -rl "v=20261204e" --include=*.html . | xargs sed -i 's/v=20261204e/v=20261204f/g'`.
 2. Tests verts, puis commit sur `main` (message court en français) et `git push`. GitHub Pages publie en 1 à 2 minutes.
 3. Coche le sujet dans `docs/TODO.md` (date + 1 ligne de résultat) dans le même commit.

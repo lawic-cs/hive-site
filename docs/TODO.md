@@ -79,7 +79,7 @@ Commencer avec les événements de `piliers.js` marqués « exemple » ; dates �
 Ajouter `tests/regles_supabase.sql` : pour chaque formulaire public (logements_proposes, candidatures, signalements…),
 un `insert` en rôle `anon` ou `authenticated` dans une transaction annulée, avec chaque valeur envoyée par le site.
 À lancer avec l'outil Supabase `execute_sql` après toute migration.
-- [ ] Fait
+- [x] Fait le 04/12/2026 : `tests/regles_supabase.sql` (51 cas : visiteur et élève validé, chaque valeur des formulaires, plus les refus attendus) ; lancé sur la base : 51 OK, 0 KO, rien de gardé.
 
 ## 10. Savoir-faire M&A alignés sur le classeur (basse)
 Les maîtrises clés M&A de Loïc sont Modélisation LBO, Valorisation, Merge model. Ajouter « Merge model » aux savoir-faire

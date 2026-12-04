@@ -1,0 +1,142 @@
+-- Hive : test des règles d'insertion (RLS + contraintes) de chaque formulaire du site.
+-- À lancer avec l'outil Supabase execute_sql (projet yefmrfsknamcbzbxrgjg) après toute migration.
+-- Rien n'est gardé : tout se passe dans une transaction annulée (rollback à la fin).
+-- Résultat : une ligne par cas. bilan = « OK » si le site obtient ce qui est attendu ; toute ligne « KO » est à corriger
+-- (incident du 04/12 : « Proposer un logement » refusé par la règle d'insertion alors que la contrainte l'acceptait).
+-- Si un formulaire du site envoie une nouvelle valeur, ajoute-la ici dans le même commit.
+
+begin;
+
+create temp table resultats (n serial, cas text, attendu text, obtenu text, detail text) on commit drop;
+grant all on resultats to anon, authenticated;
+grant usage on sequence resultats_n_seq to anon, authenticated;
+
+-- Un élève validé (hors compte admin) et une annonce sur laquelle il n'a pas encore postulé, pris dans la base
+create temp table ctx on commit drop as
+  select p.id as eleve, u.email as email,
+    (select l.id from logements l where not exists (select 1 from candidatures c where c.user_id = p.id and c.logement_id = l.id) limit 1) as logement
+  from profils p join auth.users u on u.id = p.id
+  where p.statut_compte = 'validé' and u.email <> 'lalande.loic@gmail.com'
+  limit 1;
+grant select on ctx to anon, authenticated;
+
+-- essai(cas, attendu, requête) : lance la requête avec le rôle courant et note si elle est acceptée ou refusée
+create function pg_temp.essai(p_cas text, p_attendu text, p_sql text) returns void language plpgsql as $$
+begin
+  begin
+    execute p_sql;
+    insert into pg_temp.resultats (cas, attendu, obtenu) values (p_cas, p_attendu, 'accepté');
+  exception when others then
+    insert into pg_temp.resultats (cas, attendu, obtenu, detail) values (p_cas, p_attendu, 'refusé', sqlstate || ' ' || sqlerrm);
+  end;
+end $$;
+
+-- ============ 1. Visiteur (rôle anon) ============
+select set_config('request.jwt.claims', '{"role":"anon"}', true), set_config('request.jwt.claim.sub', '', true);
+set local role anon;
+
+-- Menu : clic sur une rubrique « Bientôt » (shell)
+select pg_temp.essai('visiteur · clic Marché', 'accepté', $q$ insert into interets (rubrique) values ('marche') $q$);
+select pg_temp.essai('visiteur · clic Investir', 'accepté', $q$ insert into interets (rubrique) values ('investir') $q$);
+-- Page Proposer un logement (pageProposer) : source « contact », sans email
+select pg_temp.essai('visiteur · Proposer un logement', 'accepté', $q$
+  insert into logements_proposes (source, nom, telephone, ville, message, consentement)
+  values ('contact', 'Jean Dupont', '06 00 00 00 00', 'Marseille', 'Studio meublé, libre en janvier', true) $q$);
+select pg_temp.essai('visiteur · Proposer un logement sans message', 'accepté', $q$
+  insert into logements_proposes (source, nom, telephone, ville, message, consentement)
+  values ('contact', 'Jean Dupont', '0600000000', 'Lyon', null, true) $q$);
+-- Ce que le site n'envoie pas en visiteur : doit être refusé
+select pg_temp.essai('visiteur · départ d''élève sans compte', 'refusé', $q$
+  insert into logements_proposes (source, nom, ville, consentement) values ('eleve', 'Jean Dupont', 'Lyon', true) $q$);
+select pg_temp.essai('visiteur · proposition déjà « traitée »', 'refusé', $q$
+  insert into logements_proposes (source, nom, telephone, statut, consentement) values ('contact', 'Jean Dupont', '0600000000', 'traité', true) $q$);
+select pg_temp.essai('visiteur · candidature', 'refusé', $q$
+  insert into candidatures (logement_id, type) select logement, 'candidature' from pg_temp.ctx $q$);
+select pg_temp.essai('visiteur · signalement', 'refusé', $q$
+  insert into signalements (type, page, element, message) values ('erreur', 'parcours', 'M1', 'Test') $q$);
+select pg_temp.essai('visiteur · campus proposé', 'refusé', $q$
+  insert into campus (nom, lieu, statut) values ('Campus test', 'Paris', 'proposé') $q$);
+
+-- ============ 2. Élève connecté et validé (rôle authenticated) ============
+reset role;
+select set_config('request.jwt.claims', json_build_object('sub', eleve, 'role', 'authenticated', 'email', email)::text, true),
+       set_config('request.jwt.claim.sub', eleve::text, true) from pg_temp.ctx;
+set local role authenticated;
+
+select pg_temp.essai('élève · clic Marché', 'accepté', $q$ insert into interets (rubrique) values ('marche') $q$);
+select pg_temp.essai('élève · Proposer un logement (connecté)', 'accepté', $q$
+  insert into logements_proposes (source, nom, telephone, ville, message, consentement)
+  values ('contact', 'Camille Test', '0600000000', 'Marseille', null, true) $q$);
+
+-- Mon appartement · « Je quitte mon logement » (brancherDepart) : chaque type et chaque valeur de « Meublé »
+select pg_temp.essai('élève · Je quitte mon logement · type ' || coalesce(t.type, 'vide') || ' · meublé ' || coalesce(t.meuble, 'vide'), 'accepté', format($q$
+  insert into logements_proposes (source, user_id, nom, email, telephone, dispo_le, ville, adresse, type, surface, loyer_cc, meuble,
+    contact_proprio, proprio_ok, message, consentement)
+  select 'eleve', eleve, 'Camille Test', email, null, '2027-01-31', 'Marseille', 'Rue de Rome, 6e', %L, 18.5, 650, %L,
+    'Agence du Port, 04 91 00 00 00', true, 'Lumineux, proche du métro', true from pg_temp.ctx $q$, t.type, t.meuble))
+from (values ('Studio', 'oui'), ('T1', 'non'), ('T1 bis', null), ('T2', 'oui'), ('T3', 'non'),
+             ('Chambre en colocation', 'oui'), ('Résidence étudiante', 'non'), (null, null)) as t(type, meuble);
+select pg_temp.essai('élève · Je quitte mon logement · champs facultatifs vides', 'accepté', $q$
+  insert into logements_proposes (source, user_id, nom, email, telephone, dispo_le, ville, adresse, type, surface, loyer_cc, meuble,
+    contact_proprio, proprio_ok, message, consentement)
+  select 'eleve', eleve, 'Camille Test', email, null, '2027-01-31', 'Lyon', 'Croix-Rousse', null, null, null, null, null, false, null, true from pg_temp.ctx $q$);
+select pg_temp.essai('élève · départ au nom d''un autre compte', 'refusé', $q$
+  insert into logements_proposes (source, user_id, nom, dispo_le, ville, adresse, consentement)
+  values ('eleve', gen_random_uuid(), 'Autre', '2027-01-31', 'Lyon', 'Rue', true) $q$);
+
+-- Fiche logement : candidature et demande de visite (pageLogement)
+select pg_temp.essai('élève · candidature', 'accepté', $q$
+  insert into candidatures (logement_id, type, message) select logement, 'candidature', 'Stage à Marseille dès janvier' from pg_temp.ctx $q$);
+select pg_temp.essai('élève · demande de visite', 'accepté', $q$
+  insert into candidatures (logement_id, type, message, disponibilites) select logement, 'visite', null, 'Mardi après 18 h' from pg_temp.ctx $q$);
+
+-- Inscription : « Mon campus n'est pas dans la liste » (avec ou sans coordonnées), le site relit l'id (returning)
+select pg_temp.essai('élève · campus proposé avec coordonnées', 'accepté', $q$
+  insert into campus (nom, lieu, lat, lon, statut, propose_par)
+  select 'Campus test Hive', '3 avenue Bernard Hirsch, 95000 Cergy', 49.0336, 2.0753, 'proposé', eleve from pg_temp.ctx returning id $q$);
+select pg_temp.essai('élève · campus proposé sans coordonnées', 'accepté', $q$
+  insert into campus (nom, lieu, lat, lon, statut, propose_par)
+  select 'Campus test Hive 2', 'Paris', null, null, 'proposé', eleve from pg_temp.ctx returning id $q$);
+select pg_temp.essai('élève · campus déjà « validé »', 'refusé', $q$
+  insert into campus (nom, lieu, statut, propose_par) select 'Campus test', 'Paris', 'validé', eleve from pg_temp.ctx $q$);
+
+-- Mon parcours : éléments de l'historique (formElement, « C'est fait », stage signé, savoir-faire)
+select pg_temp.essai('élève · parcours ' || c.categorie || ' · ' || c.sous_type || ' · ' || c.periode, 'accepté', format($q$
+  insert into parcours_elements (categorie, periode, sous_type, titre, structure, detail, personnes)
+  values (%L, %L, %L, 'Test Hive', 'Structure', 'Détail', %s) $q$, c.categorie, c.periode, c.sous_type, case when c.categorie = 'networking' then '3' else 'null' end))
+from (values
+  ('stage', 'L3', 'Stage'), ('stage', 'C1', 'Alternance'), ('stage', 'C2', 'CDD'), ('stage', 'M2', 'Job étudiant'), ('stage', 'M1', 'Autre contrat'),
+  ('formation', 'M1', 'Formation payante'), ('formation', 'M1', 'Formation gratuite ou MOOC'), ('formation', 'M1', 'Livre'), ('formation', 'L3', 'Cours à l''école'),
+  ('networking', 'M1', 'Événement'), ('networking', 'C1', 'Échange avec un professionnel'), ('networking', 'C2', 'Échange avec un recruteur (RH)'),
+  ('networking', 'M2', 'Rendez-vous ou appel'), ('networking', 'M1', 'Message à un ancien'),
+  ('certificat', 'M1', 'Anglais (TOEIC, TOEFL, IELTS…)'), ('certificat', 'M1', 'Français (Voltaire…)'), ('certificat', 'M1', 'Finance (AMF, CFA…)'), ('certificat', 'M1', 'Autre')
+) as c(categorie, periode, sous_type);
+select pg_temp.essai('élève · parcours stage signé avec poste', 'accepté', $q$
+  insert into parcours_elements (categorie, periode, sous_type, titre, structure, poste_id, detail)
+  values ('stage', 'C1', 'Stage', 'Analyste M&A', 'Boutique', 'ma-mid', 'Signé · début le 01/07/2027 · Paris') $q$);
+select pg_temp.essai('élève · savoir-faire ' || s, 'accepté', format($q$
+  insert into parcours_elements (categorie, titre, statut, periode) values ('savoir', 'Modélisation LBO', %L, null) $q$, s))
+from unnest(array['a_travailler', 'en_cours', 'maitrise']) as s;
+
+-- Mon parcours : signaler une erreur, ou « ta période ne se passe pas comme prévu »
+select pg_temp.essai('élève · signalement erreur', 'accepté', $q$
+  insert into signalements (type, page, element, message) values ('erreur', 'parcours', 'Césure P1', 'Le stage proposé n''existe plus') $q$);
+select pg_temp.essai('élève · retour sur une période', 'accepté', $q$
+  insert into signalements (type, page, element, message) values ('retour', 'parcours', 'Année de M1', 'Je n''ai pas trouvé de stage') $q$);
+
+-- Réservé à l'équipe Hive : refusé pour un élève
+select pg_temp.essai('élève · proposition de logement (équipe Hive)', 'refusé', $q$
+  insert into propositions (user_id, logement_id, note) select eleve, logement, 'test' from pg_temp.ctx $q$);
+
+-- ============ Bilan ============
+reset role;
+select n, case when attendu = obtenu then 'OK' else 'KO' end as bilan, cas, attendu, obtenu, detail
+from pg_temp.resultats
+union all
+select null, 'BILAN', count(*) filter (where attendu = obtenu) || ' OK, ' || count(*) filter (where attendu <> obtenu) || ' KO'
+  || case when (select count(*) from pg_temp.ctx where logement is not null) = 0 then ' (aucun élève validé ou aucune annonce : cas élève incomplets)' else '' end,
+  null, null, null
+from pg_temp.resultats
+order by n nulls last;
+
+rollback;
