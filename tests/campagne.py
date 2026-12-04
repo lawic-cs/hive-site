@@ -340,6 +340,12 @@ async def parcours_apercu(b):
     async def s1():
         await page.goto(B + "parcours.html"); await page.wait_for_selector("#apercu-jauge .apercu__invite", timeout=20000)
         R.check(P, "aucune école présélectionnée (plus de KEDGE par défaut)", await page.eval_on_selector("#apercu-ecole", "e => e.value") == "", await txt(page, "#apercu-jauge"))
+        opts = await page.eval_on_selector_all("#apercu-ecole option", "l => l.map(o => o.value)")
+        libs = await page.eval_on_selector_all("#apercu-ecole option, #apercu-ecole optgroup", "l => l.map(o => o.label || o.textContent)")
+        R.check(P, "écoles : liste simple dans l'ordre du classement, puis universités, puis Autre école",
+                await page.locator("#apercu-ecole optgroup").count() == 0 and not any("Top" in x for x in libs) and len(opts) == 24
+                and opts[1:4] == ["HEC", "ESSEC", "ESCP"] and opts[10] == "KEDGE" and opts[20] == "INSEEC" and opts[21:] == ["Université Paris Dauphine-PSL", "Autre université ou IAE", "autre"]
+                and libs[-1] == "Autre école", ", ".join(opts[1:6]) + " … " + ", ".join(opts[-4:]))
         await page.select_option("#apercu-ecole", "KEDGE"); await page.wait_for_selector("#apercu-jauge .jauge-avis", timeout=5000)
         res = await page.evaluate("""async () => {
           const ec = document.querySelector('#apercu-ecole'), po = document.querySelector('#apercu-poste'), an = document.querySelector('#apercu-annee');

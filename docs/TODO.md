@@ -49,7 +49,9 @@ Avant validation du compte (mode limité), garder le socle commun actuel. Mettre
 Où : aperçu visiteur de `pageParcours` (sélecteur construit avec `CARR.ecolesListe` en groupes Top 3, Top 5…).
 À faire : plus aucun libellé Top 3, Top 5… ; les 20 écoles dans l'ordre de `CARR.classement`, puis les universités, puis « Autre école ».
 Le groupe reste calculé en coulisse pour l'avis Hive.
-- [ ] Fait
+- [x] Fait le 04/12/2026 : liste simple (20 écoles dans l'ordre du classement, 2 universités, « Autre école »), sans aucun libellé Top.
+- Question pour Loïc : ESSCA et IESEG étaient dans l'ancienne liste mais ne font pas partie des 20 du classement ; elles ne sont plus proposées
+  (un élève de l'IESEG passe par « Autre école », donc un calcul prudent Top 20 au lieu de Top 15). Faut-il les remettre après les 20 ?
 
 ## 6. Page « Mon appartement » (moyenne)
 Nouvelle page `mon-appartement.html` (`data-page="appartement"`), dans le menu pour un compte connecté.

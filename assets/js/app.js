@@ -1374,7 +1374,19 @@
     if (e) return e;
     return / universite | iae /.test(n) ? CARR.universites[1] : "autre";
   }
-  function ecolesConnues() { return (CARR.ecolesListe || []).concat(CARR.universites || []); }
+  /* Écoles de la liste (noms courts) rangées dans l'ordre de CARR.classement ; une école hors des 20 n'est pas proposée */
+  function ecolesClassees() {
+    var cl = (CARR.classement || []).map(motsEcole);
+    function rang(e) {
+      var m = motsEcole(e), premier = " " + m.trim().split(" ")[0] + " ";
+      for (var i = 0; i < cl.length; i++) if (cl[i].indexOf(m) !== -1) return i;
+      for (var j = 0; j < cl.length; j++) if (premier.length > 4 && cl[j].indexOf(premier) !== -1) return j;
+      return -1;
+    }
+    return (CARR.ecolesListe || []).map(function (e) { return [e, rang(e)]; }).filter(function (x) { return x[1] !== -1; })
+      .sort(function (a, b) { return a[1] - b[1]; }).map(function (x) { return x[0]; });
+  }
+  function ecolesConnues() { return ecolesClassees().concat(CARR.universites || []); }
   function groupeDeEcole(e) { return e && e !== "autre" ? groupeEcole({ nom: e }) : (CARR.groupeDefaut || "top20"); }
   function libGroupe(g) { var x = CARR.groupes.filter(function (y) { return y[0] === g; })[0]; return x ? x[1] : g; }
   var ORDRE_ETAPES = { L3: 0, M1: 1, C1: 2, C2: 3, M2: 4, CDI: 5, "1-3": 6, "—": 7 };
@@ -3750,12 +3762,10 @@
     function installerApercu() {
       var a = $("#apercu");
       function opt(e, lib) { return '<option value="' + esc(e) + '"' + (e === ecoleVue ? " selected" : "") + ">" + esc(lib || e) + "</option>"; }
-      var ecoles = CARR.groupes.map(function (g) {
-        var l = (CARR.ecolesListe || []).filter(function (e) { return groupeDeEcole(e) === g[0]; }).sort(function (a, b) { return a.localeCompare(b, "fr"); });
-        return l.length ? '<optgroup label="' + esc(g[1]) + '">' + l.map(function (e) { return opt(e); }).join("") + "</optgroup>" : "";
-      }).join("") +
-        '<optgroup label="Universités">' + (CARR.universites || []).map(function (e) { return opt(e, e + " · " + libGroupe(groupeDeEcole(e))); }).join("") + "</optgroup>" +
-        '<optgroup label="Autre">' + opt("autre", "Autre école · calcul prudent (Top 20)") + "</optgroup>";
+      /* Règle du 04/12 : une liste simple, sans libellé Top 3, Top 5… : les 20 écoles dans l'ordre du classement, puis les universités,
+         puis « Autre école ». Le groupe reste calculé en coulisse (groupeDeEcole) pour l'avis Hive. */
+      var ecoles = ecolesClassees().map(function (e) { return opt(e); }).join("") +
+        (CARR.universites || []).map(function (e) { return opt(e); }).join("") + opt("autre", "Autre école");
       var postes = CARR.familles.map(function (fa) {
         return '<optgroup label="' + esc(fa.nom) + '">' + fa.postes.map(function (x) {
           return '<option value="' + esc(x[0]) + '"' + (x[0] === st.poste ? " selected" : "") + ">" + esc(x[1]) + "</option>";
