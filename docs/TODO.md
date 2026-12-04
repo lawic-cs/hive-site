@@ -89,6 +89,8 @@ Les maîtrises clés M&A de Loïc sont Modélisation LBO, Valorisation, Merge mo
 de `data.js` (`parcours.metiers.ma.savoirs`) sans retirer les autres (ils servent à l'avis Hive).
 - [x] Fait le 04/12/2026 : « Merge model » ajouté après « Modélisation LBO » ; 6 savoir-faire M&A (9 avec les communs), aucun retiré.
 
+- [x] 04/12/2026 : incident corrigé : à l'inscription, l'avis Hive ignorait le campus choisi à l'étape d'avant (KEDGE, Mid Cap, M1 : 6/100 au lieu de 51/100). Le contexte est relu dès que le campus est enregistré ; test ajouté (test_objectif, 26 OK).
+
 ## Attendre Loïc
 - « Ta première étape » (aperçu visiteur) : Loïc dit « c'est la base » ; garder l'étape ou montrer le chemin (formation puis livre) ?
 - LinkedIn : déduire écoles et expériences. Piste : import du PDF du profil LinkedIn, validé par l'élève. Étude seulement.

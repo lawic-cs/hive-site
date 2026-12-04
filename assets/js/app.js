@@ -2035,7 +2035,9 @@
         btn.disabled = false;
         if (u.error) { $("#etape-erreur").textContent = "L'enregistrement n'a pas marché. Vérifie tes réponses et réessaie."; return; }
         if (!apres) garderBrouillon(cible, null);
-        track(apres ? "profil_modifie" : (data.etape === "en attente" ? "inscription_envoyee" : cible + "_ok"));
+        /* Campus enregistré : on relit le contexte, sinon l'avis Hive de l'étape suivante ignorait l'école (incident du 04/12) */
+        if ("campus_id" in data) CTX = null;
+        track(apres ? "profil_modifie": (data.etape === "en attente" ? "inscription_envoyee" : cible + "_ok"));
         if (apres) toast("C'est enregistré.");
         afficher();
       });

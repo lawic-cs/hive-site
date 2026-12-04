@@ -135,6 +135,28 @@ async def main():
         await page.locator("#options").scroll_into_view_if_needed(); await page.screenshot(path=_SHOTS + "/objectif-mobile.png")
         await ctx.close()
 
+        # 8. Incident du 04/12 : à l'inscription, l'avis ignorait le campus choisi à l'étape d'avant (6/100 au lieu de 51/100)
+        db = DB(); db.profil.update({"motif": None, "etape": "criteres", "statut_compte": "en attente", "prenom": None, "nom": None, "programme": None, "campus_id": None,
+                                     "metier_vise": None, "linkedin_url": None, "annee_actuelle": None})
+        ctx, page, errs = await ctx_for(b, db)
+        await page.goto(B + "compte.html"); await page.wait_for_timeout(1000)
+        await page.click("label:has([value=parcours])")
+        await page.fill("[name=prenom]", "Inès"); await page.fill("[name=nom]", "Martin"); await page.fill("[name=programme_type]", "PGE")
+        await page.select_option("[name=annee_etude]", "M1"); await page.select_option("[name=majeure]", "Finance")
+        luminy = [v for v, t in await page.eval_on_selector_all("[name=campus_id] option", "o=>o.map(x=>[x.value,x.textContent])") if "Luminy" in t][0]
+        await page.select_option("[name=campus_id]", luminy)
+        await page.click("#form-etape [type=submit]"); await page.wait_for_timeout(800)
+        await page.select_option("[name=domaine]", "ma"); await page.wait_for_timeout(100)
+        await page.select_option("[name=metier_vise]", "ma-mid"); await page.select_option("[name=annee_actuelle]", "M1"); await page.wait_for_timeout(200)
+        a_inscription = (await page.inner_text("[data-jauge-form] .jauge-avis__niveau")).replace("\n", " ")
+        await page.fill("[name=linkedin_url]", "https://www.linkedin.com/in/ines-martin")
+        await page.click("#form-etape [type=submit]"); await page.wait_for_timeout(900)
+        db.profil.update({"statut_compte": "validé"})
+        await page.goto(B + "parcours.html"); await page.wait_for_selector("#annees .year", timeout=15000, state="attached")
+        a_parcours = (await page.inner_text(".jauge-avis__niveau")).replace("\n", " ")
+        check("même avis à l'inscription et dans Mon parcours (KEDGE Luminy, Mid Cap, M1)", "51/100" in a_inscription and "51/100" in a_parcours, (a_inscription, a_parcours))
+        await ctx.close()
+
         await b.close()
     print(f"\nBILAN objectif : {len(OK)} OK, {len(KO)} KO")
 
