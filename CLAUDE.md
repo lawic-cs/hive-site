@@ -56,13 +56,15 @@ Fonctions utiles : `shell` (menu), `sb` (client Supabase), `contexte` (campus de
   Après toute migration, lance `tests/regles_supabase.sql` avec `execute_sql` (attendu : ligne BILAN « 51 OK, 0 KO », rien n'est gardé).
 - Migrations : outil Supabase `apply_migration` (nom en snake_case). Si le connecteur Supabase manque, écris le SQL dans
   `supabase/migrations/AAAAMMJJ_nom.sql` et demande à Loïc de l'appliquer.
+- Mails : expéditeur `Hive <contact@hive-student.fr>` (domaine authentifié chez Brevo : DKIM brevo1/brevo2, DMARC, code Brevo dans le DNS Hostinger),
+  réponses vers loic.mellifere@outlook.fr. Mails de connexion Supabase en français, via le SMTP Brevo, 100 par heure.
 - Fonction `notifier` : mails Brevo, constante `SITE = "https://hive-student.fr/"`. `autour-campus` : inutilisable (Overpass refuse).
 
 ## Tests
 
 ```
 pip install playwright --break-system-packages   # si besoin ; navigateur : /usr/bin/google-chrome ou CHROME_PATH
-python3 tests/campagne.py tout 2>&1 | grep -E "^✘|BILAN"     # attendu : BILAN tout : 223 OK, 0 KO
+python3 tests/campagne.py tout 2>&1 | grep -E "^✘|BILAN"     # attendu : BILAN tout : 238 OK, 0 KO
 python3 tests/test_objectif.py 2>&1 | grep -E "^✘|BILAN"     # attendu : 25 OK, 0 KO
 ```
 Les autres `tests/test_*.py` impriment des constats ciblés (parcours, admin, mobile, zone…) : lance ceux du sujet.
@@ -71,7 +73,7 @@ Si un comportement change exprès, mets le test à jour dans le même commit. Ca
 
 ## Mettre en ligne
 
-1. Change la version de cache dans toutes les pages : `?v=AAAAMMJJ` + une lettre (aujourd'hui `20261204j`), par exemple
+1. Change la version de cache dans toutes les pages : `?v=AAAAMMJJ` + une lettre (aujourd'hui `20261204k`), par exemple
    `grep -rl "v=20261204e" --include=*.html . | xargs sed -i 's/v=20261204e/v=20261204f/g'`.
 2. Tests verts, puis commit sur `main` (message court en français) et `git push`. GitHub Pages publie en 1 à 2 minutes.
 3. Coche le sujet dans `docs/TODO.md` (date + 1 ligne de résultat) dans le même commit.

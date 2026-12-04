@@ -566,6 +566,11 @@ async def parcours_preparation(b):
         R.check(P, "fiche événement : date, lieu, prix, pour qui, exemple", all(w in fiche for w in ("Date à confirmer", " · ", "Pour :", "Exemple")) and not "ton école" in fiche, fiche[:200])
         titres = await page.eval_on_selector_all("#resultats .result__title", "l => l.map(x => x.innerText)")
         R.check(P, "événements du poste M&A (Reyzo, afterwork M&A), pas ceux du marketing", any("Reyzo" in t for t in titres) and any("Afterwork" in t and "M&A" in t for t in titres) and not any("Brandstorm" in t for t in titres), titres)
+        db.profil["metier_vise"] = "Consultant Transaction Services · Big Four"
+        await page.goto(B + lien); await page.wait_for_selector("#resultats .result", timeout=15000); await page.wait_for_timeout(300)
+        dog = await page.eval_on_selector_all("#resultats .result", "l => l.map(x => x.innerText).filter(t => t.includes('Dogfinance'))")
+        R.check(P, "événement vérifié (Dogfinance Connect, poste TS) : vraie date, sans « Exemple »", len(dog) == 1 and "17 h 30" in dog[0] and "Exemple" not in dog[0], dog[:1])
+        db.profil["metier_vise"] = "Analyste M&A · Mid Cap"
         await page.goto(B + "parcours.html"); await page.wait_for_selector("#preparation .pilier", timeout=20000)
         sl = await txt(page, "#savoirs .seuils-langues")
         R.check(P, "seuils de langue près des savoir-faire anglais et orthographe", all(w in sl for w in ("TOEIC 785", "945", "TOEFL 72", "Voltaire 500", "700")), sl)

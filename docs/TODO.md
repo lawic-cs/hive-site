@@ -74,6 +74,8 @@ fiches avec date, lieu, prix, et « pour qui » (familles ou postes de `piliers.
 Commencer avec les événements de `piliers.js` marqués « exemple » ; dates à confirmer par Loïc avant publication.
 - [x] Fait le 04/12/2026 : Mon parcours propose 2 événements qui changent à chaque semestre (poste puis famille) avec un lien vers Explorer ; Explorer a des fiches Événements construites depuis `piliers.js` (date, lieu, prix, « Pour : »), filtrées selon le poste, toutes marquées « Exemple » avec « Date à confirmer ».
 - Questions pour Loïc : les dates, lieux et prix réels de chaque événement (règles dans `data.js`, `evenements`) ; « Reyzo » et « Training you » sont-ils bien des événements ?
+- [x] 04/12/2026 : 7 événements réels vérifiés sur le site de l'organisateur (VivaTech 16-19 juin 2027, SITL 23-25 mars 2027, ChangeNOW 26-28 avril 2027, Big Data & AI Paris 29-30 sept. 2027, Dogfinance Connect, L'Oréal Brandstorm 2027, Fresque du Climat) : `confirme: true` dans `data.js`, plus de « Exemple » sur leurs fiches. Les événements génériques (afterworks, forums de l'école…) restent « Exemple ».
+- Constat : Reyzo est une plateforme carrière (profils visibles des recruteurs finance), Training You une plateforme de préparation : pas des événements. À déplacer si Loïc valide.
 
 ## 9. Test des règles d'insertion (moyenne)
 Ajouter `tests/regles_supabase.sql` : pour chaque formulaire public (logements_proposes, candidatures, signalements…),

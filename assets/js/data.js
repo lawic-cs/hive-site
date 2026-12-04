@@ -130,7 +130,8 @@ window.HIVE_DATA = {
   ],
 
   /* Événements (sujet 8 du 04/12) : les fiches d'Explorer sont construites depuis piliers.js ; « pour qui » = les postes et
-     familles qui citent l'événement. Ce sont des exemples : dates à confirmer par Loïc avant publication.
+     familles qui citent l'événement. Les événements génériques restent des exemples (« Exemple » affiché) ;
+     confirme: true = événement réel dont la date et le lieu ont été vérifiés sur le site de l'organisateur (04/12/2026).
      Pour chaque événement, la première règle dont le mot-clé est dans le titre complète les valeurs par défaut. */
   evenements: {
     defaut: { quand: "Date à confirmer", lieu: "Lieu à confirmer", prix: "Prix à confirmer", format: "Sur place" },
@@ -139,11 +140,14 @@ window.HIVE_DATA = {
       ["forum entreprises", { lieu: "{campus}", prix: "Gratuit" }],
       ["club", { lieu: "{campus}", prix: "Gratuit" }],
       ["incubateur de ton école", { lieu: "{campus}", prix: "Gratuit" }],
-      ["vivatech", { quand: "Juin (date à confirmer)", lieu: "Paris" }],
-      ["sitl paris", { lieu: "Paris" }],
-      ["salon solutions rh", { lieu: "Paris" }],
-      ["changenow", { lieu: "Paris" }],
-      ["salon big data", { lieu: "Paris" }],
+      ["vivatech", { quand: "16 au 19 juin 2027", lieu: "Paris Expo Porte de Versailles", prix: "Payant (pass visiteur)", confirme: true }],
+      ["sitl paris", { quand: "23 au 25 mars 2027", lieu: "Paris Expo Porte de Versailles", prix: "Badge visiteur", confirme: true }],
+      ["salon solutions rh", { lieu: "Paris Expo Porte de Versailles" }],
+      ["changenow", { quand: "26 au 28 avril 2027", lieu: "Grand Palais, Paris", prix: "Payant", confirme: true }],
+      ["salon big data", { quand: "29 et 30 septembre 2027", lieu: "Paris Expo Porte de Versailles", prix: "Badge visiteur", confirme: true }],
+      ["dogfinance connect", { quand: "Soirées toute l'année, 17 h 30 à 21 h", lieu: "Paris", prix: "Sur inscription", confirme: true }],
+      ["brandstorm", { quand: "Édition 2027 : inscriptions ouvertes", lieu: "En ligne, finale à Paris", prix: "Gratuit", format: "", confirme: true }],
+      ["fresque du climat", { quand: "Sessions toute l'année (3 h)", lieu: "En ligne ou près de chez toi", prix: "Selon la session", confirme: true }],
       ["journée découverte", { lieu: "Sur inscription", prix: "Gratuit" }],
       ["insight day", { lieu: "Sur inscription", prix: "Gratuit" }],
       ["visite", { lieu: "Sur inscription", prix: "Gratuit" }],

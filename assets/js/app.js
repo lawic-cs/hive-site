@@ -3898,7 +3898,7 @@
   }
 
   /* Fiches « Événements » (sujet 8 du 04/12) : tirées de piliers.js (postes et familles qui citent l'événement = « pour qui »),
-     complétées par les règles de data.js (lieu, prix, format). Exemples : dates à confirmer. */
+     complétées par les règles de data.js (lieu, prix, format). « Exemple » sauf si la règle est confirmée (vraie date vérifiée). */
   function evenementsCatalogue() {
     if (!PIL || !PIL.postes) return [];
     var E = D.evenements || { defaut: {}, regles: [] }, par = {}, ordre = [];
@@ -3920,7 +3920,7 @@
       }).map(function (p) { return POSTES[p].libelle; }));
       var pourQui = qui.slice(0, 2).join(", ") + (qui.length > 2 ? " et " + (qui.length - 2) + " autre" + (qui.length > 3 ? "s" : "") : "");
       var gratuit = info.prix === "Gratuit";
-      return { id: "evt-" + norm(t).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""), exemple: true, evt: x, type: "Événements", format: info.format || "",
+      return { id: "evt-" + norm(t).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""), exemple: !info.confirme, evt: x, type: "Événements", format: info.format || "",
         gratuit: gratuit, max100: gratuit, rencontres: true, icone: "users", genre: "Événement" + (info.format ? " · " + info.format.toLowerCase() : ""),
         titre: t.replace(/ton école/g, "{ecole}"), meta: [info.quand, info.lieu, info.prix].join(" · "), pourQui: pourQui,
         tags: [["Rencontres", true, "users"]] };
