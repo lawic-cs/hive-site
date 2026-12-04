@@ -1437,7 +1437,11 @@
   }
   /* Livre conseillé → lien Amazon (lien partenaire, recherche par titre) */
   function lienAmazon(titre) {
-    var known = (D.catalogue || []).filter(function (c) { return c.lien && norm(c.titre).indexOf(norm(String(titre).split("(")[0]).trim().slice(0, 20)) !== -1; })[0];
+    /* 1. Lien direct du livre (data.js, amazonLivres) : titre exact, ou titre qui commence par un titre connu */
+    var A = D.amazonLivres || {}, nt = norm(String(titre)), cle = A[titre] ? titre : Object.keys(A).map(function (k) { return [k, norm(k.split(" (")[0]).trim()]; })
+      .filter(function (x) { return x[1].length > 5 && nt.indexOf(x[1]) === 0; }).sort(function (a, b) { return b[1].length - a[1].length; }).map(function (x) { return x[0]; })[0];
+    if (cle) return /^https?:/.test(A[cle]) ? A[cle] : "https://www.amazon.fr/dp/" + A[cle] + (D.amazonTag ? "?tag=" + D.amazonTag : "");
+    var known =(D.catalogue || []).filter(function (c) { return c.lien && norm(c.titre).indexOf(norm(String(titre).split("(")[0]).trim().slice(0, 20)) !== -1; })[0];
     if (known) return known.lien;
     return "https://www.amazon.fr/s?k=" + encodeURIComponent(String(titre).replace(/[()]/g, " ").replace(/\s+/g, " ").trim()) + "&i=stripbooks" + (D.amazonTag ? "&tag=" + D.amazonTag : "");
   }

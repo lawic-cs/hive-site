@@ -45,16 +45,16 @@ window.HIVE_DATA.piliers = {
     "Merge model"
    ],
    "evenements": [
-    "Reyzo",
-    "Training you"
+    "Événements Reyzo",
+    "Événements Training You (conférences, cocktails networking)"
    ],
    "livres": [
-    "Vernimmen",
-    "L'essentiel du M&A",
-    "Investment Banking"
+    "Finance d'entreprise, le Vernimmen (Quiry, Le Fur)",
+    "L'essentiel du M&A, du Private Equity et de la Valorisation (Stefan Rosset)",
+    "Investment Banking (Rosenbaum et Pearl)"
    ],
    "formations": [
-    "Training you",
+    "Training You",
     "Trainy"
    ],
    "source": "loic"
@@ -66,16 +66,16 @@ window.HIVE_DATA.piliers = {
     "Merge model"
    ],
    "evenements": [
-    "Reyzo",
-    "Training you"
+    "Événements Reyzo",
+    "Événements Training You (conférences, cocktails networking)"
    ],
    "livres": [
-    "Vernimmen",
-    "L'essentiel du M&A",
-    "Investment Banking"
+    "Finance d'entreprise, le Vernimmen (Quiry, Le Fur)",
+    "L'essentiel du M&A, du Private Equity et de la Valorisation (Stefan Rosset)",
+    "Investment Banking (Rosenbaum et Pearl)"
    ],
    "formations": [
-    "Training you",
+    "Training You",
     "Trainy"
    ],
    "source": "loic"
@@ -87,16 +87,16 @@ window.HIVE_DATA.piliers = {
     "Merge model"
    ],
    "evenements": [
-    "Reyzo",
-    "Training you"
+    "Événements Reyzo",
+    "Événements Training You (conférences, cocktails networking)"
    ],
    "livres": [
-    "Vernimmen",
-    "L'essentiel du M&A",
-    "Investment Banking"
+    "Finance d'entreprise, le Vernimmen (Quiry, Le Fur)",
+    "L'essentiel du M&A, du Private Equity et de la Valorisation (Stefan Rosset)",
+    "Investment Banking (Rosenbaum et Pearl)"
    ],
    "formations": [
-    "Training you",
+    "Training You",
     "Trainy"
    ],
    "source": "loic"
@@ -108,16 +108,16 @@ window.HIVE_DATA.piliers = {
     "Merge model"
    ],
    "evenements": [
-    "Reyzo",
-    "Training you"
+    "Événements Reyzo",
+    "Événements Training You (conférences, cocktails networking)"
    ],
    "livres": [
-    "Vernimmen",
-    "L'essentiel du M&A",
-    "Investment Banking"
+    "Finance d'entreprise, le Vernimmen (Quiry, Le Fur)",
+    "L'essentiel du M&A, du Private Equity et de la Valorisation (Stefan Rosset)",
+    "Investment Banking (Rosenbaum et Pearl)"
    ],
    "formations": [
-    "Training you",
+    "Training You",
     "Trainy"
    ],
    "source": "loic"
@@ -129,16 +129,16 @@ window.HIVE_DATA.piliers = {
     "Merge model"
    ],
    "evenements": [
-    "Reyzo",
-    "Training you"
+    "Événements Reyzo",
+    "Événements Training You (conférences, cocktails networking)"
    ],
    "livres": [
-    "Vernimmen",
-    "L'essentiel du M&A",
-    "Investment Banking"
+    "Finance d'entreprise, le Vernimmen (Quiry, Le Fur)",
+    "L'essentiel du M&A, du Private Equity et de la Valorisation (Stefan Rosset)",
+    "Investment Banking (Rosenbaum et Pearl)"
    ],
    "formations": [
-    "Training you",
+    "Training You",
     "Trainy"
    ],
    "source": "loic"
@@ -150,16 +150,16 @@ window.HIVE_DATA.piliers = {
     "Merge model"
    ],
    "evenements": [
-    "Reyzo",
-    "Training you"
+    "Événements Reyzo",
+    "Événements Training You (conférences, cocktails networking)"
    ],
    "livres": [
-    "Vernimmen",
-    "L'essentiel du M&A",
+    "Finance d'entreprise, le Vernimmen (Quiry, Le Fur)",
+    "L'essentiel du M&A, du Private Equity et de la Valorisation (Stefan Rosset)",
     "Mastering Private Equity"
    ],
    "formations": [
-    "Training you",
+    "Training You",
     "Trainy"
    ],
    "source": "loic"
@@ -171,16 +171,16 @@ window.HIVE_DATA.piliers = {
     "Merge model"
    ],
    "evenements": [
-    "Reyzo",
-    "Training you"
+    "Événements Reyzo",
+    "Événements Training You (conférences, cocktails networking)"
    ],
    "livres": [
-    "Vernimmen",
-    "L'essentiel du M&A",
+    "Finance d'entreprise, le Vernimmen (Quiry, Le Fur)",
+    "L'essentiel du M&A, du Private Equity et de la Valorisation (Stefan Rosset)",
     "Mastering Private Equity"
    ],
    "formations": [
-    "Training you",
+    "Training You",
     "Trainy"
    ],
    "source": "loic"
@@ -192,16 +192,16 @@ window.HIVE_DATA.piliers = {
     "Merge model"
    ],
    "evenements": [
-    "Reyzo",
-    "Training you"
+    "Événements Reyzo",
+    "Événements Training You (conférences, cocktails networking)"
    ],
    "livres": [
-    "Vernimmen",
-    "L'essentiel du M&A",
+    "Finance d'entreprise, le Vernimmen (Quiry, Le Fur)",
+    "L'essentiel du M&A, du Private Equity et de la Valorisation (Stefan Rosset)",
     "Mastering Private Equity"
    ],
    "formations": [
-    "Training you",
+    "Training You",
     "Trainy"
    ],
    "source": "loic"
@@ -213,16 +213,16 @@ window.HIVE_DATA.piliers = {
     "Due diligence de PME"
    ],
    "evenements": [
-    "Reyzo",
-    "Training you"
+    "Événements Reyzo",
+    "Événements Training You (conférences, cocktails networking)"
    ],
    "livres": [
-    "Vernimmen",
-    "L'essentiel du M&A",
+    "Finance d'entreprise, le Vernimmen (Quiry, Le Fur)",
+    "L'essentiel du M&A, du Private Equity et de la Valorisation (Stefan Rosset)",
     "Mastering Private Equity"
    ],
    "formations": [
-    "Training you",
+    "Training You",
     "Trainy"
    ],
    "source": "hive"
@@ -259,7 +259,7 @@ window.HIVE_DATA.piliers = {
     "Forum entreprises de ton école"
    ],
    "livres": [
-    "Vernimmen",
+    "Finance d'entreprise, le Vernimmen (Quiry, Le Fur)",
     "Financial Modeling (Simon Benninga)",
     "The Intelligent Investor (Benjamin Graham)"
    ],
@@ -281,7 +281,7 @@ window.HIVE_DATA.piliers = {
    ],
    "livres": [
     "The Intelligent Investor (Benjamin Graham)",
-    "Vernimmen",
+    "Finance d'entreprise, le Vernimmen (Quiry, Le Fur)",
     "A Random Walk Down Wall Street (Burton Malkiel)"
    ],
    "formations": [
@@ -303,7 +303,7 @@ window.HIVE_DATA.piliers = {
    "livres": [
     "Options, Futures and Other Derivatives (John Hull)",
     "Trading and Exchanges (Larry Harris)",
-    "Vernimmen"
+    "Finance d'entreprise, le Vernimmen (Quiry, Le Fur)"
    ],
    "formations": [
     "ICCF@HEC (First Finance)",
@@ -324,7 +324,7 @@ window.HIVE_DATA.piliers = {
    "livres": [
     "Options, Futures and Other Derivatives (John Hull)",
     "Paul Wilmott Introduces Quantitative Finance",
-    "Vernimmen"
+    "Finance d'entreprise, le Vernimmen (Quiry, Le Fur)"
    ],
    "formations": [
     "ICCF@HEC (First Finance)",
@@ -343,8 +343,8 @@ window.HIVE_DATA.piliers = {
     "Forum entreprises de ton école"
    ],
    "livres": [
-    "Vernimmen",
-    "Investment Banking",
+    "Finance d'entreprise, le Vernimmen (Quiry, Le Fur)",
+    "Investment Banking (Rosenbaum et Pearl)",
     "Financial Modeling (Simon Benninga)"
    ],
    "formations": [
@@ -364,7 +364,7 @@ window.HIVE_DATA.piliers = {
     "Forum entreprises de ton école"
    ],
    "livres": [
-    "Finance d'entreprise, le Vernimmen (Quiry, Le Fur, Vernimmen)",
+    "Finance d'entreprise, le Vernimmen (Quiry, Le Fur)",
     "Financial Modeling (Simon Benninga)",
     "Options, Futures and Other Derivatives (John Hull)"
    ],
@@ -386,7 +386,7 @@ window.HIVE_DATA.piliers = {
    ],
    "livres": [
     "Project Finance in Theory and Practice (Stefano Gatti)",
-    "Vernimmen",
+    "Finance d'entreprise, le Vernimmen (Quiry, Le Fur)",
     "Financial Modeling (Simon Benninga)"
    ],
    "formations": [
@@ -406,7 +406,7 @@ window.HIVE_DATA.piliers = {
     "Forum entreprises de ton école"
    ],
    "livres": [
-    "Finance d'entreprise, le Vernimmen (Quiry, Le Fur, Vernimmen)",
+    "Finance d'entreprise, le Vernimmen (Quiry, Le Fur)",
     "Financial Modeling (Simon Benninga)",
     "Options, Futures and Other Derivatives (John Hull)"
    ],
@@ -428,7 +428,7 @@ window.HIVE_DATA.piliers = {
    ],
    "livres": [
     "DCG 11 – Contrôle de gestion",
-    "Vernimmen",
+    "Finance d'entreprise, le Vernimmen (Quiry, Le Fur)",
     "Financial Modeling (Simon Benninga)"
    ],
    "formations": [
@@ -448,7 +448,7 @@ window.HIVE_DATA.piliers = {
     "Forum entreprises de ton école"
    ],
    "livres": [
-    "Finance d'entreprise, le Vernimmen (Quiry, Le Fur, Vernimmen)",
+    "Finance d'entreprise, le Vernimmen (Quiry, Le Fur)",
     "Financial Modeling (Simon Benninga)",
     "Options, Futures and Other Derivatives (John Hull)"
    ],
@@ -471,7 +471,7 @@ window.HIVE_DATA.piliers = {
    "livres": [
     "Risk Management and Financial Institutions (John Hull)",
     "Options, Futures and Other Derivatives (John Hull)",
-    "Vernimmen"
+    "Finance d'entreprise, le Vernimmen (Quiry, Le Fur)"
    ],
    "formations": [
     "ICCF@HEC (First Finance)",
@@ -700,13 +700,13 @@ window.HIVE_DATA.piliers = {
     "Autre ?"
    ],
    "livres": [
-    "Comptabilité et audit DSCG 4",
+    "DSCG 4 – Comptabilité et audit",
     "La boîte à outils de l'auditeur financier",
     "Comptabilité financière en IFRS"
    ],
    "formations": [
     "DSCG UE4",
-    "Formation IFRS"
+    "ACCA CertIFR, certificat IFRS en ligne"
    ],
    "source": "loic"
   },
@@ -721,13 +721,13 @@ window.HIVE_DATA.piliers = {
     "Autre ?"
    ],
    "livres": [
-    "Comptabilité et audit DSCG 4",
+    "DSCG 4 – Comptabilité et audit",
     "La boîte à outils de l'auditeur financier",
     "Comptabilité financière en IFRS"
    ],
    "formations": [
     "DSCG UE4",
-    "Formation IFRS"
+    "ACCA CertIFR, certificat IFRS en ligne"
    ],
    "source": "loic"
   },
@@ -742,7 +742,7 @@ window.HIVE_DATA.piliers = {
     "Afterwork des anciens en audit et Transaction Services"
    ],
    "livres": [
-    "Vernimmen",
+    "Finance d'entreprise, le Vernimmen (Quiry, Le Fur)",
     "Financial Shenanigans (Howard Schilit)",
     "Comptabilité financière en IFRS"
    ],
@@ -763,7 +763,7 @@ window.HIVE_DATA.piliers = {
     "Afterwork des anciens en audit et Transaction Services"
    ],
    "livres": [
-    "Vernimmen",
+    "Finance d'entreprise, le Vernimmen (Quiry, Le Fur)",
     "Financial Shenanigans (Howard Schilit)",
     "Comptabilité financière en IFRS"
    ],
@@ -784,8 +784,8 @@ window.HIVE_DATA.piliers = {
     "Afterwork des anciens en audit et Transaction Services"
    ],
    "livres": [
-    "Vernimmen",
-    "L'essentiel du M&A",
+    "Finance d'entreprise, le Vernimmen (Quiry, Le Fur)",
+    "L'essentiel du M&A, du Private Equity et de la Valorisation (Stefan Rosset)",
     "Valuation (McKinsey : Koller, Goedhart et Wessels)"
    ],
    "formations": [
@@ -805,7 +805,7 @@ window.HIVE_DATA.piliers = {
     "Afterwork des anciens en audit et Transaction Services"
    ],
    "livres": [
-    "Vernimmen",
+    "Finance d'entreprise, le Vernimmen (Quiry, Le Fur)",
     "Financial Shenanigans (Howard Schilit)",
     "Distressed Debt Analysis (Stephen Moyer)"
    ],
@@ -827,12 +827,12 @@ window.HIVE_DATA.piliers = {
    ],
    "livres": [
     "La boîte à outils de l'auditeur financier",
-    "Comptabilité et audit DSCG 4",
+    "DSCG 4 – Comptabilité et audit",
     "DCG 11 – Contrôle de gestion"
    ],
    "formations": [
     "DSCG UE4",
-    "Formation IFRS"
+    "ACCA CertIFR, certificat IFRS en ligne"
    ],
    "source": "hive"
   },
@@ -853,7 +853,7 @@ window.HIVE_DATA.piliers = {
    ],
    "formations": [
     "DSCG UE4",
-    "Formation IFRS"
+    "ACCA CertIFR, certificat IFRS en ligne"
    ],
    "source": "hive"
   },
@@ -1041,7 +1041,6 @@ window.HIVE_DATA.piliers = {
     "Hacking Growth (Sean Ellis et Morgan Brown)"
    ],
    "formations": [
-    "ESSEC, Les Clés du Marketing Stratégique",
     "Google Skillshop et Meta Blueprint"
    ],
    "source": "hive"
@@ -1062,7 +1061,6 @@ window.HIVE_DATA.piliers = {
     "Hacking Growth (Sean Ellis et Morgan Brown)"
    ],
    "formations": [
-    "ESSEC, Les Clés du Marketing Stratégique",
     "Google Skillshop et Meta Blueprint"
    ],
    "source": "hive"
@@ -1083,7 +1081,6 @@ window.HIVE_DATA.piliers = {
     "Hacking Growth (Sean Ellis et Morgan Brown)"
    ],
    "formations": [
-    "ESSEC, Les Clés du Marketing Stratégique",
     "Google Skillshop et Meta Blueprint"
    ],
    "source": "hive"
@@ -1104,7 +1101,6 @@ window.HIVE_DATA.piliers = {
     "Hacking Growth (Sean Ellis et Morgan Brown)"
    ],
    "formations": [
-    "ESSEC, Les Clés du Marketing Stratégique",
     "Google Skillshop et Meta Blueprint"
    ],
    "source": "hive"
@@ -1125,7 +1121,6 @@ window.HIVE_DATA.piliers = {
     "Hacking Growth (Sean Ellis et Morgan Brown)"
    ],
    "formations": [
-    "ESSEC, Les Clés du Marketing Stratégique",
     "Google Skillshop et Meta Blueprint"
    ],
    "source": "hive"
@@ -1146,7 +1141,6 @@ window.HIVE_DATA.piliers = {
     "Hacking Growth (Sean Ellis et Morgan Brown)"
    ],
    "formations": [
-    "ESSEC, Les Clés du Marketing Stratégique",
     "Google Skillshop et Meta Blueprint"
    ],
    "source": "hive"
@@ -1167,7 +1161,6 @@ window.HIVE_DATA.piliers = {
     "Hacking Growth (Sean Ellis et Morgan Brown)"
    ],
    "formations": [
-    "ESSEC, Les Clés du Marketing Stratégique",
     "Google Skillshop et Meta Blueprint"
    ],
    "source": "hive"
@@ -1188,7 +1181,6 @@ window.HIVE_DATA.piliers = {
     "Hacking Growth (Sean Ellis et Morgan Brown)"
    ],
    "formations": [
-    "ESSEC, Les Clés du Marketing Stratégique",
     "Google Skillshop et Meta Blueprint"
    ],
    "source": "hive"
@@ -1209,7 +1201,6 @@ window.HIVE_DATA.piliers = {
     "Hacking Growth (Sean Ellis et Morgan Brown)"
    ],
    "formations": [
-    "ESSEC, Les Clés du Marketing Stratégique",
     "Google Skillshop et Meta Blueprint"
    ],
    "source": "hive"
@@ -1230,7 +1221,6 @@ window.HIVE_DATA.piliers = {
     "Hacking Growth (Sean Ellis et Morgan Brown)"
    ],
    "formations": [
-    "ESSEC, Les Clés du Marketing Stratégique",
     "Google Skillshop et Meta Blueprint"
    ],
    "source": "hive"
@@ -1587,7 +1577,6 @@ window.HIVE_DATA.piliers = {
     "The Toyota Way (Jeffrey Liker)"
    ],
    "formations": [
-    "ESSEC, Supply Chain : optimisez vos opérations",
     "ASCM CSCP ; CIPS pour les achats"
    ],
    "source": "hive"
@@ -1608,7 +1597,6 @@ window.HIVE_DATA.piliers = {
     "The Toyota Way (Jeffrey Liker)"
    ],
    "formations": [
-    "ESSEC, Supply Chain : optimisez vos opérations",
     "ASCM CSCP ; CIPS pour les achats"
    ],
    "source": "hive"
@@ -1629,7 +1617,6 @@ window.HIVE_DATA.piliers = {
     "The Toyota Way (Jeffrey Liker)"
    ],
    "formations": [
-    "ESSEC, Supply Chain : optimisez vos opérations",
     "ASCM CSCP ; CIPS pour les achats"
    ],
    "source": "hive"
@@ -1650,7 +1637,6 @@ window.HIVE_DATA.piliers = {
     "The Toyota Way (Jeffrey Liker)"
    ],
    "formations": [
-    "ESSEC, Supply Chain : optimisez vos opérations",
     "ASCM CSCP ; CIPS pour les achats"
    ],
    "source": "hive"
@@ -1671,7 +1657,6 @@ window.HIVE_DATA.piliers = {
     "The Toyota Way (Jeffrey Liker)"
    ],
    "formations": [
-    "ESSEC, Supply Chain : optimisez vos opérations",
     "ASCM CSCP ; CIPS pour les achats"
    ],
    "source": "hive"
@@ -1692,7 +1677,6 @@ window.HIVE_DATA.piliers = {
     "The Toyota Way (Jeffrey Liker)"
    ],
    "formations": [
-    "ESSEC, Supply Chain : optimisez vos opérations",
     "ASCM CSCP ; CIPS pour les achats"
    ],
    "source": "hive"
@@ -1713,7 +1697,6 @@ window.HIVE_DATA.piliers = {
     "The Toyota Way (Jeffrey Liker)"
    ],
    "formations": [
-    "ESSEC, Supply Chain : optimisez vos opérations",
     "ASCM CSCP ; CIPS pour les achats"
    ],
    "source": "hive"
@@ -1734,7 +1717,6 @@ window.HIVE_DATA.piliers = {
     "The Toyota Way (Jeffrey Liker)"
    ],
    "formations": [
-    "ESSEC, Supply Chain : optimisez vos opérations",
     "ASCM CSCP ; CIPS pour les achats"
    ],
    "source": "hive"
@@ -1755,7 +1737,6 @@ window.HIVE_DATA.piliers = {
     "The Toyota Way (Jeffrey Liker)"
    ],
    "formations": [
-    "ESSEC, Supply Chain : optimisez vos opérations",
     "ASCM CSCP ; CIPS pour les achats"
    ],
    "source": "hive"
@@ -2007,7 +1988,6 @@ window.HIVE_DATA.piliers = {
     "Kapferer on Luxury (Jean-Noël Kapferer)"
    ],
    "formations": [
-    "ESSEC, Marketing Management & Design du Luxe",
     "Fashion Institute of Technology (FIT)"
    ],
    "source": "hive"
@@ -2028,7 +2008,6 @@ window.HIVE_DATA.piliers = {
     "Kapferer on Luxury (Jean-Noël Kapferer)"
    ],
    "formations": [
-    "ESSEC, Marketing Management & Design du Luxe",
     "Fashion Institute of Technology (FIT)"
    ],
    "source": "hive"
@@ -2049,7 +2028,6 @@ window.HIVE_DATA.piliers = {
     "Kapferer on Luxury (Jean-Noël Kapferer)"
    ],
    "formations": [
-    "ESSEC, Marketing Management & Design du Luxe",
     "Fashion Institute of Technology (FIT)"
    ],
    "source": "hive"
@@ -2070,7 +2048,6 @@ window.HIVE_DATA.piliers = {
     "Ogilvy on Advertising (David Ogilvy)"
    ],
    "formations": [
-    "ESSEC, Les Clés du Marketing Stratégique",
     "Google Skillshop et Meta Blueprint"
    ],
    "source": "hive"
@@ -2091,7 +2068,6 @@ window.HIVE_DATA.piliers = {
     "Ogilvy on Advertising (David Ogilvy)"
    ],
    "formations": [
-    "ESSEC, Les Clés du Marketing Stratégique",
     "Google Skillshop et Meta Blueprint"
    ],
    "source": "hive"
@@ -2112,7 +2088,6 @@ window.HIVE_DATA.piliers = {
     "Ogilvy on Advertising (David Ogilvy)"
    ],
    "formations": [
-    "ESSEC, Les Clés du Marketing Stratégique",
     "Google Skillshop et Meta Blueprint"
    ],
    "source": "hive"
@@ -2133,7 +2108,6 @@ window.HIVE_DATA.piliers = {
     "Ogilvy on Advertising (David Ogilvy)"
    ],
    "formations": [
-    "ESSEC, Les Clés du Marketing Stratégique",
     "Google Skillshop et Meta Blueprint"
    ],
    "source": "hive"
@@ -2154,7 +2128,6 @@ window.HIVE_DATA.piliers = {
     "Doughnut Economics (Kate Raworth)"
    ],
    "formations": [
-    "ESSEC, certificat Sustainability et RSE",
     "CFA Institute Sustainable Investing Certificate ; GRI Academy"
    ],
    "source": "hive"
@@ -2175,7 +2148,6 @@ window.HIVE_DATA.piliers = {
     "Doughnut Economics (Kate Raworth)"
    ],
    "formations": [
-    "ESSEC, certificat Sustainability et RSE",
     "CFA Institute Sustainable Investing Certificate ; GRI Academy"
    ],
    "source": "hive"
@@ -2196,7 +2168,6 @@ window.HIVE_DATA.piliers = {
     "Doughnut Economics (Kate Raworth)"
    ],
    "formations": [
-    "ESSEC, certificat Sustainability et RSE",
     "CFA Institute Sustainable Investing Certificate ; GRI Academy"
    ],
    "source": "hive"
@@ -2217,7 +2188,6 @@ window.HIVE_DATA.piliers = {
     "Doughnut Economics (Kate Raworth)"
    ],
    "formations": [
-    "ESSEC, certificat Sustainability et RSE",
     "CFA Institute Sustainable Investing Certificate ; GRI Academy"
    ],
    "source": "hive"
@@ -2238,7 +2208,6 @@ window.HIVE_DATA.piliers = {
     "Doughnut Economics (Kate Raworth)"
    ],
    "formations": [
-    "ESSEC, certificat Sustainability et RSE",
     "CFA Institute Sustainable Investing Certificate ; GRI Academy"
    ],
    "source": "hive"

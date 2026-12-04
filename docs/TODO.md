@@ -76,6 +76,7 @@ Commencer avec les événements de `piliers.js` marqués « exemple » ; dates �
 - Questions pour Loïc : les dates, lieux et prix réels de chaque événement (règles dans `data.js`, `evenements`) ; « Reyzo » et « Training you » sont-ils bien des événements ?
 - [x] 04/12/2026 : 7 événements réels vérifiés sur le site de l'organisateur (VivaTech 16-19 juin 2027, SITL 23-25 mars 2027, ChangeNOW 26-28 avril 2027, Big Data & AI Paris 29-30 sept. 2027, Dogfinance Connect, L'Oréal Brandstorm 2027, Fresque du Climat) : `confirme: true` dans `data.js`, plus de « Exemple » sur leurs fiches. Les événements génériques (afterworks, forums de l'école…) restent « Exemple ».
 - Constat : Reyzo est une plateforme carrière (profils visibles des recruteurs finance), Training You une plateforme de préparation : pas des événements. À déplacer si Loïc valide.
+- [x] 04/12/2026 (fin d'après-midi) : décisions de Loïc appliquées dans `piliers.js` et le classeur : lien Amazon direct (fiche du livre, tag partenaire) pour les 57 livres (`amazonLivres` dans data.js) ; « L'essentiel du M&A » au titre complet (Stefan Rosset) ; un seul Vernimmen ; livres DCG et DSCG chez Dunod (liens déjà créés par Loïc) ; « Formation IFRS » remplacée par ACCA CertIFR ; « Training You » écrit pareil partout ; formations ESSEC (pour cadres) retirées ; Reyzo et Training You gardés comme organisateurs d'événements.
 
 ## 9. Test des règles d'insertion (moyenne)
 Ajouter `tests/regles_supabase.sql` : pour chaque formulaire public (logements_proposes, candidatures, signalements…),
