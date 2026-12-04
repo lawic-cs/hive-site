@@ -1,7 +1,7 @@
 /* Les 6 piliers de préparation, par poste (04/12/2026).
    Source : classeur docs/Hive_postes_connaissances_normes.xlsx (format de Loïc).
    source "loic" = saisi par Loïc ; "hive" = proposition Hive à valider.
-   Pas encore chargé par les pages : à brancher (voir docs/TODO.md). */
+   Chargé par parcours.html : section « Ta préparation » de Mon parcours (pageParcours, renderPreparation). */
 window.HIVE_DATA = window.HIVE_DATA || {};
 window.HIVE_DATA.piliers = {
  "normes": {

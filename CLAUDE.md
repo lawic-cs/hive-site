@@ -21,7 +21,7 @@ Réponds à Loïc en français, en phrases courtes. Il n'est pas développeur : 
 | `assets/js/app.js` | Tout le code (une seule IIFE) |
 | `assets/js/data.js` | Contenus : parcours M&A écrit à la main (`parcours.metiers.ma`), catalogue Explorer, textes, `amazonTag` |
 | `assets/js/carriere.js` | Base théorique : 15 familles, 105 postes, moments d'accès par groupe d'école, voies d'accès, classement des écoles |
-| `assets/js/piliers.js` | Les 6 piliers par poste (maîtrises, événements, livres, formations), normes, seuils de langue. Pas encore chargé par les pages |
+| `assets/js/piliers.js` | Les 6 piliers par poste (maîtrises, événements, livres, formations), normes, seuils de langue. Chargé par `parcours.html` (section « Ta préparation », `renderPreparation`) |
 | `assets/css/hive.css` | Tous les styles |
 | `supabase/functions/*` | Fonctions Supabase (copie du code déployé) |
 | `docs/TODO.md` | Les sujets à développer, dans l'ordre |
@@ -61,7 +61,7 @@ Fonctions utiles : `shell` (menu), `sb` (client Supabase), `contexte` (campus de
 
 ```
 pip install playwright --break-system-packages   # si besoin ; navigateur : /usr/bin/google-chrome ou CHROME_PATH
-python3 tests/campagne.py tout 2>&1 | grep -E "^✘|BILAN"     # attendu : BILAN tout : 205 OK, 0 KO
+python3 tests/campagne.py tout 2>&1 | grep -E "^✘|BILAN"     # attendu : BILAN tout : 222 OK, 0 KO
 python3 tests/test_objectif.py 2>&1 | grep -E "^✘|BILAN"     # attendu : 25 OK, 0 KO
 ```
 Les autres `tests/test_*.py` impriment des constats ciblés (parcours, admin, mobile, zone…) : lance ceux du sujet.
@@ -70,8 +70,8 @@ Si un comportement change exprès, mets le test à jour dans le même commit. Ca
 
 ## Mettre en ligne
 
-1. Change la version de cache dans toutes les pages : `?v=AAAAMMJJ` + une lettre (aujourd'hui `20261204c`), par exemple
-   `grep -rl "v=20261204c" --include=*.html . | xargs sed -i 's/v=20261204c/v=20261204d/g'`.
+1. Change la version de cache dans toutes les pages : `?v=AAAAMMJJ` + une lettre (aujourd'hui `20261204d`), par exemple
+   `grep -rl "v=20261204d" --include=*.html . | xargs sed -i 's/v=20261204d/v=20261204e/g'`.
 2. Tests verts, puis commit sur `main` (message court en français) et `git push`. GitHub Pages publie en 1 à 2 minutes.
 3. Coche le sujet dans `docs/TODO.md` (date + 1 ligne de résultat) dans le même commit.
 4. À la fin d'une session : si l'outil Projects est disponible, ajoute les décisions à `claude/hive-site-mvp.md` du projet « Hive ? ».

@@ -43,7 +43,7 @@ sans migration :
 - Langues : afficher les seuils (TOEIC 785 minimum, 945 bon ; TOEFL 72 / 95 ; Voltaire 500 / 700) près des savoir-faire anglais et orthographe.
 Les postes `source: "hive"` sont des propositions : même affichage (le parcours est déjà « en cours de construction »).
 Avant validation du compte (mode limité), garder le socle commun actuel. Mettre à jour les tests parcours.
-- [ ] Fait
+- [x] Fait le 04/12/2026 : section « Ta préparation » (onglet Mon plan) avec les 6 piliers, cible, progression et boutons « C'est fait » ; 2 sous-types networking ajoutés ; seuils de langue dans Entretiens ; masquée avant validation.
 
 ## 5. Choix de l'école : liste simple, dans l'ordre du classement (moyenne)
 Où : aperçu visiteur de `pageParcours` (sélecteur construit avec `CARR.ecolesListe` en groupes Top 3, Top 5…).

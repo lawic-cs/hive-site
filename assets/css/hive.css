@@ -1092,3 +1092,21 @@ button.item { width: 100%; text-align: left; cursor: pointer; color: var(--encre
 .tag--realiste { margin-top: 4px; align-self: center; gap: 4px; background: var(--moka); border-color: var(--moka); color: var(--ivoire); font-size: 11.5px; }
 .tag--realiste svg { width: 12px; height: 12px; }
 @media (max-width: 719px) { .frise .tag--realiste { grid-column: 2 / 4; justify-self: start; } }
+
+/* Mon parcours : Ta préparation, les 6 piliers */
+.piliers { display: grid; gap: 12px; }
+@media (min-width: 720px) { .piliers { grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; } }
+.pilier { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border-radius: 18px; border: 1px solid var(--trait); background: rgba(255, 255, 255, 0.55); min-width: 0; }
+.pilier--ok { border-color: var(--taupe); }
+.pilier__tete { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.pilier__tete h3 { margin: 0; font-size: 16px; line-height: 20px; }
+.pilier__compte { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; color: var(--galet); white-space: nowrap; }
+.pilier__compte b { color: var(--encre); font-size: 15px; }
+.pilier .muted, .pilier__conseil { margin: 0; font-size: 13px; line-height: 18px; }
+.pilier__liste { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.pilier__liste li { display: flex; align-items: center; gap: 8px; font-size: 13.5px; line-height: 18px; }
+.pilier__liste li > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.pilier__liste li.is-fait > span { color: var(--galet); }
+.pilier__liste .link-btn { flex: none; font-size: 12.5px; min-height: 32px; }
+.pilier .btn { align-self: flex-start; }
+.seuils-langues { display: flex; gap: 6px; align-items: flex-start; }

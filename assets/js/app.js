@@ -2768,11 +2768,13 @@
       titre: "Poste ou mission *", structure: "Entreprise ou structure", detail: "Ce que tu y as appris" },
     formation: { nom: "Formations", un: "une formation", icone: "book", types: ["Formation payante", "Formation gratuite ou MOOC", "Livre", "Cours à l'école"],
       titre: "Intitulé *", structure: "Organisme ou auteur", detail: "Ce que tu en retiens" },
-    networking: { nom: "Networking", un: "un moment de networking", icone: "users", types: ["Événement", "Rendez-vous ou appel", "Message à un ancien"],
+    networking: { nom: "Networking", un: "un moment de networking", icone: "users", types: ["Événement", "Échange avec un professionnel", "Échange avec un recruteur (RH)", "Rendez-vous ou appel", "Message à un ancien"],
       titre: "Événement ou personne rencontrée *", structure: "Entreprise ou organisateur", detail: "Qui relancer, et quand" },
     certificat: { nom: "Certificats", un: "un certificat", icone: "check", types: ["Anglais (TOEIC, TOEFL, IELTS…)", "Français (Voltaire…)", "Finance (AMF, CFA…)", "Autre"],
       titre: "Certificat *", structure: "Organisme", detail: "Score ou niveau" }
   };
+  var PIL = D.piliers || null; /* piliers.js : chargé par parcours.html */
+  var NET_PRO = "Échange avec un professionnel", NET_RH = "Échange avec un recruteur (RH)";
   var SAVOIRS_COMMUNS = ["Anglais professionnel", "Français écrit (orthographe)", "CV d'une page et pitch de 2 minutes"];
   var STATUTS_SAVOIR = [["a_travailler", "À travailler"], ["en_cours", "En cours"], ["maitrise", "Maîtrisé"]];
   var ECHELLE_MA = { "audit-b4": "audit", "audit-t2": "audit", "ts-b4": "ts", "ts-t2": "ts", "ma-small": "small", "ma-regional": "small", "ma-mid": "mid", "ma-secteur": "mid", "ma-large": "large" };
@@ -3238,7 +3240,89 @@
         (ratio >= 0.8 ? "prêt pour les entretiens" : (ratio >= 0.4 ? "presque prêt" : "à préparer en priorité")) + "</p></div></div>" +
         (nbMetier ? '<p class="eyebrow">Techniques du métier</p><div class="pastilles">' + sv.slice(0, nbMetier).map(pastille).join("") + "</div>" : "") +
         '<p class="eyebrow">Pour tous les métiers</p><div class="pastilles">' + sv.slice(nbMetier).map(function (x, j) { return pastille(x, j + nbMetier); }).join("") + "</div>" +
+        seuilsLangues() +
         '<p class="help">Touche une pastille pour changer son état : à travailler, en cours, maîtrisé.</p>';
+    }
+    /* Seuils de langue (piliers.js) affichés près des savoir-faire anglais et orthographe */
+    function seuilsLangues() {
+      var L = PIL && PIL.langues;
+      if (!L) return "";
+      return '<p class="help seuils-langues">' + ico("check") + "<span>Repères : " + Object.keys(L).map(function (k) {
+        return k + " " + L[k].min + " minimum, " + L[k].bon + " bon niveau";
+      }).join(" · ") + ".</span></p>";
+    }
+
+    /* Ta préparation (sujet du 04/12) : les 6 piliers du poste visé (piliers.js), la cible et la progression tirée de parcours_elements.
+       Postes « source: hive » : propositions affichées pareil. Compte non validé ou visiteur : rien (socle commun seulement). */
+    function renderPreparation() {
+      var box = $("#preparation");
+      if (!box) return;
+      var pp = PIL && PIL.postes && PIL.postes[st.poste], po = POSTES[st.poste];
+      if (apercu || limite || !pp || !po) { box.hidden = true; box.innerHTML = ""; return; }
+      box.hidden = false;
+      var N = PIL.normes, fam = (PIL.familles || {})[po.famille.id] || {}, els = st.elements;
+      function somme(l) { return l.reduce(function (n, e) { return n + (Number(e.personnes) || 1); }, 0); }
+      function fait(liste, titre) {
+        var t = norm(String(titre).split("(")[0]).trim();
+        return liste.some(function (e) { var x = norm(e.titre || "").trim(); return x.length >= 4 && (x.indexOf(t) !== -1 || t.indexOf(x) !== -1); });
+      }
+      var net = els.filter(function (e) { return e.categorie === "networking"; });
+      var evts = net.filter(function (e) { return e.sous_type === "Événement"; });
+      var rh = net.filter(function (e) { return e.sous_type === NET_RH; });
+      var ops = net.filter(function (e) { return e.sous_type !== "Événement" && e.sous_type !== NET_RH; });
+      var forms = els.filter(function (e) { return e.categorie === "formation"; });
+      var livres = forms.filter(function (e) { return e.sous_type === "Livre"; });
+      var autresF = forms.filter(function (e) { return e.sous_type !== "Livre"; });
+      var maitr = maitrisesPoste();
+      var propEv = (pp.evenements || []).filter(function (x) { return !/\?\s*$/.test(x); });
+      (fam.evenements || []).forEach(function (x) { if (propEv.length < (N.evenementsParSemestre || 2) && propEv.indexOf(x) === -1) propEv.push(x); });
+      propEv = propEv.slice(0, N.evenementsParSemestre || 2);
+      st.pil = { livres: pp.livres || [], formations: pp.formations || [], evenements: propEv };
+      function cibleTxt(c) { return Array.isArray(c) ? c[0] + " à " + c[1] : String(c); }
+      function pilier(cle, titre, n, cible, corps, conseil, bouton) {
+        var mini = Array.isArray(cible) ? cible[0] : cible, pct = Math.min(100, Math.round(n / mini * 100));
+        return '<article class="pilier' + (n >= mini ? " pilier--ok" : "") + '" data-pilier="' + cle + '">' +
+          '<div class="pilier__tete"><h3>' + esc(titre) + '</h3><span class="pilier__compte">' + (n >= mini ? ico("check") : "") + "<b>" + n + "</b> / " + esc(cibleTxt(cible)) + "</span></div>" +
+          '<div class="progress" role="progressbar" aria-label="' + esc(titre) + '" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '"><div style="width:' + pct + '%"></div></div>' +
+          corps + (conseil ? '<p class="help pilier__conseil">' + conseil + "</p>" : "") + (bouton || "") + "</article>";
+      }
+      function ligne(titreHtml, ok, attr) {
+        return "<li" + (ok ? ' class="is-fait"' : "") + ">" + (ok ? ico("check") : "") + "<span>" + titreHtml + "</span>" +
+          (ok ? "" : '<button type="button" class="link-btn link-btn--dark" ' + attr + ">C'est fait</button>") + "</li>";
+      }
+      var statutLib = {}; STATUTS_SAVOIR.forEach(function (x) { statutLib[x[0]] = x[1]; });
+      var cartes = [
+        pilier("maitrise", "Maîtrise technique", maitr.filter(function (x) { return x.statut === "maitrise"; }).length, N.maitrises,
+          '<div class="pastilles">' + maitr.map(function (x, i) {
+            return '<button type="button" class="savoir-btn pastille pastille--' + x.statut + '" data-pil-savoir="' + i + '" aria-label="' + esc(x.titre + " : " + statutLib[x.statut].toLowerCase() + ". Touche pour changer.") + '">' +
+              '<span class="savoirs__nom">' + esc(x.titre) + '</span><span class="pastille__etat">' + esc(statutLib[x.statut]) + "</span></button>";
+          }).join("") + "</div>",
+          esc(PIL.conseils.technique) + (pp.formations[0] ? " Formation : " + esc(pp.formations[0]) + "." : "") + (pp.livres[0] ? " Livre : " + aLivre(pp.livres[0]) + "." : "")),
+        pilier("operationnels", "Networking opérationnel", somme(ops), N.operationnels,
+          fam.operationnels ? '<p class="muted">Qui contacter : ' + esc(fam.operationnels) + ".</p>" : "", esc(PIL.conseils.reseau),
+          '<button type="button" class="btn btn--ghost btn--sm" data-pil-ajout="ops">Ajouter un échange</button>'),
+        pilier("rh", "Networking RH", somme(rh), N.rh,
+          fam.rh ? '<p class="muted">Qui contacter : ' + esc(fam.rh) + ".</p>" : "", "",
+          '<button type="button" class="btn btn--ghost btn--sm" data-pil-ajout="rh">Ajouter un échange RH</button>'),
+        pilier("livres", "Livres", livres.length, N.livres,
+          '<ul class="pilier__liste">' + st.pil.livres.map(function (t, i) { return ligne(aLivre(t), fait(livres, t), 'data-pil-livre="' + i + '"'); }).join("") + "</ul>", ""),
+        pilier("formations", "Formations", autresF.length, N.formations,
+          '<ul class="pilier__liste">' + st.pil.formations.map(function (t, i) { return ligne(esc(t), fait(autresF, t), 'data-pil-formation="' + i + '"'); }).join("") + "</ul>", ""),
+        pilier("evenements", "Événements", evts.length, N.evenements,
+          '<p class="eyebrow">Ce semestre</p><ul class="pilier__liste">' + propEv.map(function (t, i) { return ligne(esc(t), fait(evts, t), 'data-pil-evenement="' + i + '"'); }).join("") + "</ul>",
+          "Exemples : ça dépend du lieu. " + (N.evenementsParSemestre || 2) + " événements proposés par semestre.")
+      ];
+      var atteints = cartes.filter(function (h) { return h.indexOf("pilier--ok") !== -1; }).length;
+      box.innerHTML = '<div class="section-head"><h2 id="preparation-titre">Ta préparation</h2><span class="muted">' + atteints + " pilier" + (atteints > 1 ? "s" : "") + " sur 6 atteint" + (atteints > 1 ? "s" : "") + "</span></div>" +
+        '<p class="sub">Six piliers pour arriver prêt aux candidatures « ' + esc(po.libelle) + " » : la cible, et où tu en es.</p>" +
+        '<div class="piliers">' + cartes.join("") + "</div>";
+    }
+    function maitrisesPoste() {
+      var pp = PIL && PIL.postes && PIL.postes[st.poste];
+      return (pp ? pp.maitrises : []).map(function (n) {
+        var e = st.elements.filter(function (x) { return x.categorie === "savoir" && x.titre === n; })[0];
+        return { titre: n, statut: e ? e.statut : "a_travailler", id: e ? e.id : null };
+      });
     }
 
     /* Dates clés : seulement quand elles existent, dans la période qui arrive */
@@ -3258,7 +3342,7 @@
 
     function renderAll() {
       calculer();
-      renderBandeau(); renderActions(); renderHead(); renderAnnees(); renderOptions(); renderEchelle(); renderSavoirs(); renderDates();
+      renderBandeau(); renderActions(); renderHead(); renderAnnees(); renderOptions(); renderEchelle(); renderSavoirs(); renderPreparation(); renderDates();
     }
 
     /* Fenêtre : résumé d'une année, ajout et modification d'un élément, signalement */
@@ -3440,6 +3524,22 @@
       var ids = STATUTS_SAVOIR.map(function (s) { return s[0]; }), suivant = ids[(Math.max(0, ids.indexOf(sv.statut)) + 1) % ids.length];
       var ok = await enregistrerElement({ categorie: "savoir", titre: sv.titre, statut: suivant, periode: null }, sv.id);
       if (ok) renderAll();
+    });
+    $("#preparation").addEventListener("click", async function (e) {
+      var b = e.target.closest("[data-pil-savoir],[data-pil-ajout],[data-pil-livre],[data-pil-formation],[data-pil-evenement]");
+      if (!b) return;
+      if (b.hasAttribute("data-pil-savoir")) {
+        var sv = maitrisesPoste()[Number(b.getAttribute("data-pil-savoir"))];
+        if (!sv) return;
+        var ids = STATUTS_SAVOIR.map(function (s) { return s[0]; }), suivant = ids[(Math.max(0, ids.indexOf(sv.statut)) + 1) % ids.length];
+        if (await enregistrerElement({ categorie: "savoir", titre: sv.titre, statut: suivant, periode: null }, sv.id)) renderAll();
+        return;
+      }
+      var pil = st.pil || {}, a = b.getAttribute("data-pil-ajout");
+      if (a) { formElement("networking", curPeriode(), null, { sous_type: a === "rh" ? NET_RH : NET_PRO, depuisAction: true }); return; }
+      if (b.hasAttribute("data-pil-livre")) { formElement("formation", curPeriode(), null, { titre: pil.livres[Number(b.getAttribute("data-pil-livre"))], sous_type: "Livre", depuisAction: true }); return; }
+      if (b.hasAttribute("data-pil-formation")) { formElement("formation", curPeriode(), null, { titre: pil.formations[Number(b.getAttribute("data-pil-formation"))], sous_type: "Formation payante", depuisAction: true }); return; }
+      formElement("networking", curPeriode(), null, { titre: pil.evenements[Number(b.getAttribute("data-pil-evenement"))], sous_type: "Événement", depuisAction: true });
     });
 
     /* Onglets sur téléphone : Maintenant, Mon plan, Entretiens (sur ordinateur, tout est visible) */

@@ -505,6 +505,43 @@ async def parcours_interactions(b):
     await etape(P, "stage signé et trajectoire", s3())
     fin(P, errs, db); await ctx.close()
 
+async def parcours_preparation(b):
+    """Ta préparation : les 6 piliers du poste visé (piliers.js), cible et progression tirées de l'historique"""
+    P = "Parcours · Ta préparation (M&A Mid Cap)"
+    db = DB(); db.profil.update({"motif": "parcours", "metier_vise": "Analyste M&A · Mid Cap", "annee_actuelle": "M1"})
+    ctx, page, errs = await ctx_for(b, db)
+    async def s():
+        await page.goto(B + "parcours.html"); await page.wait_for_selector("#preparation .pilier", timeout=20000)
+        noms = await page.eval_on_selector_all("#preparation .pilier h3", "l => l.map(x => x.innerText)")
+        R.check(P, "6 piliers", noms == ["Maîtrise technique", "Networking opérationnel", "Networking RH", "Livres", "Formations", "Événements"], noms)
+        mt = await page.eval_on_selector_all("[data-pilier=maitrise] .savoirs__nom", "l => l.map(x => x.innerText)")
+        R.check(P, "3 maîtrises du poste", mt == ["Modélisation LBO", "Valorisation", "Merge model"], mt)
+        cons = await txt(page, "[data-pilier=maitrise] .pilier__conseil")
+        R.check(P, "conseil : formation reconnue puis livre (ceux du poste)", "formation reconnue" in cons and "Training you" in cons and "Vernimmen" in cons, cons)
+        liens = await page.eval_on_selector_all("[data-pilier=livres] a", "l => l.map(x => x.href)")
+        R.check(P, "3 livres du poste avec lien Amazon", len(liens) == 3 and all("amazon" in h or "amzn" in h or "link.amazon" in h for h in liens), liens[:1])
+        ev = await txt(page, "[data-pilier=evenements]")
+        R.check(P, "2 événements proposés ce semestre, « dépend du lieu »", await page.locator("[data-pilier=evenements] li").count() == 2 and "dépend du lieu" in ev, ev[:160])
+        R.check(P, "networking : conseil de commencer par les événements", "événements networking" in await txt(page, "[data-pilier=operationnels]"))
+        for _ in range(2): await page.click("[data-pil-savoir='0']"); await page.wait_for_timeout(300)
+        R.check(P, "maîtrise passée à « maîtrisé » (savoir-faire)", any(e["categorie"] == "savoir" and e["titre"] == "Modélisation LBO" and e.get("statut") == "maitrise" for e in db.elements))
+        await page.click("[data-pil-ajout=rh]"); await page.wait_for_timeout(200)
+        R.check(P, "formulaire networking : sous-type RH proposé et choisi", await page.input_value("dialog[open] [name=sous_type]") == "Échange avec un recruteur (RH)")
+        await page.fill("dialog[open] [name=titre]", "Chargée de recrutement Rothschild"); await page.fill("dialog[open] [name=personnes]", "2")
+        await page.click("dialog[open] [type=submit]"); await page.wait_for_timeout(500)
+        R.check(P, "échange RH compté (2 / 3)", "2" in await txt(page, "[data-pilier=rh] .pilier__compte"), await txt(page, "[data-pilier=rh] .pilier__compte"))
+        db.elements.append({"id": "old-1", "user_id": db.profil["id"], "categorie": "networking", "periode": "M1", "sous_type": "Message à un ancien", "titre": "Ancien KEDGE", "personnes": 1, "created_at": "2026-10-01T10:00:00Z"})
+        await page.click("[data-pil-livre='0']"); await page.wait_for_timeout(200)
+        R.check(P, "« C'est fait » sur un livre : formulaire prérempli (Livre)", await page.input_value("dialog[open] [name=sous_type]") == "Livre" and await page.input_value("dialog[open] [name=titre]") == "Vernimmen")
+        await page.click("dialog[open] [type=submit]"); await page.wait_for_timeout(500)
+        R.check(P, "livre lu : 1 / 3, ancien sous-type compté en opérationnel", "1" in await txt(page, "[data-pilier=livres] .pilier__compte") and await page.locator("[data-pilier=livres] li.is-fait").count() == 1
+                and "1" in await txt(page, "[data-pilier=operationnels] .pilier__compte"), await txt(page, "[data-pilier=operationnels] .pilier__compte"))
+        sl = await txt(page, "#savoirs .seuils-langues")
+        R.check(P, "seuils de langue près des savoir-faire anglais et orthographe", all(w in sl for w in ("TOEIC 785", "945", "TOEFL 72", "Voltaire 500", "700")), sl)
+        await page.screenshot(path=SHOTS + "/parcours-preparation.png", full_page=True)
+    await etape(P, "piliers", s())
+    fin(P, errs, db); await ctx.close()
+
 async def parcours_cas_limites(b):
     cas = [
         ("métier « Autre » (Juriste d'affaires)", {"metier_vise": "Juriste d'affaires", "annee_actuelle": "M1"}),
@@ -546,6 +583,7 @@ async def parcours_en_attente(b):
             R.check(P, "savoir-faire communs seulement", sav == ["Anglais professionnel", "Français écrit (orthographe)", "CV d'une page et pitch de 2 minutes"], sav)
             R.check(P, "parcours sur mesure flouté et inactif", await page.eval_on_selector("#parcours-complet", "e => e.hasAttribute('inert') && !!e.closest('.flou-zone')"))
             R.check(P, "« Modifier ma trajectoire » masqué", await page.eval_on_selector("[data-traj-open]", "e => e.hidden"))
+            R.check(P, "« Ta préparation » (piliers du poste) masquée avant validation", await page.eval_on_selector("#preparation", "e => e.hidden && !e.innerHTML"))
             await page.click("#objectifs [data-action-faite='0']"); await page.wait_for_timeout(300)
             await page.click("dialog [type=submit]"); await page.wait_for_timeout(700)
             R.check(P, "TOEIC « C'est fait » enregistré dans l'historique", any(e.get("categorie") == "certificat" and "TOEIC" in (e.get("titre") or "") for e in db.elements), [e.get("titre") for e in db.elements])
@@ -619,7 +657,7 @@ async def main():
         b = await p.chromium.launch(executable_path=_CHROME, args=["--no-sandbox"])
         groupes = {
             "immo": [immo_visiteur, immo_inscription, immo_valide, immo_campus_sans_coord, immo_autre_ville, immo_mobile],
-            "parcours": [parcours_apercu, parcours_inscription, parcours_annees, parcours_interactions, parcours_cas_limites, parcours_en_attente, parcours_admin, parcours_mobile],
+            "parcours": [parcours_apercu, parcours_inscription, parcours_annees, parcours_interactions, parcours_preparation, parcours_cas_limites, parcours_en_attente, parcours_admin, parcours_mobile],
         }
         for g, fns in groupes.items():
             if quoi not in ("tout", g): continue
