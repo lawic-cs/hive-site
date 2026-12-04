@@ -1,0 +1,88 @@
+# Hive : sujets à développer
+
+Source : retours de Loïc du 04/12/2026 (suivi aussi dans la Sheet « Hive · To-do retours du 4 décembre »).
+Fais-les dans l'ordre, un commit par sujet, et coche-les ici (date + 1 ligne).
+Méthode et règles : `CLAUDE.md`. Un sujet marqué « Attendre Loïc » ne se fait pas.
+
+## 1. Logements en visiteur : 3 annonces lisibles (priorité haute)
+Où : `pageLogements`, `logementsFlous`, `messageConnexionLogements` dans `app.js`.
+Aujourd'hui (décision du 01/12) : un visiteur voit 7 annonces entièrement floutées.
+À faire : les 3 premières annonces lisibles (photo, prix, type, surface, meublé, date de disponibilité) mais sans adresse,
+arrondissement ou quartier, carte, distance ni trajet ; un clic sur l'une d'elles ouvre le message « Créer mon compte / Me connecter ».
+Les autres restent floutées avec le message actuel. Les données sensibles ne doivent pas être dans le HTML du visiteur.
+Tests : mettre à jour les vérifications « visiteur » de `tests/campagne.py`.
+- [ ] Fait
+
+## 2. Logements en visiteur : images floutées toutes différentes (moyenne)
+Aujourd'hui les cartes floutées montrent toutes la même image. Chaque carte floutée prend une photo différente
+(photos des vraies annonces, floutées ; à défaut, alterner les photos disponibles).
+- [ ] Fait
+
+## 3. Mon parcours : « Modifier » dans le bandeau Objectif (haute)
+Où : `pageParcours`, `parcours.html` (`#objectif`), panneau « Modifier ma trajectoire ».
+Le panneau (poste visé, « Où en es-tu ? », avis Hive, « Recalculer mon parcours », « Annuler ») est caché par défaut
+et s'ouvre juste sous le bandeau « Objectif · premier emploi » quand on clique sur « Modifier » ; il se referme après
+Recalculer ou Annuler. L'avis Hive n'apparaît plus qu'une fois (dans le bandeau ; le panneau montre l'avis recalculé en direct
+seulement quand on change le poste ou l'année). Vérifier téléphone 360 px.
+- [ ] Fait
+
+## 4. Mon parcours : les 6 piliers de préparation (haute)
+Données : `assets/js/piliers.js` (à charger dans `parcours.html`, et `admin.html` si utile). Normes : 3 maîtrises clés à 100 %,
+5 opérationnels, 3 recruteurs, 3 livres, 1 à 2 formations, 3 à 5 événements (2 proposés par semestre).
+À faire : une section « Ta préparation » avec les 6 piliers, la cible et la progression de l'élève, tirée de `parcours_elements`
+sans migration :
+- Maîtrise technique : les 3 maîtrises du poste (`piliers.postes[id].maitrises`), statut via les savoir-faire (`categorie = savoir`).
+  Conseil affiché : « Le plus simple : une formation reconnue, puis un livre qui creuse le fond », avec la formation et le livre du poste.
+- Networking opérationnel et RH : `categorie = networking`, `personnes`. Ajouter deux sous-types au formulaire networking
+  (« Échange avec un professionnel », « Échange avec un recruteur (RH) ») ; les anciens sous-types comptent comme opérationnels.
+  Conseil : commencer par les événements networking.
+- Livres : `categorie = formation`, `sous_type = "Livre"` ; proposer les 3 livres du poste (liens via `lienAmazon`).
+- Formations : `categorie = formation`, autres sous-types ; proposer les 2 formations du poste.
+- Événements : `networking` + `sous_type = "Événement"` ; proposer 2 événements par semestre (ceux du poste,
+  « exemple, dépend du lieu »).
+- Langues : afficher les seuils (TOEIC 785 minimum, 945 bon ; TOEFL 72 / 95 ; Voltaire 500 / 700) près des savoir-faire anglais et orthographe.
+Les postes `source: "hive"` sont des propositions : même affichage (le parcours est déjà « en cours de construction »).
+Avant validation du compte (mode limité), garder le socle commun actuel. Mettre à jour les tests parcours.
+- [ ] Fait
+
+## 5. Choix de l'école : liste simple, dans l'ordre du classement (moyenne)
+Où : aperçu visiteur de `pageParcours` (sélecteur construit avec `CARR.ecolesListe` en groupes Top 3, Top 5…).
+À faire : plus aucun libellé Top 3, Top 5… ; les 20 écoles dans l'ordre de `CARR.classement`, puis les universités, puis « Autre école ».
+Le groupe reste calculé en coulisse pour l'avis Hive.
+- [ ] Fait
+
+## 6. Page « Mon appartement » (moyenne)
+Nouvelle page `mon-appartement.html` (`data-page="appartement"`), dans le menu pour un compte connecté.
+Y déplacer « Autour du campus » (aujourd'hui sur la page Logements) et le lien « Je quitte mon logement » (aujourd'hui dans le compte).
+Rester minimal : demander à Loïc avant d'ajouter d'autres blocs.
+- [ ] Fait
+
+## 7. Shop : 3 livres à ajouter (moyenne)
+Dans le catalogue Explorer de `data.js` (même forme que les livres existants, `lien` partenaire) :
+- Mastering Private Equity : https://link.amazon/B0bfVUs5A (thème Private Equity, ou « ma » si pas de thème PE)
+- La boîte à outils de l'auditeur financier, 3e éd. : https://link.amazon/B09GxtdXx (thème « dcg »)
+- Comptabilité financière en IFRS, 5e éd. : https://link.amazon/B04jtOnRo (thème « dcg »)
+Ne pas inventer d'auteur ni de nombre de pages : mettre seulement ce qui est sûr.
+- [ ] Fait
+
+## 8. Événements : 2 par semestre et un catalogue (moyenne)
+Dans Mon parcours, 2 événements proposés par semestre (voir sujet 4). Dans Explorer, un vrai filtre « Événements » :
+fiches avec date, lieu, prix, et « pour qui » (familles ou postes de `piliers.js`), proposées à l'élève selon son poste.
+Commencer avec les événements de `piliers.js` marqués « exemple » ; dates à confirmer par Loïc avant publication.
+- [ ] Fait
+
+## 9. Test des règles d'insertion (moyenne)
+Ajouter `tests/regles_supabase.sql` : pour chaque formulaire public (logements_proposes, candidatures, signalements…),
+un `insert` en rôle `anon` ou `authenticated` dans une transaction annulée, avec chaque valeur envoyée par le site.
+À lancer avec l'outil Supabase `execute_sql` après toute migration.
+- [ ] Fait
+
+## 10. Savoir-faire M&A alignés sur le classeur (basse)
+Les maîtrises clés M&A de Loïc sont Modélisation LBO, Valorisation, Merge model. Ajouter « Merge model » aux savoir-faire
+de `data.js` (`parcours.metiers.ma.savoirs`) sans retirer les autres (ils servent à l'avis Hive).
+- [ ] Fait
+
+## Attendre Loïc
+- « Ta première étape » (aperçu visiteur) : Loïc dit « c'est la base » ; garder l'étape ou montrer le chemin (formation puis livre) ?
+- LinkedIn : déduire écoles et expériences. Piste : import du PDF du profil LinkedIn, validé par l'élève. Étude seulement.
+- « Trainy » et « Reyzo » (classeur, M&A et PE) : noms à confirmer.
