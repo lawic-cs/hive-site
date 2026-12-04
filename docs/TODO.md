@@ -11,7 +11,7 @@ Aujourd'hui (décision du 01/12) : un visiteur voit 7 annonces entièrement flou
 arrondissement ou quartier, carte, distance ni trajet ; un clic sur l'une d'elles ouvre le message « Créer mon compte / Me connecter ».
 Les autres restent floutées avec le message actuel. Les données sensibles ne doivent pas être dans le HTML du visiteur.
 Tests : mettre à jour les vérifications « visiteur » de `tests/campagne.py`.
-- [ ] Fait
+- [x] Fait le 04/12/2026 : 3 annonces lisibles (nouvelle fonction Supabase `logements_visiteur`, sans aucune localisation), 4 floutées ; un clic ouvre la fenêtre « Créer mon compte / Me connecter ».
 
 ## 2. Logements en visiteur : images floutées toutes différentes (moyenne)
 Aujourd'hui les cartes floutées montrent toutes la même image. Chaque carte floutée prend une photo différente

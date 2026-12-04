@@ -73,11 +73,23 @@ async def immo_visiteur(b):
     async def s1():
         await page.goto(B + "index.html"); await page.wait_for_selector(".liste-floue", timeout=15000); await page.wait_for_timeout(500)
         n = await page.locator(".liste-floue__cartes .listing").count()
-        R.check(P, "7 annonces entièrement floutées + message pour se connecter", n == 7 and await page.locator(".liste-floue .flou-message").count() == 1, f"{n} cartes")
+        nl = await page.locator("#liste > .listing--visiteur").count()
+        R.check(P, "3 annonces lisibles + 4 floutées + message pour se connecter", nl == 3 and n == 4 and await page.locator(".liste-floue .flou-message").count() == 1, f"{nl} lisibles, {n} floutées")
+        lis = await txt(page, "#liste > .listing--visiteur >> nth=0")
+        R.check(P, "annonce lisible : type, surface, prix, meublé, disponibilité", all(w in lis for w in ("T1 bis", "m²", "750", "Meublé", "Disponib")), lis)
+        html = await page.evaluate("document.documentElement.outerHTML")
+        sens = [l for l in LOGS if l["vitrine"]]
+        fuite = [v for l in sens for v in (l.get("arrondissement"), l.get("quartier"), str(l.get("lat")), str(l.get("lon")), l["id"]) if v and v != "None" and v in html]
+        R.check(P, "ni adresse, ni arrondissement, ni quartier, ni coordonnées dans le HTML", not fuite, fuite[:3])
         corps = await page.evaluate("document.body.innerText")
-        R.check(P, "rien sur Marseille, KEDGE ni le campus", not any(w in corps for w in ("Marseille", "KEDGE", "Luminy", "arrondissement", "Autour du campus")), [w for w in ("Marseille", "KEDGE", "Luminy") if w in corps])
+        R.check(P, "rien sur Marseille, KEDGE ni le campus", not any(w in corps for w in ("Marseille", "KEDGE", "Luminy", "arrondissement", "Autour du campus", " min", " km")), [w for w in ("Marseille", "KEDGE", "Luminy", " min", " km") if w in corps])
         R.note(P, "carte profil", await txt(page, "[data-profil-carte]"))
         await page.screenshot(path=SHOTS + "/immo-visiteur.png")
+        await page.click("#liste > .listing--visiteur >> nth=1"); await page.wait_for_timeout(300)
+        R.check(P, "clic sur une annonce lisible : fenêtre Créer mon compte / Me connecter", "index.html" in page.url and await page.locator("dialog.dialog--compte[open] a[href*='compte.html']").count() == 2)
+        await page.screenshot(path=SHOTS + "/immo-visiteur-clic.png")
+        await page.click("dialog.dialog--compte [data-fermer]"); await page.wait_for_timeout(200)
+        R.check(P, "fenêtre refermée", await page.locator("dialog.dialog--compte[open]").count() == 0)
     await etape(P, "page Logements", s1())
     async def s2():
         await page.goto(B + "logement.html?id=tnl-87474486"); await page.wait_for_timeout(1200)

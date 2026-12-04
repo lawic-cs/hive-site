@@ -405,10 +405,12 @@
     if (estValide(m)) return logementsComplets(m, ctx);
     return m.session ? logementsApercu() : logementsFlous();
   }
-  /* Visiteur non inscrit (règle du 01/12) : rien sur la ville ni le campus, 7 annonces entièrement floutées et un message pour se connecter */
-  function messageConnexionLogements() {
-    return '<section class="glass card flou-message" aria-labelledby="flou-logements-titre"><span class="bubble">' + svg("lock", 20) + "</span>" +
-      '<h2 id="flou-logements-titre">Les logements se découvrent avec un compte</h2>' +
+  /* Visiteur non inscrit (règles du 01/12 et du 04/12) : rien sur la ville ni le campus ; 3 annonces lisibles sans aucune localisation
+     (RPC logements_visiteur : ni adresse, ni arrondissement, ni coordonnées), puis des annonces floutées et un message pour se connecter */
+  function messageConnexionLogements(idTitre) {
+    idTitre = idTitre || "flou-logements-titre";
+    return '<section class="glass card flou-message" aria-labelledby="' + idTitre + '"><span class="bubble">' + svg("lock", 20) + "</span>" +
+      '<h2 id="' + idTitre + '">Les logements se découvrent avec un compte</h2>' +
       '<p class="muted">Crée ton compte ou connecte-toi pour voir les annonces près de ton campus : photos, prix, adresse et disponibilités.</p><p class="flou-gratuit">' + ico("check") + PHRASE_GRATUIT + "</p>" +
       '<div class="pack__actions"><a class="btn" href="compte.html?depuis=annonce">Créer mon compte</a><a class="btn btn--ghost" href="compte.html#connexion">Me connecter</a></div></section>';
   }
@@ -417,17 +419,43 @@
     $(".map-wrap").hidden = true;
     var rq = $("#recherche"), zoneRq = rq && (rq.closest(".search") || rq.closest("label") || rq.parentNode);
     if (zoneRq) zoneRq.hidden = true;
-    var r = await sb().rpc("logements_apercu");
-    var photos = (r.data || []).map(function (l) { return l.photo; }).filter(Boolean);
+    var r = await sb().rpc("logements_visiteur");
+    var rows = r.data || [];
+    var lisibles = rows.filter(function (l) { return l.lisible; }).slice(0, 3);
+    var photos = rows.map(function (l) { return l.photo; }).filter(Boolean);
+    var visibles = lisibles.map(function (l) {
+      return '<a class="listing glass listing--visiteur" href="compte.html?depuis=annonce" data-annonce-visiteur>' +
+        photoTag(l.photo || PHOTO_SECOURS, l.type || "Logement", ' width="400" height="150"') +
+        '<div class="listing__body">' +
+        '<div class="listing__row"><span class="listing__title">' + esc(l.type + " · " + surfaceTxt(l.surface)) + '</span><span class="price">' + euros(l.prix) + "<small> /mois CC</small></span></div>" +
+        '<span class="when">' + ico("cal") + esc(dispoTxt(l)) + "</span>" +
+        tags([[meubleTxt(l.meuble), false]]) +
+        '<span class="listing__locked">' + ico("lock") + "Adresse et autres photos avec un compte</span></div></a>";
+    });
     var cartes = [];
-    for (var i = 0; i < 7; i++) {
+    for (var i = 0; i < 7 - visibles.length; i++) {
       var ph = photos.length ? photos[i % photos.length] : PHOTO_SECOURS;
       cartes.push('<div class="listing glass">' + photoTag(ph, "", ' width="400" height="150"') +
         '<div class="listing__body"><span class="flou-barre" style="width:' + (55 + (i * 7) % 30) + '%"></span><span class="flou-barre flou-barre--fine" style="width:' + (30 + (i * 11) % 25) + '%"></span>' +
         '<span class="flou-barre flou-barre--fine" style="width:45%"></span><span class="flou-barre flou-barre--fine" style="width:' + (60 + (i * 5) % 20) + '%"></span></div></div>');
     }
-    $("#liste").innerHTML = '<div class="liste-floue"><div class="liste-floue__cartes" aria-hidden="true" inert>' + cartes.join("") + "</div>" + messageConnexionLogements() + "</div>";
-    $("#nb-logements").textContent = "Annonces réservées aux comptes Hive";
+    $("#liste").innerHTML = visibles.join("") +
+      '<div class="liste-floue"><div class="liste-floue__cartes" aria-hidden="true" inert>' + cartes.join("") + "</div>" + messageConnexionLogements() + "</div>";
+    $("#nb-logements").textContent = visibles.length ? "Aperçu des annonces Hive" : "Annonces réservées aux comptes Hive";
+    /* Un clic sur une annonce lisible ouvre le message « Créer mon compte / Me connecter » */
+    var dlg = document.createElement("dialog");
+    dlg.className = "dialog dialog--compte";
+    dlg.innerHTML = '<div class="dialog__inner"><div class="dialog__head"><div></div><button type="button" class="icon-btn" data-fermer aria-label="Fermer">' + svg("close", 18) + "</button></div>" +
+      messageConnexionLogements("flou-annonce-titre") + "</div>";
+    document.body.appendChild(dlg);
+    function fermer() { if (dlg.close) dlg.close(); else dlg.removeAttribute("open"); }
+    dlg.addEventListener("click", function (e) { if (e.target === dlg || e.target.closest("[data-fermer]")) fermer(); });
+    $("#liste").addEventListener("click", function (e) {
+      if (!e.target.closest("[data-annonce-visiteur]")) return;
+      e.preventDefault();
+      if (dlg.showModal) dlg.showModal(); else dlg.setAttribute("open", "");
+      track("annonce_visiteur");
+    });
   }
   /* « Autour du campus » calculé depuis OpenStreetMap (Overpass), dans le navigateur de l'équipe à la validation d'un campus */
   async function autourOSM(lat, lon) {

@@ -70,6 +70,16 @@ class DB:
             proches = [l for l in LOGS if l["vitrine"] and cp and cp.get("lat") is not None and l.get("lat") is not None and km(l) <= 60]
             rows = [dict({k: l[k] for k in ("id", "type", "surface", "prix", "dispo_le", "dispo_txt", "arrondissement", "meuble")}, photo=(l.get("photos") or [None])[0]) for l in proches]
             return await ok(sorted(rows, key=lambda x: x["prix"])[:3])
+        if path == "/rest/v1/rpc/logements_visiteur":
+            pub = [l for l in LOGS if l.get("publie", True)]
+            lis = sorted([l for l in pub if l["vitrine"] and l.get("photos")], key=lambda x: (x["prix"], x["id"]))[:3]
+            rows = [dict({k: l[k] for k in ("type", "surface", "prix", "dispo_le", "dispo_txt", "meuble")}, lisible=True, photo=l["photos"][0]) for l in lis]
+            pris = {r["photo"] for r in rows}; autres = {}
+            for l in pub:
+                for i, u in enumerate(l.get("photos") or []):
+                    if u and u not in pris: autres[u] = min(autres.get(u, 10 ** 9), (i + 1) * 1000 + l["prix"])
+            rows += [dict(lisible=False, type=None, surface=None, prix=None, dispo_le=None, dispo_txt=None, meuble=None, photo=u) for u in sorted(autres, key=autres.get)[:7]]
+            return await ok(rows)
         if path == "/functions/v1/itineraire":
             if req.method == "OPTIONS": return await route.fulfill(status=200, headers={"Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "*"}, body="ok")
             if getattr(self, "ors", True) is False:
