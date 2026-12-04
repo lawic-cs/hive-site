@@ -422,7 +422,10 @@
     var r = await sb().rpc("logements_visiteur");
     var rows = r.data || [];
     var lisibles = rows.filter(function (l) { return l.lisible; }).slice(0, 3);
-    var photos = rows.map(function (l) { return l.photo; }).filter(Boolean);
+    /* Cartes floutées : chacune une photo différente (photos des vraies annonces non montrées au-dessus, puis les autres, puis les images du site) */
+    var photos = rows.filter(function (l) { return !l.lisible; }).concat(lisibles).map(function (l) { return l.photo; })
+      .filter(function (u, k, t) { return u && t.indexOf(u) === k; });
+    if (photos.length < 2) photos = photos.concat([PHOTO_SECOURS, "assets/img/coloc.png"]);
     var visibles = lisibles.map(function (l) {
       return '<a class="listing glass listing--visiteur" href="compte.html?depuis=annonce" data-annonce-visiteur>' +
         photoTag(l.photo || PHOTO_SECOURS, l.type || "Logement", ' width="400" height="150"') +
@@ -434,7 +437,7 @@
     });
     var cartes = [];
     for (var i = 0; i < 7 - visibles.length; i++) {
-      var ph = photos.length ? photos[i % photos.length] : PHOTO_SECOURS;
+      var ph = photos[i % photos.length];
       cartes.push('<div class="listing glass">' + photoTag(ph, "", ' width="400" height="150"') +
         '<div class="listing__body"><span class="flou-barre" style="width:' + (55 + (i * 7) % 30) + '%"></span><span class="flou-barre flou-barre--fine" style="width:' + (30 + (i * 11) % 25) + '%"></span>' +
         '<span class="flou-barre flou-barre--fine" style="width:45%"></span><span class="flou-barre flou-barre--fine" style="width:' + (60 + (i * 5) % 20) + '%"></span></div></div>');

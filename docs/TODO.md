@@ -16,7 +16,7 @@ Tests : mettre à jour les vérifications « visiteur » de `tests/campagne.py`.
 ## 2. Logements en visiteur : images floutées toutes différentes (moyenne)
 Aujourd'hui les cartes floutées montrent toutes la même image. Chaque carte floutée prend une photo différente
 (photos des vraies annonces, floutées ; à défaut, alterner les photos disponibles).
-- [ ] Fait
+- [x] Fait le 04/12/2026 : chaque carte floutée prend une photo différente des vraies annonces (jamais celle d'une annonce lisible), puis alterne si besoin.
 
 ## 3. Mon parcours : « Modifier » dans le bandeau Objectif (haute)
 Où : `pageParcours`, `parcours.html` (`#objectif`), panneau « Modifier ma trajectoire ».

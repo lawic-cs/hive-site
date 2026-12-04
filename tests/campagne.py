@@ -71,10 +71,17 @@ async def immo_visiteur(b):
     P = "Logement · visiteur"
     db = DB(logged=False); ctx, page, errs = await ctx_for(b, db, logged=False)
     async def s1():
+        import base64
+        png = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==")
+        await ctx.route("https://d36vnx92dgl2c5.cloudfront.net/**", lambda r: r.fulfill(status=200, content_type="image/png", body=png))
         await page.goto(B + "index.html"); await page.wait_for_selector(".liste-floue", timeout=15000); await page.wait_for_timeout(500)
         n = await page.locator(".liste-floue__cartes .listing").count()
         nl = await page.locator("#liste > .listing--visiteur").count()
         R.check(P, "3 annonces lisibles + 4 floutées + message pour se connecter", nl == 3 and n == 4 and await page.locator(".liste-floue .flou-message").count() == 1, f"{nl} lisibles, {n} floutées")
+        srcs = await page.eval_on_selector_all("#liste img", "l => l.map(i => i.getAttribute('src'))")
+        R.check(P, "chaque carte (lisible ou floutée) a une photo différente", len(srcs) == 7 and len(set(srcs)) == 7, len(set(srcs)))
+        await ctx.unroute("https://d36vnx92dgl2c5.cloudfront.net/**")
+        await ctx.route("https://d36vnx92dgl2c5.cloudfront.net/**", lambda r: r.abort())
         lis = await txt(page, "#liste > .listing--visiteur >> nth=0")
         R.check(P, "annonce lisible : type, surface, prix, meublé, disponibilité", all(w in lis for w in ("T1 bis", "m²", "750", "Meublé", "Disponib")), lis)
         html = await page.evaluate("document.documentElement.outerHTML")

@@ -61,7 +61,7 @@ Fonctions utiles : `shell` (menu), `sb` (client Supabase), `contexte` (campus de
 
 ```
 pip install playwright --break-system-packages   # si besoin ; navigateur : /usr/bin/google-chrome ou CHROME_PATH
-python3 tests/campagne.py tout 2>&1 | grep -E "^✘|BILAN"     # attendu : BILAN tout : 199 OK, 0 KO
+python3 tests/campagne.py tout 2>&1 | grep -E "^✘|BILAN"     # attendu : BILAN tout : 200 OK, 0 KO
 python3 tests/test_objectif.py 2>&1 | grep -E "^✘|BILAN"     # attendu : 25 OK, 0 KO
 ```
 Les autres `tests/test_*.py` impriment des constats ciblés (parcours, admin, mobile, zone…) : lance ceux du sujet.
@@ -70,8 +70,8 @@ Si un comportement change exprès, mets le test à jour dans le même commit. Ca
 
 ## Mettre en ligne
 
-1. Change la version de cache dans toutes les pages : `?v=AAAAMMJJ` + une lettre (aujourd'hui `20261204a`), par exemple
-   `grep -rl "v=20261204a" --include=*.html . | xargs sed -i 's/v=20261204a/v=20261204b/g'`.
+1. Change la version de cache dans toutes les pages : `?v=AAAAMMJJ` + une lettre (aujourd'hui `20261204b`), par exemple
+   `grep -rl "v=20261204b" --include=*.html . | xargs sed -i 's/v=20261204b/v=20261204c/g'`.
 2. Tests verts, puis commit sur `main` (message court en français) et `git push`. GitHub Pages publie en 1 à 2 minutes.
 3. Coche le sujet dans `docs/TODO.md` (date + 1 ligne de résultat) dans le même commit.
 4. À la fin d'une session : si l'outil Projects est disponible, ajoute les décisions à `claude/hive-site-mvp.md` du projet « Hive ? ».
