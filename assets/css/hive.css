@@ -681,6 +681,9 @@ button.item { width: 100%; text-align: left; cursor: pointer; color: var(--encre
 /* ---------- Navigation : compte, rubriques à venir, proposer un logement ---------- */
 .avatar--top, .avatar--nav { display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; background: var(--taupe); color: var(--encre); font-family: var(--titre); font-weight: 500; text-decoration: none; flex: none; }
 .avatar--top { width: 36px; height: 36px; font-size: 14px; }
+.topbar__actions { display: flex; align-items: center; gap: 8px; }
+.top-link { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 50%; color: var(--galet); text-decoration: none; }
+.top-link[aria-current="page"] { background: rgba(50, 44, 38, 0.08); color: var(--encre); }
 .avatar--nav { width: 26px; height: 26px; font-size: 11.5px; }
 .avatar--nav svg { width: 16px !important; height: 16px !important; }
 .avatar--init { letter-spacing: 0.02em; }

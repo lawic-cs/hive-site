@@ -54,12 +54,13 @@
 
   var NAV = [
     ["logements", "Logements", "index.html", "home"],
+    ["appartement", "Mon appartement", "mon-appartement.html", "building", "connecte"],
     ["marche", "Marché", "marche.html", "shop", "bientot"],
     ["parcours", "Parcours", "parcours.html", "route"],
     ["investir", "Investir", "investir.html", "invest", "bientot"],
     ["moi", "Compte", "compte.html", "me", "mobile"]
   ];
-  var SECTION = { logements: "logements", logement: "logements", proposer: "logements", marche: "marche", parcours: "parcours", explorer: "parcours", investir: "investir", compte: "moi", admin: "moi", cgu: "moi" };
+  var SECTION = { logements: "logements", logement: "logements", proposer: "logements", marche: "marche", parcours: "parcours", explorer: "parcours", investir: "investir", compte: "moi", admin: "moi", cgu: "moi", appartement: "appartement" };
   var BIENTOT = { marche: true, investir: true };
 
   /* ---------- Outils ---------- */
@@ -115,11 +116,12 @@
     var app = $(".app");
 
     function links(withPill) {
-      return NAV.filter(function (n) { return withPill || n[4] !== "mobile"; }).map(function (n) {
+      /* « Mon appartement » : menu de côté seulement (la barre du bas garde 5 rubriques), visible une fois connecté */
+      return NAV.filter(function (n) { return withPill ? n[4] !== "connecte" : n[4] !== "mobile"; }).map(function (n) {
         var icone = n[0] === "moi" ? '<span class="avatar avatar--nav" data-avatar aria-hidden="true">' + svg("me", 18) + "</span>" : svg(n[3], withPill ? 22 : 20);
         var inner = withPill ? '<span class="pill">' + icone + '</span><span data-nav-label="' + n[0] + '">' + n[1] + "</span>" : icone + n[1];
         var soon = n[4] === "bientot";
-        return '<a href="' + n[2] + '"' + (n[0] === cur ? ' aria-current="page"' : "") +
+        return '<a href="' + n[2] + '"' + (n[0] === cur ? ' aria-current="page"' : "") + (n[4] === "connecte" ? " data-connecte hidden" : "") +
           (soon ? ' class="is-soon" data-bientot="' + n[0] + '" aria-disabled="true" title="Bientôt disponible"' : "") + ">" + inner +
           (soon && !withPill ? '<span class="soon-tag">Bientôt</span>' : "") + "</a>";
       }).join("");
@@ -139,7 +141,8 @@
     var top = document.createElement("div");
     top.className = "topbar topbar--mobile";
     top.innerHTML = '<a class="brand" href="index.html"><img src="assets/img/logo.png" alt="" width="30" height="30"><span>HIVE</span></a>' +
-      '<a class="avatar avatar--top" href="compte.html" data-avatar aria-label="Mon compte">' + svg("me", 18) + "</a>";
+      '<span class="topbar__actions"><a class="top-link" href="mon-appartement.html" data-connecte hidden aria-label="Mon appartement" title="Mon appartement"' + (cur === "appartement" ? ' aria-current="page"' : "") + ">" + svg("building", 20) + "</a>" +
+      '<a class="avatar avatar--top" href="compte.html" data-avatar aria-label="Mon compte">' + svg("me", 18) + "</a></span>";
     var page = $(".page");
     page.insertBefore(top, page.firstChild);
 
@@ -276,6 +279,7 @@
       if (s) { el.textContent = initiales(p || { email: s.user.email }); el.classList.add("avatar--init"); }
       else { el.innerHTML = svg("me", 18); el.classList.remove("avatar--init"); }
     });
+    $$("[data-connecte]").forEach(function (el) { el.hidden = !s; });
     $$('[data-nav-label="moi"]').forEach(function (el) { el.textContent = p && p.prenom ? p.prenom : (s ? "Compte" : "Connexion"); });
     var alerte = dossierIncomplet(p);
     $$("[data-profil-carte], [data-avatar]").forEach(function (el) { el.classList.toggle("is-alerte", alerte); });
@@ -400,8 +404,6 @@
     ctx = ctx || await contexte();
     var m = ctx.m;
     $("#bandeau").innerHTML = m.session ? bandeau(m) : "";
-    if (m.session) autourCampus(ctx.campusVu);
-    else { var bx = $("#autour-campus"); if (bx) bx.hidden = true; }
     if (estValide(m)) return logementsComplets(m, ctx);
     return m.session ? logementsApercu() : logementsFlous();
   }
@@ -512,6 +514,82 @@
         return '<div class="around__item"><span class="bubble">' + svg(x.icone || "pin") + "</span><span><strong>" + esc(x.titre) + '</strong><span class="muted">' + esc(x.texte) + "</span></span></div>";
       }).join("") + "</div>" +
       '<p class="help">Données OpenStreetMap. Tu connais une bonne adresse ? <a href="mailto:' + esc(D.contact) + '">Dis-le à Hive</a>.</p>';
+  }
+
+  /* ---------- Page « Mon appartement » (sujet 6 du 04/12) : Autour du campus et « Je quitte mon logement », pour un compte connecté ---------- */
+  async function pageAppartement(ctx) {
+    ctx = ctx || await contexte();
+    var m = ctx.m, root = $("#appartement"), box = $("#autour-campus");
+    if (!m.session) {
+      if (box) box.hidden = true;
+      root.innerHTML = '<section class="glass card flou-message" aria-labelledby="appart-connexion"><span class="bubble">' + svg("lock", 20) + "</span>" +
+        '<h2 id="appart-connexion">Ton appartement se gère avec un compte</h2>' +
+        '<p class="muted">Connecte-toi pour voir les adresses utiles autour de ton campus et signaler ton départ de logement.</p>' +
+        '<div class="pack__actions"><a class="btn" href="compte.html">Créer mon compte</a><a class="btn btn--ghost" href="compte.html#connexion">Me connecter</a></div></section>';
+      return;
+    }
+    autourCampus(ctx.campusVu);
+    var html = "";
+    if (box && box.hidden) html += '<section class="glass card" id="autour-attente"><h2>Autour du campus</h2><p class="sub">' +
+      (ctx.campusVu ? "Hive prépare les adresses utiles autour de " + esc(campusCourt(ctx.campusVu)) + " : transports, courses, laverie, santé."
+        : 'Choisis ton campus dans <a href="compte.html">ton compte</a> pour voir les adresses utiles autour.') + "</p></section>";
+    if (m.profil && m.profil.statut_compte !== "archivé") html += '<section class="glass card depart"><div><strong>Tu quittes ton logement ?</strong><span class="muted">Signale-le : Hive pourra le proposer à un étudiant qui cherche. Un vrai coup de main pour celui qui arrive.</span></div>' +
+      '<button type="button" class="btn" data-depart>Je quitte mon logement</button></section>';
+    root.innerHTML = html;
+    brancherDepart(root);
+  }
+  /* Fenêtre « Je quitte mon logement » : envoie le logement dans logements_proposes (source « eleve ») */
+  function brancherDepart(root) {
+    var c = sb(), dlg = document.createElement("dialog");
+    dlg.className = "dialog";
+    document.body.appendChild(dlg);
+    function fermer() { if (dlg.close) dlg.close(); else dlg.removeAttribute("open"); }
+    dlg.addEventListener("click", function (e) { if (e.target === dlg || e.target.closest("[data-fermer]")) fermer(); });
+    function ouvrir(m) {
+      var p = m.profil;
+      dlg.innerHTML = '<form class="dialog__inner" id="form-depart" novalidate>' +
+        '<div class="dialog__head"><div><div class="eyebrow">Je quitte mon logement</div><h2>Ton logement va se libérer</h2></div>' +
+        '<button type="button" class="icon-btn" data-fermer aria-label="Fermer">' + svg("close", 18) + "</button></div>" +
+        '<p class="sub">Hive pourra le proposer à un étudiant qui cherche : tu lui évites la galère d\'une recherche à distance.</p>' +
+        '<div class="form-grid">' +
+        champ("Date de départ *", '<input name="dispo_le" type="date" required>') +
+        champ("Ville *", '<input name="ville" required maxlength="80" placeholder="Ex. Lyon, Bordeaux, Paris">') +
+        champ("Adresse ou quartier *", '<input name="adresse" required maxlength="200" placeholder="Ex. rue de Rome, 6e">') +
+        champ("Type", sel("type", ["Studio", "T1", "T1 bis", "T2", "T3", "Chambre en colocation", "Résidence étudiante"], "", "Choisir")) +
+        champ("Surface (m²)", '<input name="surface" type="number" min="1" max="500" step="0.1">') +
+        champ("Loyer charges comprises (€/mois)", '<input name="loyer_cc" type="number" min="0" max="10000" step="1">') +
+        champ("Meublé", sel("meuble", [["oui", "Oui"], ["non", "Non"]], "", "Choisir")) +
+        "</div>" +
+        champ("Contact du propriétaire ou de l'agence", '<input name="contact_proprio" maxlength="300" placeholder="Nom, téléphone ou email">') +
+        '<label class="check-line check-line--light"><input type="checkbox" name="proprio_ok"><span>Mon propriétaire ou mon agence est d\'accord pour que Hive le contacte</span></label>' +
+        champ("Un mot sur le logement", '<textarea name="message" maxlength="2000" placeholder="Ce qui est bien, ce qu\'il faut savoir"></textarea>') + zoneDictee() +
+        '<label class="check-line check-line--light"><input type="checkbox" name="consentement" required><span>J\'accepte que Hive utilise ces informations pour proposer le logement à d\'autres étudiants (<a href="cgu.html#donnees" target="_blank" rel="noopener">données personnelles</a>).</span></label>' +
+        '<p class="form-error" role="alert" id="depart-erreur"></p>' +
+        '<div class="pack__actions"><button type="submit" class="btn">Envoyer</button><button type="button" class="btn btn--ghost" data-fermer>Annuler</button></div></form>';
+      dlg.dataset.nom = ((p.prenom || "") + " " + (p.nom || "")).trim() || m.session.user.email;
+      if (dlg.showModal) dlg.showModal(); else dlg.setAttribute("open", "");
+    }
+    root.addEventListener("click", async function (e) { if (e.target.closest("[data-depart]")) ouvrir(await moi()); });
+    dlg.addEventListener("submit", async function (e) {
+      e.preventDefault();
+      var f = e.target, btn = f.querySelector('[type="submit"]');
+      if (!f.checkValidity()) { f.reportValidity(); return; }
+      var m = await moi();
+      var n = function (k) { return f[k].value ? Number(f[k].value) : null; };
+      btn.disabled = true;
+      var ins = await c.from("logements_proposes").insert({
+        source: "eleve", user_id: m.profil.id, nom: dlg.dataset.nom, email: m.session.user.email, telephone: m.profil.telephone || null,
+        dispo_le: f.dispo_le.value, ville: f.ville.value.trim(), adresse: f.adresse.value.trim(), type: f.type.value || null,
+        surface: n("surface"), loyer_cc: n("loyer_cc"), meuble: f.meuble.value || null,
+        contact_proprio: f.contact_proprio.value.trim() || null, proprio_ok: f.proprio_ok.checked,
+        message: f.message.value.trim() || null, consentement: f.consentement.checked
+      });
+      btn.disabled = false;
+      if (ins.error) { $("#depart-erreur").textContent = "L'envoi n'a pas marché. Vérifie les champs et réessaie."; return; }
+      track("depart_signale");
+      dlg.innerHTML = '<div class="dialog__inner dialog__done"><span class="bubble">' + svg("check", 22) + "</span><h2>Merci, c'est noté</h2>" +
+        '<p class="sub">Hive revient vers toi avant ta date de départ pour organiser la suite.</p><button type="button" class="btn" data-fermer>Fermer</button></div>';
+    });
   }
   /* Compatibilité d'une annonce avec les critères de l'élève : score et étiquettes */
   function compat(l, p, zone) {
@@ -1979,7 +2057,6 @@
         : '<section class="glass card wait"><span class="bubble">' + svg("route", 22) + "</span><h2>C'est prêt, " + esc(p.prenom || "") + "</h2>" +
           '<p class="sub">Ton parcours t\'attend.</p><a class="btn" href="parcours.html">Voir mon parcours</a></section>') +
         blocsProfil(p) +
-        actionsCompte() +
         '<section class="glass card"><div class="section-head"><h2>Ton inscription</h2><button type="button" class="btn btn--ghost btn--sm" data-modifier>Modifier</button></div>' + recap(m.profil) + "</section>" +
         piedCompte();
       $("[data-modifier]").addEventListener("click", async function () {
@@ -2019,10 +2096,6 @@
         '<button type="button" class="btn btn--ghost btn--sm" data-completer="parcours" data-motif="les deux">Préparer mon parcours</button></section>';
       return html;
     }
-    function actionsCompte() {
-      return '<section class="glass card depart"><div><strong>Tu quittes ton logement ?</strong><span class="muted">Signale-le : Hive pourra le proposer à un étudiant qui cherche. Un vrai coup de main pour celui qui arrive.</span></div>' +
-        '<button type="button" class="btn" data-depart>Je quitte mon logement</button></section>';
-    }
     function piedCompte(profil) {
       return '<div class="compte-pied"><button type="button" class="link-btn link-btn--dark" data-deconnexion>Me déconnecter</button>' +
         (profil ? '<button type="button" class="link-btn link-btn--danger" data-supprimer>Supprimer mon compte</button>' : "") + "</div>";
@@ -2042,27 +2115,6 @@
         '<p class="sub">Ton compte sera désactivé tout de suite : tu ne verras plus les annonces et tes candidatures en cours seront arrêtées. L\'équipe Hive supprime ensuite tes données.</p>' +
         '<div class="pack__actions"><button type="submit" class="btn btn--danger">Oui, supprimer mon compte</button><button type="button" class="btn btn--ghost" data-fermer>Annuler</button></div></form>');
     }
-    function ouvrirDepart(m) {
-      var p = m.profil;
-      ouvrirC('<form class="dialog__inner" id="form-depart" novalidate>' + teteDlg("Je quitte mon logement", "Ton logement va se libérer") +
-        '<p class="sub">Hive pourra le proposer à un étudiant qui cherche : tu lui évites la galère d\'une recherche à distance.</p>' +
-        '<div class="form-grid">' +
-        champ("Date de départ *", '<input name="dispo_le" type="date" required>') +
-        champ("Ville *", '<input name="ville" required maxlength="80" placeholder="Ex. Lyon, Bordeaux, Paris">') +
-        champ("Adresse ou quartier *", '<input name="adresse" required maxlength="200" placeholder="Ex. rue de Rome, 6e">') +
-        champ("Type", sel("type", ["Studio", "T1", "T1 bis", "T2", "T3", "Chambre en colocation", "Résidence étudiante"], "", "Choisir")) +
-        champ("Surface (m²)", '<input name="surface" type="number" min="1" max="500" step="0.1">') +
-        champ("Loyer charges comprises (€/mois)", '<input name="loyer_cc" type="number" min="0" max="10000" step="1">') +
-        champ("Meublé", sel("meuble", [["oui", "Oui"], ["non", "Non"]], "", "Choisir")) +
-        "</div>" +
-        champ("Contact du propriétaire ou de l'agence", '<input name="contact_proprio" maxlength="300" placeholder="Nom, téléphone ou email">') +
-        '<label class="check-line check-line--light"><input type="checkbox" name="proprio_ok"><span>Mon propriétaire ou mon agence est d\'accord pour que Hive le contacte</span></label>' +
-        champ("Un mot sur le logement", '<textarea name="message" maxlength="2000" placeholder="Ce qui est bien, ce qu\'il faut savoir"></textarea>') + zoneDictee() +
-        '<label class="check-line check-line--light"><input type="checkbox" name="consentement" required><span>J\'accepte que Hive utilise ces informations pour proposer le logement à d\'autres étudiants (<a href="cgu.html#donnees" target="_blank" rel="noopener">données personnelles</a>).</span></label>' +
-        '<p class="form-error" role="alert" id="depart-erreur"></p>' +
-        '<div class="pack__actions"><button type="submit" class="btn">Envoyer</button><button type="button" class="btn btn--ghost" data-fermer>Annuler</button></div></form>');
-      dlgC.dataset.nom = ((p.prenom || "") + " " + (p.nom || "")).trim() || m.session.user.email;
-    }
     dlgC.addEventListener("submit", async function (e) {
       e.preventDefault();
       var f = e.target, btn = f.querySelector('[type="submit"]');
@@ -2076,25 +2128,8 @@
         fermerC();
         CTX = null;
         afficher();
-        return;
-      }
-      if (f.id === "form-depart") {
-        var n = function (k) { return f[k].value ? Number(f[k].value) : null; };
-        var ins = await c.from("logements_proposes").insert({
-          source: "eleve", user_id: m.profil.id, nom: dlgC.dataset.nom, email: m.session.user.email, telephone: m.profil.telephone || null,
-          dispo_le: f.dispo_le.value, ville: f.ville.value.trim(), adresse: f.adresse.value.trim(), type: f.type.value || null,
-          surface: n("surface"), loyer_cc: n("loyer_cc"), meuble: f.meuble.value || null,
-          contact_proprio: f.contact_proprio.value.trim() || null, proprio_ok: f.proprio_ok.checked,
-          message: f.message.value.trim() || null, consentement: f.consentement.checked
-        });
-        btn.disabled = false;
-        if (ins.error) { $("#depart-erreur").textContent = "L'envoi n'a pas marché. Vérifie les champs et réessaie."; return; }
-        track("depart_signale");
-        dlgC.innerHTML = '<div class="dialog__inner dialog__done"><span class="bubble">' + svg("check", 22) + "</span><h2>Merci, c'est noté</h2>" +
-          '<p class="sub">Hive revient vers toi avant ta date de départ pour organiser la suite.</p><button type="button" class="btn" data-fermer>Fermer</button></div>';
       }
     });
-
     function ecranMessage(titre, texte) {
       root.innerHTML = '<section class="glass card"><h2>' + titre + '</h2><p class="sub">' + texte + "</p></section>" +
         '<div class="compte-pied"><button type="button" class="link-btn link-btn--dark" data-deconnexion>Me déconnecter</button></div>';
@@ -2116,7 +2151,6 @@
           return '<button type="button" class="pill-btn" data-statut="' + o[0] + '" aria-pressed="' + (p.statut_recherche === o[0]) + '">' + o[1] + "</button>";
         }).join("") + "</div></fieldset></section>" +
         blocsProfil(p) +
-        actionsCompte() +
         '<section class="glass card" id="mes-candidatures"><div class="section-head"><h2>Mes candidatures</h2>' + (cands.length ? '<span class="muted">' + cands.length + "</span>" : "") + "</div>" +
         (cands.length ? '<div class="cand-list">' + cands.map(function (x, i) {
           var l = x.logements || {};
@@ -2183,7 +2217,6 @@
         await c.from("profils").update(maj).eq("id", mm.profil.id);
         afficher();
       }
-      if (e.target.closest("[data-depart]")) ouvrirDepart(await moi());
     });
     afficher();
     // Membres de l'équipe : accès direct à l'espace Hive
@@ -4090,7 +4123,7 @@
     });
   }
 
-  var PAGES = { logements: pageLogements, logement: pageLogement, marche: pageMarche, parcours: pageParcours, explorer: pageExplorer, investir: pageInvestir, compte: pageCompte, admin: pageAdmin, cgu: pageCgu, proposer: pageProposer };
+  var PAGES = { logements: pageLogements, logement: pageLogement, marche: pageMarche, parcours: pageParcours, explorer: pageExplorer, investir: pageInvestir, compte: pageCompte, admin: pageAdmin, cgu: pageCgu, proposer: pageProposer, appartement: pageAppartement };
   (async function () {
     var ctx = await contexte();
     majShell(ctx);

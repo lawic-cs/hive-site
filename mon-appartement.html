@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Mon appartement · Hive</title>
+  <meta name="description" content="Hive : les adresses utiles autour de ton campus et ton départ de logement.">
+  <link rel="icon" href="assets/img/logo.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Outfit:wght@400;500;600&display=swap">
+  <link rel="stylesheet" href="assets/css/hive.css?v=20261204f">
+</head>
+<body data-page="appartement">
+<div class="app">
+  <main class="content">
+    <div class="page page--narrow">
+      <header class="page-head">
+        <div>
+          <div class="eyebrow" data-campus="Logement étudiant">Logement étudiant</div>
+          <h1>Mon appartement</h1>
+          <p class="sub">Les adresses utiles autour de ton campus et ton départ de logement</p>
+        </div>
+      </header>
+      <div class="stack">
+        <section class="glass card autour-campus" id="autour-campus" aria-labelledby="autour-titre" hidden></section>
+        <div class="stack" id="appartement"><p class="sub">Chargement…</p></div>
+      </div>
+    </div>
+  </main>
+</div>
+<script src="assets/vendor/supabase.js"></script>
+<script src="assets/js/data.js?v=20261204f"></script>
+<script src="assets/js/carriere.js?v=20261204f"></script>
+<script src="assets/js/app.js?v=20261204f"></script>
+</body>
+</html>

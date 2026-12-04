@@ -30,7 +30,7 @@ Réponds à Loïc en français, en phrases courtes. Il n'est pas développeur : 
 
 Pages → fonctions de `app.js` : `logements` (index.html) → `pageLogements`, `logement` → `pageLogement`, `compte` → `pageCompte`,
 `admin` → `pageAdmin`, `parcours` → `pageParcours`, `explorer` → `pageExplorer`, `marche` → `pageMarche`, `investir` → `pageInvestir`,
-`proposer` → `pageProposer`, `cgu` → `pageCgu`.
+`proposer` → `pageProposer`, `cgu` → `pageCgu`, `appartement` (mon-appartement.html) → `pageAppartement`.
 
 Fonctions utiles : `shell` (menu), `sb` (client Supabase), `contexte` (campus de l'élève, `CTX`), `perso` (remplace {ecole}, {campus}, {ville}),
 `logementsFlous` (annonces du visiteur), `autourCampus` / `autourOSM`, `champCampus`, `trackPour` / `viserObjectif` / `avisObjectif` (plan et avis),
@@ -70,7 +70,7 @@ Si un comportement change exprès, mets le test à jour dans le même commit. Ca
 
 ## Mettre en ligne
 
-1. Change la version de cache dans toutes les pages : `?v=AAAAMMJJ` + une lettre (aujourd'hui `20261204e`), par exemple
+1. Change la version de cache dans toutes les pages : `?v=AAAAMMJJ` + une lettre (aujourd'hui `20261204f`), par exemple
    `grep -rl "v=20261204e" --include=*.html . | xargs sed -i 's/v=20261204e/v=20261204f/g'`.
 2. Tests verts, puis commit sur `main` (message court en français) et `git push`. GitHub Pages publie en 1 à 2 minutes.
 3. Coche le sujet dans `docs/TODO.md` (date + 1 ligne de résultat) dans le même commit.

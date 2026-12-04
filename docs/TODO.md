@@ -57,7 +57,8 @@ Le groupe reste calculé en coulisse pour l'avis Hive.
 Nouvelle page `mon-appartement.html` (`data-page="appartement"`), dans le menu pour un compte connecté.
 Y déplacer « Autour du campus » (aujourd'hui sur la page Logements) et le lien « Je quitte mon logement » (aujourd'hui dans le compte).
 Rester minimal : demander à Loïc avant d'ajouter d'autres blocs.
-- [ ] Fait
+- [x] Fait le 04/12/2026 : page `mon-appartement.html` (menu de côté et icône en haut sur mobile, seulement connecté) avec « Autour du campus » et « Je quitte mon logement », retirés de Logements et du compte.
+- Question pour Loïc : quels autres blocs veux-tu dans « Mon appartement » (bail, quittances, colocataires, état des lieux…) ?
 
 ## 7. Shop : 3 livres à ajouter (moyenne)
 Dans le catalogue Explorer de `data.js` (même forme que les livres existants, `lien` partenaire) :
