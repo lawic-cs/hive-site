@@ -372,6 +372,38 @@
   function minutesTxt(m) { return m >= 60 ? Math.floor(m / 60) + " h " + (m % 60 ? String(m % 60).padStart(2, "0") : "") : m + " min"; }
 
   /* Carte OpenStreetMap (Leaflet) */
+  /* Adresses courtes (05/12) : hive-student.fr/compte au lieu de compte.html, / au lieu de index.html.
+     GitHub Pages sert les deux formes : les anciennes adresses en .html restent valables. Rien ne change en local (file://). */
+  var URLS_PROPRES = /(^|\.)hive-student\.fr$/.test(window.location.hostname) || window.HIVE_URLS_PROPRES === true;
+  function propre(h) {
+    if (!URLS_PROPRES || typeof h !== "string") return h;
+    return h.replace(/^(\.\/)?([a-z0-9-]+)\.html(?=$|[?#])/, function (_, d, nom) { return nom === "index" ? "./" : nom; });
+  }
+  function avecHtml(href) {
+    /* Liens de retour des mails Supabase : on garde la forme .html, déjà autorisée dans Supabase */
+    var u = new URL(href, window.location.href);
+    if (/\/$/.test(u.pathname)) u.pathname += "index.html";
+    else if (!/\.[a-z0-9]+$/i.test(u.pathname)) u.pathname += ".html";
+    return u.href;
+  }
+  function adressesCourtes() {
+    if (!URLS_PROPRES) return;
+    var p = window.location.pathname, net = p.replace(/\/index\.html$/, "/").replace(/\.html$/, "");
+    if (net !== p) history.replaceState(history.state, "", net + window.location.search + window.location.hash);
+    function nettoyer(root) {
+      if (!root || !root.querySelectorAll) return;
+      var liens = root.tagName === "A" ? [root] : root.querySelectorAll('a[href*=".html"]');
+      Array.prototype.forEach.call(liens, function (a) {
+        var h = a.getAttribute("href"), n = propre(h);
+        if (n !== h) a.setAttribute("href", n);
+      });
+    }
+    nettoyer(document);
+    new MutationObserver(function (muts) {
+      muts.forEach(function (m) { Array.prototype.forEach.call(m.addedNodes, nettoyer); });
+    }).observe(document.documentElement, { childList: true, subtree: true });
+  }
+
   function carte(el, points, opts) {
     if (!window.L || !el) return null;
     var map = window.L.map(el, { scrollWheelZoom: false, attributionControl: true });
@@ -382,7 +414,7 @@
     function poser(p) {
       var icon = window.L.divIcon({ className: "osm-pin" + (p.cls ? " " + p.cls : ""), html: "<span>" + esc(p.label) + "</span>", iconSize: null });
       var m = window.L.marker([p.lat, p.lon], { icon: icon, title: p.title || p.label, zIndexOffset: p.cls ? 1000 : 0 }).addTo(map);
-      if (p.href) m.on("click", function () { window.location.href = p.href; });
+      if (p.href) m.on("click", function () { window.location.href = propre(p.href); });
       return m;
     }
     /* Prix trop proches à l'écran : regroupés en une pastille « 4 logements · dès 560 € » qui zoome au clic (05/12) */
@@ -1924,7 +1956,7 @@
         var f = $("#form-auth"), err = $("#auth-erreur"), email = f.email.value.trim();
         if (!email || !f.email.checkValidity()) { err.textContent = "Écris d'abord ton email, puis clique sur « Mot de passe oublié ? »."; f.email.focus(); return; }
         oubli.disabled = true;
-        var r = await c.auth.resetPasswordForEmail(email, { redirectTo: window.location.href.split("?")[0].split("#")[0] });
+        var r = await c.auth.resetPasswordForEmail(email, { redirectTo: avecHtml(window.location.href.split("?")[0].split("#")[0]) });
         oubli.disabled = false;
         err.textContent = "";
         if (r.error) { err.textContent = /rate|seconds/i.test(r.error.message || "") ? "Trop de demandes : réessaie dans une minute." : "L'envoi n'a pas marché. Réessaie dans un instant."; return; }
@@ -1943,7 +1975,7 @@
         btn.disabled = true;
         var email = f.email.value.trim(), pw = f.password.value, r;
         if (mode === "inscription") {
-          r = await c.auth.signUp({ email: email, password: pw, options: { emailRedirectTo: window.location.href.split("?")[0] } });
+          r = await c.auth.signUp({ email: email, password: pw, options: { emailRedirectTo: avecHtml(window.location.href.split("?")[0]) } });
           if (!r.error && !r.data.session) {
             root.innerHTML = '<section class="glass card"><h2>Vérifie ta boîte mail</h2><p class="sub">Clique sur le lien envoyé à ' + esc(email) + " pour activer ton compte, puis reviens ici.</p></section>";
             return;
@@ -4173,6 +4205,7 @@
 
   /* ---------- Lancement ---------- */
   if (/type=recovery/.test(window.location.hash) && PAGE !== "compte") window.location.replace("compte.html" + window.location.hash);
+  adressesCourtes();
   shell();
   initDictee();
   consentement();

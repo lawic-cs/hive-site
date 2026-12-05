@@ -101,6 +101,8 @@ de `data.js` (`parcours.metiers.ma.savoirs`) sans retirer les autres (ils serven
 
 - [x] 05/12/2026 : carte des logements lisible : les prix trop proches se regroupent en une pastille « 5 logements · dès 560 € » ; un clic zoome sur le quartier et détaille les prix.
 
+- [x] 05/12/2026 : adresses courtes sur hive-student.fr (/, /compte, /parcours, /logement?id=…) : liens réécrits par `adressesCourtes`, barre d'adresse nettoyée ; les adresses en .html restent valables (mails, liens déjà envoyés, retours Supabase gardés en .html).
+
 ## Attendre Loïc
 - « Ta première étape » (aperçu visiteur) : Loïc dit « c'est la base » ; garder l'étape ou montrer le chemin (formation puis livre) ?
 - LinkedIn : déduire écoles et expériences. Piste : import du PDF du profil LinkedIn, validé par l'élève. Étude seulement.

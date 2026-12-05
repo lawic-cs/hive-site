@@ -43,6 +43,7 @@ Fonctions utiles : `shell` (menu), `sb` (client Supabase), `contexte` (campus de
   Jamais « pas encore disponible » ni « démo » ; un parcours hors M&A est « en cours de construction ».
   Marché, Investir et Mon appartement (fermé le 04/12) gardent « arrive bientôt » : grisés pour les élèves, clics comptés (`interets`), ouverts à l'admin.
 - Comptes validés automatiquement à la fin de l'inscription depuis le 05/12 (`reglages.validation_auto`, lu par `proteger_profil`) ; mettre `false` pour revenir à la validation par l'admin.
+- Adresses courtes en ligne (05/12) : écris les liens en `page.html` dans le code, `adressesCourtes` / `propre` les raccourcissent sur hive-student.fr (pas en local). Les .html restent valables ; retours Supabase en .html (`avecHtml`).
 - Seul admin : lalande.loic@gmail.com. Supprimer un compte = l'archiver. Clarity ne se charge qu'après accord.
 - Mon plan (règle du 02/12) : l'objectif est conseillé dès la période où il devient réaliste ; un choix de l'élève
   (gardé par intitulé dans `profils.parcours_choix`) n'est jamais modifié.
@@ -74,7 +75,7 @@ Si un comportement change exprès, mets le test à jour dans le même commit. Ca
 
 ## Mettre en ligne
 
-1. Change la version de cache dans toutes les pages : `?v=AAAAMMJJ` + une lettre (aujourd'hui `20261205b`), par exemple
+1. Change la version de cache dans toutes les pages : `?v=AAAAMMJJ` + une lettre (aujourd'hui `20261205c`), par exemple
    `grep -rl "v=20261204e" --include=*.html . | xargs sed -i 's/v=20261204e/v=20261204f/g'`.
 2. Tests verts, puis commit sur `main` (message court en français) et `git push`. GitHub Pages publie en 1 à 2 minutes.
 3. Coche le sujet dans `docs/TODO.md` (date + 1 ligne de résultat) dans le même commit.
