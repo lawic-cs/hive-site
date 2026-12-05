@@ -97,6 +97,8 @@ de `data.js` (`parcours.metiers.ma.savoirs`) sans retirer les autres (ils serven
 
 - [x] 05/12/2026 : comptes acceptés tout de suite (lancement du MVP) : table `reglages`, ligne `validation_auto` = vrai ; un compte est validé dès la fin de l'inscription et reçoit le mail de bienvenue. La validation manuelle reste en place : mettre `validation_auto` à faux pour la retrouver. CGU mises à jour ; règles Supabase : 59 OK (le test crée son propre élève, annulé à la fin).
 
+- [x] 05/12/2026 : 25 annonces d'agences ajoutées (Marseille : 1894 L'immobilier 3, Llinares 7 ; Paris : Nous Gérons 5, XV Immobilier 1 ; Cergy-Pontoise : Gestil 8, Feralissimmo 1), loyers de 560 à 1 073 €, photos vérifiées. Accords des agences à obtenir par Loïc ; retirer une annonce : `update logements set publie = false where id = '…'`. Copie : `supabase/donnees/20261205_annonces_agences.sql`.
+
 ## Attendre Loïc
 - « Ta première étape » (aperçu visiteur) : Loïc dit « c'est la base » ; garder l'étape ou montrer le chemin (formation puis livre) ?
 - LinkedIn : déduire écoles et expériences. Piste : import du PDF du profil LinkedIn, validé par l'élève. Étude seulement.
