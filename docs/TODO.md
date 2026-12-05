@@ -95,6 +95,8 @@ de `data.js` (`parcours.metiers.ma.savoirs`) sans retirer les autres (ils serven
 
 - [x] 04/12/2026 : liens suivis : livres de Mon parcours, formations et événements nommés ont un lien vers leur site (33 sites ouverts le 04/12, dont training-you.fr, trainy.co, reyzo.fr) ; tout clic vers un autre site est compté (table `clics_liens`, sans identifiant) et visible dans l'Espace Hive, « Liens les plus cliqués » ; phrase ajoutée aux CGU.
 
+- [x] 05/12/2026 : comptes acceptés tout de suite (lancement du MVP) : table `reglages`, ligne `validation_auto` = vrai ; un compte est validé dès la fin de l'inscription et reçoit le mail de bienvenue. La validation manuelle reste en place : mettre `validation_auto` à faux pour la retrouver. CGU mises à jour ; règles Supabase : 59 OK (le test crée son propre élève, annulé à la fin).
+
 ## Attendre Loïc
 - « Ta première étape » (aperçu visiteur) : Loïc dit « c'est la base » ; garder l'étape ou montrer le chemin (formation puis livre) ?
 - LinkedIn : déduire écoles et expériences. Piste : import du PDF du profil LinkedIn, validé par l'élève. Étude seulement.

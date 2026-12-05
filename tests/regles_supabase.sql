@@ -11,13 +11,12 @@ create temp table resultats (n serial, cas text, attendu text, obtenu text, deta
 grant all on resultats to anon, authenticated;
 grant usage on sequence resultats_n_seq to anon, authenticated;
 
--- Un élève validé (hors compte admin) et une annonce sur laquelle il n'a pas encore postulé, pris dans la base
+-- Un élève de test créé dans la transaction (annulé à la fin), encore « en attente », et une annonce de la base
 create temp table ctx on commit drop as
-  select p.id as eleve, u.email as email,
-    (select l.id from logements l where not exists (select 1 from candidatures c where c.user_id = p.id and c.logement_id = l.id) limit 1) as logement
-  from profils p join auth.users u on u.id = p.id
-  where p.statut_compte = 'validé' and u.email <> 'lalande.loic@gmail.com'
-  limit 1;
+  select gen_random_uuid() as eleve, 'test-regles@hive-student.fr'::text as email, (select l.id from logements l limit 1) as logement;
+insert into auth.users (id, aud, role, email, created_at, updated_at) select eleve, 'authenticated', 'authenticated', email, now(), now() from ctx;
+-- (le profil est créé par le déclencheur de auth.users ; on le met au début de l'inscription)
+update profils set prenom = 'Test', etape = 'parcours', statut_compte = 'en attente' where id = (select eleve from ctx);
 grant select on ctx to anon, authenticated;
 
 -- essai(cas, attendu, requête) : lance la requête avec le rôle courant et note si elle est acceptée ou refusée
@@ -65,6 +64,12 @@ reset role;
 select set_config('request.jwt.claims', json_build_object('sub', eleve, 'role', 'authenticated', 'email', email)::text, true),
        set_config('request.jwt.claim.sub', eleve::text, true) from pg_temp.ctx;
 set local role authenticated;
+
+-- Inscription terminée (dernière étape) : le compte est validé tout seul tant que reglages.validation_auto = true (décision du 05/12)
+select pg_temp.essai('élève · fin d''inscription', 'accepté', $q$ update profils set etape = 'en attente' where id = (select eleve from pg_temp.ctx) $q$);
+insert into pg_temp.resultats (cas, attendu, obtenu)
+  select 'élève · compte validé dès la fin de l''inscription', 'validé', statut_compte from profils where id = (select eleve from pg_temp.ctx);
+select pg_temp.essai('élève · changer lui-même le statut de son compte', 'refusé', $q$ update profils set statut_compte = 'en attente' where id = (select eleve from pg_temp.ctx) $q$);
 
 select pg_temp.essai('élève · clic Marché', 'accepté', $q$ insert into interets (rubrique) values ('marche') $q$);
 select pg_temp.essai('élève · clic vers le site d''une formation', 'accepté', $q$ insert into clics_liens (page, type, libelle, url) values ('parcours', 'formation', 'Trainy', 'https://trainy.co/') $q$);
@@ -139,7 +144,7 @@ select n, case when attendu = obtenu then 'OK' else 'KO' end as bilan, cas, atte
 from pg_temp.resultats
 union all
 select null, 'BILAN', count(*) filter (where attendu = obtenu) || ' OK, ' || count(*) filter (where attendu <> obtenu) || ' KO'
-  || case when (select count(*) from pg_temp.ctx where logement is not null) = 0 then ' (aucun élève validé ou aucune annonce : cas élève incomplets)' else '' end,
+  || case when (select count(*) from pg_temp.ctx where logement is not null) = 0 then ' (aucune annonce : cas candidature incomplets)' else '' end,
   null, null, null
 from pg_temp.resultats
 order by n nulls last;
