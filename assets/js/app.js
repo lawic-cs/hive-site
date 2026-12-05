@@ -379,14 +379,44 @@
       maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'
     }).addTo(map);
     var bounds = [];
-    points.forEach(function (p) {
+    function poser(p) {
       var icon = window.L.divIcon({ className: "osm-pin" + (p.cls ? " " + p.cls : ""), html: "<span>" + esc(p.label) + "</span>", iconSize: null });
-      var m = window.L.marker([p.lat, p.lon], { icon: icon, title: p.title || p.label }).addTo(map);
+      var m = window.L.marker([p.lat, p.lon], { icon: icon, title: p.title || p.label, zIndexOffset: p.cls ? 1000 : 0 }).addTo(map);
       if (p.href) m.on("click", function () { window.location.href = p.href; });
+      return m;
+    }
+    /* Prix trop proches à l'écran : regroupés en une pastille « 4 logements · dès 560 € » qui zoome au clic (05/12) */
+    var fixes = [], prix = [], calque = window.L.layerGroup().addTo(map);
+    points.forEach(function (p) {
       bounds.push([p.lat, p.lon]);
+      if (opts && opts.regrouper && !p.cls) prix.push(p); else fixes.push(poser(p));
     });
+    function regrouper() {
+      calque.clearLayers();
+      var groupes = [];
+      prix.forEach(function (p) {
+        var pt = map.latLngToLayerPoint([p.lat, p.lon]);
+        var g = groupes.filter(function (x) { return Math.abs(x.pt.x - pt.x) < 80 && Math.abs(x.pt.y - pt.y) < 28; })[0];
+        if (g) g.items.push(p); else groupes.push({ pt: pt, items: [p] });
+      });
+      groupes.forEach(function (g) {
+        if (g.items.length === 1) { calque.addLayer(poser(g.items[0])); return; }
+        var min = Math.min.apply(null, g.items.map(function (x) { return x.prixNum || 0; }));
+        var lat = g.items.reduce(function (s, x) { return s + x.lat; }, 0) / g.items.length;
+        var lon = g.items.reduce(function (s, x) { return s + x.lon; }, 0) / g.items.length;
+        var icon = window.L.divIcon({ className: "osm-pin osm-pin--groupe", html: "<span>" + g.items.length + " logements" + (min ? " · dès " + esc(euros(min)) : "") + "</span>", iconSize: null });
+        var m = window.L.marker([lat, lon], { icon: icon, title: "Zoomer sur ces " + g.items.length + " logements" });
+        m.on("click", function () {
+          var b = window.L.latLngBounds(g.items.map(function (x) { return [x.lat, x.lon]; }));
+          if (map.getZoom() >= 17 || b.getNorthEast().equals(b.getSouthWest())) map.setView(b.getCenter(), Math.min(map.getZoom() + 2, 19));
+          else map.fitBounds(b, { padding: [50, 50], maxZoom: 18 });
+        });
+        calque.addLayer(m);
+      });
+    }
     if (bounds.length > 1) map.fitBounds(bounds, { padding: [30, 30], maxZoom: (opts && opts.maxZoom) || 15 });
     else if (bounds.length) map.setView(bounds[0], 15);
+    if (prix.length) { regrouper(); map.on("zoomend", regrouper); }
     return map;
   }
 
@@ -783,11 +813,11 @@
         : '<p class="empty glass">' + (state.tab === "bientot" ? "Aucun logement ne se libère bientôt dans ta zone pour l'instant." : "Aucun logement disponible dans ta zone pour l'instant." + (zone ? " Hive cherche autour de " + esc(zone.court) + " et te prévient dès qu'un logement correspond." : "")) + "</p>")) + plusLoin;
       if (window.L) {
         var pts = list.filter(function (l) { return l.lat && l.lon; }).map(function (l) {
-          return { lat: l.lat, lon: l.lon, label: euros(l.prix), title: l.titre, href: "logement.html?id=" + l.id };
+          return { lat: l.lat, lon: l.lon, label: euros(l.prix), prixNum: l.prix, title: l.titre, href: "logement.html?id=" + l.id };
         }).concat(cp && cp.lat ? [{ lat: cp.lat, lon: cp.lon, label: campusCourt(cp), cls: "osm-pin--campus" }] : [])
           .concat(zone && zone.type !== "campus" ? [{ lat: zone.lat, lon: zone.lon, label: zone.type === "stage" ? "Ton stage" : "Ta zone", cls: "osm-pin--campus" }] : []);
         if (map) map.remove();
-        map = carte($("#carte-osm"), pts);
+        map = carte($("#carte-osm"), pts, { regrouper: true });
         if (map && zone) {
           var cercle = window.L.circle([zone.lat, zone.lon], { radius: zone.rayon * 1000, color: "#322C26", weight: 1, fillOpacity: 0.04, interactive: false }).addTo(map);
           if (!list.length || zone.type !== "campus") map.fitBounds(cercle.getBounds(), { padding: [10, 10] });

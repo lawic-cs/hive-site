@@ -99,6 +99,8 @@ de `data.js` (`parcours.metiers.ma.savoirs`) sans retirer les autres (ils serven
 
 - [x] 05/12/2026 : 25 annonces d'agences ajoutées (Marseille : 1894 L'immobilier 3, Llinares 7 ; Paris : Nous Gérons 5, XV Immobilier 1 ; Cergy-Pontoise : Gestil 8, Feralissimmo 1), loyers de 560 à 1 073 €, photos vérifiées. Accords des agences à obtenir par Loïc ; retirer une annonce : `update logements set publie = false where id = '…'`. Copie : `supabase/donnees/20261205_annonces_agences.sql`.
 
+- [x] 05/12/2026 : carte des logements lisible : les prix trop proches se regroupent en une pastille « 5 logements · dès 560 € » ; un clic zoome sur le quartier et détaille les prix.
+
 ## Attendre Loïc
 - « Ta première étape » (aperçu visiteur) : Loïc dit « c'est la base » ; garder l'étape ou montrer le chemin (formation puis livre) ?
 - LinkedIn : déduire écoles et expériences. Piste : import du PDF du profil LinkedIn, validé par l'élève. Étude seulement.
