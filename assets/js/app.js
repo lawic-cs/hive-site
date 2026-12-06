@@ -147,6 +147,7 @@
       '<a class="avatar avatar--top" href="compte.html" data-avatar aria-label="Mon compte">' + svg("me", 18) + "</a></span>";
     var page = $(".page");
     page.insertBefore(top, page.firstChild);
+    document.body.classList.add("shell-ok");
 
     var nav = document.createElement("nav");
     nav.className = "bottom-nav";

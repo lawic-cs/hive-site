@@ -103,6 +103,8 @@ de `data.js` (`parcours.metiers.ma.savoirs`) sans retirer les autres (ils serven
 
 - [x] 05/12/2026 : adresses courtes sur hive-student.fr (/, /compte, /parcours, /logement?id=…) : liens réécrits par `adressesCourtes`, barre d'adresse nettoyée ; les adresses en .html restent valables (mails, liens déjà envoyés, retours Supabase gardés en .html).
 
+- [x] 06/12/2026 : vitesse (PageSpeed mobile 54, CLS 0,486) : place du menu réservée avant le JS (`shell-ok`), barre de filtres et carte masquées d'emblée pour les visiteurs (index.html), polices Google chargées sans bloquer l'affichage. Décalage simulé en 4G lente : 0,556 → 0,097 sur l'accueil.
+
 ## Attendre Loïc
 - « Ta première étape » (aperçu visiteur) : Loïc dit « c'est la base » ; garder l'étape ou montrer le chemin (formation puis livre) ?
 - LinkedIn : déduire écoles et expériences. Piste : import du PDF du profil LinkedIn, validé par l'élève. Étude seulement.
