@@ -1,0 +1,7 @@
+User-agent: *
+Disallow: /admin
+Disallow: /admin.html
+Disallow: /mon-appartement
+Disallow: /mon-appartement.html
+
+Sitemap: https://hive-student.fr/sitemap.xml

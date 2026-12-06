@@ -105,6 +105,8 @@ de `data.js` (`parcours.metiers.ma.savoirs`) sans retirer les autres (ils serven
 
 - [x] 06/12/2026 : vitesse (PageSpeed mobile 54, CLS 0,486) : place du menu réservée avant le JS (`shell-ok`), barre de filtres et carte masquées d'emblée pour les visiteurs (index.html), polices Google chargées sans bloquer l'affichage. Décalage simulé en 4G lente : 0,556 → 0,097 sur l'accueil.
 
+- [x] 06/12/2026 : référencement ouvert (décision de Loïc) : accueil, parcours, explorer, compte, proposer et CGU indexables, avec titre, description, adresse canonique et aperçu de partage (LinkedIn, WhatsApp) ; `robots.txt` et `sitemap.xml`. Restent hors Google : admin, Mon appartement, Marché, Investir, fiches logement. Reste à faire par Loïc : déclarer le site dans Google Search Console.
+
 ## Attendre Loïc
 - « Ta première étape » (aperçu visiteur) : Loïc dit « c'est la base » ; garder l'étape ou montrer le chemin (formation puis livre) ?
 - LinkedIn : déduire écoles et expériences. Piste : import du PDF du profil LinkedIn, validé par l'élève. Étude seulement.
