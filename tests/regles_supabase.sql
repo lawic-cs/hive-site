@@ -14,9 +14,14 @@ grant usage on sequence resultats_n_seq to anon, authenticated;
 -- Un élève de test créé dans la transaction (annulé à la fin), encore « en attente », et une annonce de la base
 create temp table ctx on commit drop as
   select gen_random_uuid() as eleve, 'test-regles@hive-student.fr'::text as email, (select l.id from logements l limit 1) as logement;
-insert into auth.users (id, aud, role, email, created_at, updated_at) select eleve, 'authenticated', 'authenticated', email, now(), now() from ctx;
+-- Métadonnées envoyées par signUp (07/12) : origine de la pub, avec une date illisible qui ne doit pas bloquer l'inscription
+insert into auth.users (id, aud, role, email, created_at, updated_at, raw_user_meta_data) select eleve, 'authenticated', 'authenticated', email, now(), now(),
+  '{"utm_source": "meta", "utm_medium": "paid", "utm_campaign": "test-regles", "origine_page": "index.html", "origine_le": "pas-une-date"}'::jsonb from ctx;
 -- (le profil est créé par le déclencheur de auth.users ; on le met au début de l'inscription)
 update profils set prenom = 'Test', etape = 'parcours', statut_compte = 'en attente' where id = (select eleve from ctx);
+insert into resultats (cas, attendu, obtenu)
+  select 'inscription · origine de la pub recopiée dans le profil', 'meta · paid · test-regles · index.html · date', concat_ws(' · ', utm_source, utm_medium, utm_campaign, origine_page, case when origine_le is not null then 'date' end)
+  from profils where id = (select eleve from ctx);
 grant select on ctx to anon, authenticated;
 
 -- essai(cas, attendu, requête) : lance la requête avec le rôle courant et note si elle est acceptée ou refusée
@@ -70,6 +75,10 @@ select pg_temp.essai('élève · fin d''inscription', 'accepté', $q$ update pro
 insert into pg_temp.resultats (cas, attendu, obtenu)
   select 'élève · compte validé dès la fin de l''inscription', 'validé', statut_compte from profils where id = (select eleve from pg_temp.ctx);
 select pg_temp.essai('élève · changer lui-même le statut de son compte', 'refusé', $q$ update profils set statut_compte = 'en attente' where id = (select eleve from pg_temp.ctx) $q$);
+
+-- Origine de l'inscription (07/12) : réponse déclarée modifiable, origine mesurée non
+select pg_temp.essai('élève · réponse « Comment as-tu connu Hive ? »', 'accepté', $q$ update profils set connu_par = 'Instagram' where id = (select eleve from pg_temp.ctx) $q$);
+select pg_temp.essai('élève · modifier l''origine mesurée de son inscription', 'refusé', $q$ update profils set utm_source = 'autre' where id = (select eleve from pg_temp.ctx) $q$);
 
 select pg_temp.essai('élève · clic Marché', 'accepté', $q$ insert into interets (rubrique) values ('marche') $q$);
 select pg_temp.essai('élève · clic vers le site d''une formation', 'accepté', $q$ insert into clics_liens (page, type, libelle, url) values ('parcours', 'formation', 'Trainy', 'https://trainy.co/') $q$);

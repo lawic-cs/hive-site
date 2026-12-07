@@ -107,6 +107,8 @@ de `data.js` (`parcours.metiers.ma.savoirs`) sans retirer les autres (ils serven
 
 - [x] 06/12/2026 : référencement ouvert (décision de Loïc) : accueil, parcours, explorer, compte, proposer et CGU indexables, avec titre, description, adresse canonique et aperçu de partage (LinkedIn, WhatsApp) ; `robots.txt` et `sitemap.xml`. Restent hors Google : admin, Mon appartement, Marché, Investir, fiches logement. Reste à faire par Loïc : déclarer le site dans Google Search Console.
 
+- [x] 07/12/2026 : origine des inscriptions : le site garde le premier contact 30 jours (UTM d'une pub ou d'un lien tracké, sinon le site d'où l'on vient) et l'envoie avec la création du compte ; le déclencheur `creer_profil` le recopie dans `profils` (utm_source, utm_medium, utm_campaign, utm_content, utm_term, origine_referent, origine_page, origine_le), non modifiable par l'élève. Question facultative « Comment as-tu connu Hive ? » à l'étape Bienvenue (`connu_par`). Espace Hive : origine dans la fiche élève et section « Sources des inscriptions ». Phrase ajoutée aux CGU. Migration `origine_inscriptions` ; règles Supabase : 62 OK ; test_origine : 9 OK. Reste : ajouter l'origine aux alertes mail (fonction `notifier`).
+
 ## Attendre Loïc
 - « Ta première étape » (aperçu visiteur) : Loïc dit « c'est la base » ; garder l'étape ou montrer le chemin (formation puis livre) ?
 - LinkedIn : déduire écoles et expériences. Piste : import du PDF du profil LinkedIn, validé par l'élève. Étude seulement.

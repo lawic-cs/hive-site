@@ -17,7 +17,7 @@ def jwt():
     return h + "." + p + ".sig"
 
 # Droits par colonne de la vraie base (à resynchroniser après chaque migration qui ajoute une colonne) — relevé du 01/12
-PROFILS_MODIFIABLES = set("prenom,nom,telephone,ecole,programme,statut_recherche,ameliorations,budget_max,surface_min,meuble,quartiers,date_entree,duree,garantie,premiere_location,dossier_lien,metier_vise,linkedin_url,objectif,etape,statut_compte,campus_id,visale_visa,motif,annee_actuelle,zone_type,zone_label,zone_lat,zone_lon,zone_rayon_km,stage_lieu,stage_lat,stage_lon,stage_entreprise,stage_debut,rappel_hebdo,parcours_a_faire,parcours_a_faire_le,parcours_choix,explorer_plan,metier_autre,programme_type,annee_etude,majeure".split(","))
+PROFILS_MODIFIABLES = set("prenom,nom,telephone,ecole,programme,statut_recherche,ameliorations,budget_max,surface_min,meuble,quartiers,date_entree,duree,garantie,premiere_location,dossier_lien,metier_vise,linkedin_url,objectif,etape,statut_compte,campus_id,visale_visa,motif,annee_actuelle,zone_type,zone_label,zone_lat,zone_lon,zone_rayon_km,stage_lieu,stage_lat,stage_lon,stage_entreprise,stage_debut,rappel_hebdo,parcours_a_faire,parcours_a_faire_le,parcours_choix,explorer_plan,metier_autre,programme_type,annee_etude,majeure,connu_par".split(","))
 CANDIDATURES_INSERABLES = {"logement_id", "type", "disponibilites", "message"}
 PROPOSITIONS_INSERABLES = {"user_id", "logement_id", "note"}
 REFUS = json.dumps({"code": "42501", "details": None, "hint": None, "message": "permission denied for table profils"})

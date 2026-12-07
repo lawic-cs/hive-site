@@ -55,7 +55,7 @@ Fonctions utiles : `shell` (menu), `sb` (client Supabase), `contexte` (campus de
 - Une nouvelle valeur envoyée par un formulaire doit être autorisée par la règle d'insertion, pas seulement par la contrainte
   (incident du 04/12 : « Proposer un logement » refusé). Vérifie en SQL dans une transaction annulée :
   `begin; set local role anon; insert …; rollback;`
-  Après toute migration, lance `tests/regles_supabase.sql` avec `execute_sql` (attendu : ligne BILAN « 59 OK, 0 KO », rien n'est gardé).
+  Après toute migration, lance `tests/regles_supabase.sql` avec `execute_sql` (attendu : ligne BILAN « 62 OK, 0 KO », rien n'est gardé).
 - Migrations : outil Supabase `apply_migration` (nom en snake_case). Si le connecteur Supabase manque, écris le SQL dans
   `supabase/migrations/AAAAMMJJ_nom.sql` et demande à Loïc de l'appliquer.
 - Mails : expéditeur `Hive <contact@hive-student.fr>` (domaine authentifié chez Brevo : DKIM brevo1/brevo2, DMARC, code Brevo dans le DNS Hostinger),
@@ -68,6 +68,7 @@ Fonctions utiles : `shell` (menu), `sb` (client Supabase), `contexte` (campus de
 pip install playwright --break-system-packages   # si besoin ; navigateur : /usr/bin/google-chrome ou CHROME_PATH
 python3 tests/campagne.py tout 2>&1 | grep -E "^✘|BILAN"     # attendu : BILAN tout : 241 OK, 0 KO
 python3 tests/test_objectif.py 2>&1 | grep -E "^✘|BILAN"     # attendu : 26 OK, 0 KO
+python3 tests/test_origine.py 2>&1 | grep -E "^✘|BILAN"      # attendu : 9 OK, 0 KO
 ```
 Les autres `tests/test_*.py` impriment des constats ciblés (parcours, admin, mobile, zone…) : lance ceux du sujet.
 Le faux Supabase (`tests/mock_supabase.py`) ne simule pas les règles RLS : vérifie-les en SQL (voir plus haut).
@@ -75,7 +76,7 @@ Si un comportement change exprès, mets le test à jour dans le même commit. Ca
 
 ## Mettre en ligne
 
-1. Change la version de cache dans toutes les pages : `?v=AAAAMMJJ` + une lettre (aujourd'hui `20261206b`), par exemple
+1. Change la version de cache dans toutes les pages : `?v=AAAAMMJJ` + une lettre (aujourd'hui `20261207a`), par exemple
    `grep -rl "v=20261204e" --include=*.html . | xargs sed -i 's/v=20261204e/v=20261204f/g'`.
 2. Tests verts, puis commit sur `main` (message court en français) et `git push`. GitHub Pages publie en 1 à 2 minutes.
 3. Coche le sujet dans `docs/TODO.md` (date + 1 ligne de résultat) dans le même commit.

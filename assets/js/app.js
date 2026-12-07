@@ -103,6 +103,37 @@
     }
   };
 
+  /* Origine de la visite (07/12) : premier contact gardé 30 jours dans le navigateur (UTM d'une pub ou d'un lien tracké,
+     sinon le site d'où l'on vient), envoyé avec la création du compte (métadonnées de signUp) puis recopié dans le profil
+     par le déclencheur creer_profil. Le compte est créé dans le navigateur de la pub, même si la confirmation du mail s'ouvre ailleurs. */
+  var UTM = ["utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term"];
+  function noterOrigine() {
+    try {
+      var q = new URLSearchParams(window.location.search), o = {}, ref = "";
+      UTM.forEach(function (k) { var v = (q.get(k) || "").trim().slice(0, 120); if (v) o[k] = v; });
+      try {
+        var r = document.referrer ? new URL(document.referrer) : null;
+        if (r && /^https?:$/.test(r.protocol) && r.hostname && r.hostname !== window.location.hostname) ref = r.hostname.replace(/^www\./, "").slice(0, 120);
+      } catch (e) { /* referrer illisible */ }
+      if (!o.utm_source && !ref) return;
+      var deja = store.get("origine", null);
+      if (deja && deja.le && Date.now() - Date.parse(deja.le) < 30 * 864e5) return;
+      o.referent = ref || null;
+      o.page = (window.location.pathname.split("/").pop() || "index.html").slice(0, 120);
+      o.le = new Date().toISOString();
+      store.set("origine", o);
+    } catch (e) { /* jamais bloquant */ }
+  }
+  function origineMeta() {
+    var o = store.get("origine", null) || {}, d = {};
+    UTM.forEach(function (k) { if (o[k]) d[k] = o[k]; });
+    if (o.referent) d.origine_referent = o.referent;
+    if (o.page) d.origine_page = o.page;
+    if (o.le) d.origine_le = o.le;
+    return d;
+  }
+  noterOrigine();
+
   var toastTimer;
   function toast(msg) {
     var t = $(".toast");
@@ -1731,8 +1762,11 @@
       champ("Prénom *", '<input name="prenom" required maxlength="80" autocomplete="given-name"' + val(p.prenom) + ">") +
       champ("Nom *", '<input name="nom" required maxlength="80" autocomplete="family-name"' + val(p.nom) + ">") +
       champ("Téléphone", '<input name="telephone" type="tel" maxlength="30" autocomplete="tel"' + val(p.telephone) + ">") +
-      "</div>" + '<div class="form-grid form-grid--3">' + champsProgramme(p) + "</div>" + champCampus(p);
+      "</div>" + '<div class="form-grid form-grid--3">' + champsProgramme(p) + "</div>" + champCampus(p) +
+      (avecMotif ? '<div class="form-grid">' + champ("Comment as-tu connu Hive ?", sel("connu_par", CONNU_PAR, p.connu_par || "", "Choisis une réponse")) + "</div>" : "");
   }
+  /* Réponse déclarée à l'inscription (07/12), en plus de l'origine mesurée (UTM) */
+  var CONNU_PAR = ["Instagram", "Facebook", "LinkedIn", "TikTok", "Un·e ami·e ou camarade", "BDE ou association", "Junior-Entreprise", "Mon école", "Une agence immobilière", "Recherche Google", "Autre"];
   function lireBienvenue(f) {
     var d = Object.assign({
       prenom: f.prenom.value.trim(), nom: f.nom.value.trim(), telephone: f.telephone.value.trim() || null,
@@ -1743,6 +1777,7 @@
     if (d._campusAutre && d._campusAutre.lat == null) d._erreur = "Choisis l'adresse de ton campus dans la liste proposée : Hive s'en sert pour te proposer les logements autour.";
     var mo = f.querySelector('[name="motif"]:checked');
     if (mo) d.motif = mo.value;
+    if (f.connu_par) d.connu_par = f.connu_par.value || null;
     return d;
   }
   function formCriteres(p) {
@@ -1976,7 +2011,8 @@
         btn.disabled = true;
         var email = f.email.value.trim(), pw = f.password.value, r;
         if (mode === "inscription") {
-          r = await c.auth.signUp({ email: email, password: pw, options: { emailRedirectTo: avecHtml(window.location.href.split("?")[0]) } });
+          r = await c.auth.signUp({ email: email, password: pw, options: { emailRedirectTo: avecHtml(window.location.href.split("?")[0]), data: origineMeta() } });
+          if (!r.error) store.set("origine", null);
           if (!r.error && !r.data.session) {
             root.innerHTML = '<section class="glass card"><h2>Vérifie ta boîte mail</h2><p class="sub">Clique sur le lien envoyé à ' + esc(email) + " pour activer ton compte, puis reviens ici.</p></section>";
             return;
@@ -2369,6 +2405,16 @@
       var nbClics = { marche: 0, investir: 0, appartement: 0 };
       clics.forEach(function (x) { nbClics[x.rubrique] = (nbClics[x.rubrique] || 0) + 1; });
       function chip(n, txt, ancre) { return '<a class="stat-chip' + (n ? " is-on" : "") + '" href="#' + ancre + '"><b>' + n + "</b>" + esc(txt) + "</a>"; }
+      /* Origine d'un inscrit (07/12) : pub ou lien tracké (UTM), sinon site d'origine, sinon accès direct ; vide avant le 07/12 */
+      function origineCle(p) {
+        if (p.utm_source) return [p.utm_source, p.utm_medium, p.utm_campaign].filter(Boolean).join(" · ");
+        if (p.origine_referent) return "Lien depuis " + p.origine_referent;
+        return p.origine_le ? "Accès direct" : "";
+      }
+      function origineTexte(p) {
+        var k = origineCle(p);
+        return k ? k + (p.utm_content ? " (" + p.utm_content + ")" : "") + (p.origine_page ? " · arrivé·e sur " + p.origine_page : "") : "";
+      }
       function fiche(p) {
         var cp = campusDe[p.campus_id];
         return dl([
@@ -2382,6 +2428,7 @@
           ["Zone de recherche", p.zone_type === "stage" ? "Autour du stage · " + (p.zone_rayon_km || 12) + " km" : (p.zone_type === "autre" ? (p.zone_label || "Autre endroit") + " · " + (p.zone_rayon_km || 12) + " km" : (p.zone_rayon_km ? "Campus · " + p.zone_rayon_km + " km" : ""))],
           ["Rappel hebdo", p.rappel_hebdo ? "Activé" : ""], ["LinkedIn", p.linkedin_url ? lien(p.linkedin_url, "Profil LinkedIn") : "", true], ["Objectif", p.objectif],
           ["Ce qui l'amène", ({ logement: "Logement", parcours: "Parcours", "les deux": "Logement et parcours" })[p.motif] || ""],
+          ["Arrivé·e par", origineTexte(p)], ["Connu par (déclaré)", p.connu_par],
           ["Inscrit le", dateFr(p.created_at)], ["Validé le", dateFr(p.valide_le)], ["Statut", p.statut_compte + " · étape " + p.etape]
         ]);
       }
@@ -2530,6 +2577,20 @@
           return '<details class="eleve"><summary><span><strong>' + esc(nom(p)) + '</strong><span class="muted">' + esc([p.statut_compte, (campusDe[p.campus_id] || {}).nom, p.programme].filter(Boolean).join(" · ")) + "</span></span></summary>" +
             fiche(p) + parcoursAdmin(p) + "</details>";
         }).join("") : '<p class="sub">Aucun élève inscrit.</p>') + "</section>" +
+
+        (function () {
+          /* Sources des inscriptions (07/12) : à reporter dans l'onglet Campagnes du CRM */
+          var parSource = {}, parDeclare = {};
+          actifs.forEach(function (p) {
+            var k = origineCle(p) || "Inconnue (inscrit·e avant le 07/12)";
+            parSource[k] = (parSource[k] || 0) + 1;
+            if (p.connu_par) parDeclare[p.connu_par] = (parDeclare[p.connu_par] || 0) + 1;
+          });
+          function tri(o) { return Object.keys(o).sort(function (a, b) { return o[b] - o[a]; }).map(function (k) { return [k, String(o[k]) + " inscrit·e(s)"]; }); }
+          return '<section class="glass card" id="sources"><div class="section-head"><h2>Sources des inscriptions</h2></div>' +
+            '<p class="sub">Premier contact de chaque élève : la pub ou le lien tracké (source · support · campagne), sinon le site d\'où il venait. Puis ce qu\'il a répondu à « Comment as-tu connu Hive ? ».</p>' +
+            (actifs.length ? dl(tri(parSource)) + (Object.keys(parDeclare).length ? "<h3>Réponses à « Comment as-tu connu Hive ? »</h3>" + dl(tri(parDeclare)) : "") : '<p class="sub">Aucun élève inscrit.</p>') + "</section>";
+        })() +
 
         '<section class="glass card" id="metiers"><div class="section-head"><h2>Métiers à trier</h2><span class="muted">' + groupesTri.length + "</span></div>" +
         '<p class="help">Métiers saisis dans « Autre », du plus demandé au moins demandé. Tri du lundi : rattacher à un poste proche (l\'élève voit aussitôt ce parcours, sa saisie reste dans sa fiche), ou noter le métier à créer dans la base.</p>' +
