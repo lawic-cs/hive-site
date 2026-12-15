@@ -1134,9 +1134,11 @@
 
   /* Zone de recherche de logement : le campus par défaut, le lieu de stage, ou un autre endroit ; avec une distance maximale */
   var RAYONS = [3, 5, 8, 12, 15, 20, 30], RAYON_DEFAUT = 12, LOIN_MAX_KM = 60;
+  /* Zone (15/12) : le stage signé d'abord, tant que son début n'est pas passé ; sinon le campus. « Un autre endroit » choisi à la main reste. */
+  function stageAVenir(p) { return !!(p && p.stage_lat != null && p.stage_debut && p.stage_debut >= aujourdhui()); }
   function zoneRecherche(p, cp) {
     var r = (p && p.zone_rayon_km) || RAYON_DEFAUT;
-    if (p && p.zone_type === "stage" && p.stage_lat != null) return { type: "stage", lat: p.stage_lat, lon: p.stage_lon, rayon: r, court: "ton stage", label: "ton lieu de stage" + (p.stage_lieu ? " · " + p.stage_lieu : "") };
+    if (p && p.zone_type === "stage" && stageAVenir(p)) return { type: "stage", lat: p.stage_lat, lon: p.stage_lon, rayon: r, court: "ton stage", label: "ton lieu de stage" + (p.stage_lieu ? " · " + p.stage_lieu : "") };
     if (p && p.zone_type === "autre" && p.zone_lat != null) {
       var court = String(p.zone_label || "").replace(/\s\d{5}.*$/, "").replace(/,.*$/, "") || "ta zone";
       return { type: "autre", lat: p.zone_lat, lon: p.zone_lon, rayon: r, court: court, label: p.zone_label || "l'endroit choisi" };
@@ -1145,7 +1147,7 @@
     return null;
   }
   function formZone(p, cp) {
-    var t = p.zone_type || "campus", aStage = p.stage_lat != null;
+    var t = p.zone_type || "campus", aStage = stageAVenir(p);
     if (t === "stage" && !aStage) t = "campus";
     return '<fieldset class="choices zone-choix"><legend>Où chercher ton logement ?</legend>' +
       '<label class="choice"><input type="radio" name="zone_type" value="campus"' + (t === "campus" ? " checked" : "") + "><span>Près de mon campus" + (cp ? " · " + esc(campusCourt(cp)) : "") + "</span></label>" +
@@ -3943,6 +3945,8 @@
       if (!f.checkValidity()) { f.reportValidity(); return; }
       if (!inp.dataset.lat) { $("#stage-erreur").textContent = "Choisis l'adresse ou la ville du stage dans la liste proposée."; return; }
       var info = { stage_lieu: inp.value.trim(), stage_lat: Number(inp.dataset.lat), stage_lon: Number(inp.dataset.lon), stage_entreprise: f.entreprise.value.trim() || null, stage_debut: f.debut.value };
+      /* Stage signé (15/12) : un élève qui cherche un logement le cherche aussitôt autour du stage, à partir du début du stage */
+      if (session && pr.motif && pr.motif !== "parcours") { info.zone_type = "stage"; info.date_entree = info.stage_debut; }
       var btn = f.querySelector('[type="submit"]');
       btn.disabled = true;
       if (session && c) {
@@ -3961,7 +3965,7 @@
       }
       stageOuvert = false;
       renderAll(); renderStage();
-      toast("Stage enregistré. Bravo !");
+      toast(info.zone_type === "stage" ? "Stage enregistré. Bravo ! Hive cherche maintenant ton logement près de ton stage." : "Stage enregistré. Bravo !");
       track("stage_signe");
     });
 
