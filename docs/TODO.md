@@ -111,6 +111,8 @@ de `data.js` (`parcours.metiers.ma.savoirs`) sans retirer les autres (ils serven
 
 - [x] 15/12/2026 : fiche logement : distance, temps à vélo et en voiture et lien transports calculés vers la zone de recherche choisie (campus, lieu de stage ou autre endroit), plus seulement vers le campus ; la zone est aussi proposée dans « Tester un trajet ». Test : `tests/test_fiche_zone.py`.
 
+- [x] 15/12/2026 : revue de la partie logement : plus d'exemple marseillais en dur (« rue de Rome » dans Je quitte mon logement et Tester un trajet), une date de disponibilité passée s'affiche « Disponible maintenant », la zone de recherche apparaît sur la mini-carte de la fiche (si à moins de 25 km), anciens temps de trajet vers Luminy effacés des annonces TNL, dates de disponibilité réelles pour 2 annonces. Note : `tests/test_origine.py` est instable en local (localStorage entre deux pages file://), 1 échec sur 3 environ, sans lien avec ces changements.
+
 ## Attendre Loïc
 - « Ta première étape » (aperçu visiteur) : Loïc dit « c'est la base » ; garder l'étape ou montrer le chemin (formation puis livre) ?
 - LinkedIn : déduire écoles et expériences. Piste : import du PDF du profil LinkedIn, validé par l'élève. Étude seulement.

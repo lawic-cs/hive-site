@@ -390,6 +390,8 @@
   function surfaceTxt(s) { return String(Number(s)).replace(".", ",") + " m²"; }
   function avisTxt(n) { return n + (n > 1 ? " avis d'élèves" : " avis d'élève"); }
   function dispoTxt(l) {
+    /* Date passée (15/12) : « Disponible maintenant » plutôt qu'une date dépassée */
+    if (l.dispo_le && !bientot(l)) return "Disponible maintenant";
     if (l.dispo_le) return "Disponible le " + new Date(l.dispo_le + "T12:00:00").toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" });
     return l.dispo_txt || "Disponible";
   }
@@ -659,7 +661,7 @@
         '<div class="form-grid">' +
         champ("Date de départ *", '<input name="dispo_le" type="date" required>') +
         champ("Ville *", '<input name="ville" required maxlength="80" placeholder="Ex. Lyon, Bordeaux, Paris">') +
-        champ("Adresse ou quartier *", '<input name="adresse" required maxlength="200" placeholder="Ex. rue de Rome, 6e">') +
+        champ("Adresse ou quartier *", '<input name="adresse" required maxlength="200" placeholder="Ex. 12 rue de la République, centre-ville">') +
         champ("Type", sel("type", ["Studio", "T1", "T1 bis", "T2", "T3", "Chambre en colocation", "Résidence étudiante"], "", "Choisir")) +
         champ("Surface (m²)", '<input name="surface" type="number" min="1" max="500" step="0.1">') +
         champ("Loyer charges comprises (€/mois)", '<input name="loyer_cc" type="number" min="0" max="10000" step="1">') +
@@ -1159,7 +1161,7 @@
       '<p class="help">Tape une adresse et choisis-la dans la liste, ou clique sur la carte.</p>' +
       '<div class="form-grid">' +
       champAdresse("depart", "Départ", 'value="Ce logement"') +
-      champAdresse("arrivee", "Arrivée", 'placeholder="Ex. ton stage, 12 rue de Rome"') +
+      champAdresse("arrivee", "Arrivée", 'placeholder="Ex. ton stage, ton école, une adresse"') +
       "</div>" +
       '<div class="trajet__actions"><div class="pills" role="radiogroup" aria-label="Mode">' +
       [["pied", "À pied"], ["velo", "Vélo"], ["voiture", "Voiture"]].map(function (o, k) {
@@ -1449,9 +1451,11 @@
 
     var carteFiche = null;
     if (l.lat && window.L) {
+      /* Zone de recherche sur la mini-carte (15/12), si elle est assez proche pour garder une carte lisible */
+      var refProche = ref && ref.lat && distanceM([l.lat, l.lon], [ref.lat, ref.lon]) <= 25000;
       carteFiche = carte($("#carte-fiche"), [{ lat: l.lat, lon: l.lon, label: euros(l.prix), title: l.titre }].concat(autour.filter(function (a) { return a.lat; }).map(function (a) {
         return { lat: a.lat, lon: a.lon, label: (AUTOUR[a.type] || ["", a.type])[1], cls: "osm-pin--poi", title: a.nom };
-      })), { maxZoom: 16 });
+      })).concat(refProche ? [{ lat: ref.lat, lon: ref.lon, label: ref.nom, cls: "osm-pin--campus", title: ref.nom }] : []), { maxZoom: 16 });
     }
     brancherPhotos(root, photos, l.titre);
     if (carteFiche) brancherTrajet(carteFiche, l, cp, ref);
