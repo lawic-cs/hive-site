@@ -114,6 +114,15 @@ de `data.js` (`parcours.metiers.ma.savoirs`) sans retirer les autres (ils serven
 - [x] 15/12/2026 : revue de la partie logement : plus d'exemple marseillais en dur (« rue de Rome » dans Je quitte mon logement et Tester un trajet), une date de disponibilité passée s'affiche « Disponible maintenant », la zone de recherche apparaît sur la mini-carte de la fiche (si à moins de 25 km), anciens temps de trajet vers Luminy effacés des annonces TNL, dates de disponibilité réelles pour 2 annonces. Note : `tests/test_origine.py` est instable en local (localStorage entre deux pages file://), 1 échec sur 3 environ, sans lien avec ces changements.
 - [x] 15/12/2026 : vitrine visiteurs : les 3 annonces lisibles (photos actuelles, sans mention « exemple ») sont placées à 5, 15 et 30 min du campus que le visiteur choisit (liste des 48 campus, adresses réelles de rues voisines dans `data.js` `vitrine`) ; le choix est gardé et pré-remplit l'inscription. Mail de candidature : ligne « Zone de recherche » (stage, autre endroit ou campus, rayon, distance au logement) et phrase sur la zone dans le mail à transmettre à l'agence ; mail « Inscription terminée » adapté à la validation automatique (notifier v11).
 
+## 11. Recherche de logement et suivi des élèves (liste de Loïc du 15/12)
+Contexte : les élèves s'inscrivent des mois avant leur entrée ; les logements sont annoncés environ 1 mois avant de se libérer.
+- [x] 15/12/2026 : 11.1 dates passées refusées (date d'entrée, début de stage, date de départ) dans les formulaires (message clair, `min` = aujourd'hui) et dans la base (déclencheurs `refuser_dates_passees`, `refuser_depart_passe`) ; dates de test du compte admin effacées. Tests : `tests/test_recherche.py`, cas ajoutés à `regles_supabase.sql`.
+- [ ] 11.2 zone de recherche : stage signé à venir d'abord, sinon campus.
+- [ ] 11.3 bandeau « quand chercher » (page Logements et Compte), seuils 90 et 45 jours dans `reglages`.
+- [ ] 11.4 statut de recherche dans l'Espace Hive (mini-CRM), relances, récap du matin.
+- [ ] 11.5 statistiques sans le compte admin ni les comptes de test (`est_test`) ; nettoyage après accord sur la liste.
+- [ ] 11.6 inscriptions non terminées (étape X) ; relance 48 h à valider avec Loïc.
+
 ## Attendre Loïc
 - « Ta première étape » (aperçu visiteur) : Loïc dit « c'est la base » ; garder l'étape ou montrer le chemin (formation puis livre) ?
 - LinkedIn : déduire écoles et expériences. Piste : import du PDF du profil LinkedIn, validé par l'élève. Étude seulement.

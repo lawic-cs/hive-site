@@ -91,17 +91,24 @@ select pg_temp.essai('élève · Proposer un logement (connecté)', 'accepté', 
 select pg_temp.essai('élève · Je quitte mon logement · type ' || coalesce(t.type, 'vide') || ' · meublé ' || coalesce(t.meuble, 'vide'), 'accepté', format($q$
   insert into logements_proposes (source, user_id, nom, email, telephone, dispo_le, ville, adresse, type, surface, loyer_cc, meuble,
     contact_proprio, proprio_ok, message, consentement)
-  select 'eleve', eleve, 'Camille Test', email, null, '2027-01-31', 'Marseille', 'Rue de Rome, 6e', %L, 18.5, 650, %L,
+  select 'eleve', eleve, 'Camille Test', email, null, current_date + 45, 'Marseille', 'Rue de Rome, 6e', %L, 18.5, 650, %L,
     'Agence du Port, 04 91 00 00 00', true, 'Lumineux, proche du métro', true from pg_temp.ctx $q$, t.type, t.meuble))
 from (values ('Studio', 'oui'), ('T1', 'non'), ('T1 bis', null), ('T2', 'oui'), ('T3', 'non'),
              ('Chambre en colocation', 'oui'), ('Résidence étudiante', 'non'), (null, null)) as t(type, meuble);
 select pg_temp.essai('élève · Je quitte mon logement · champs facultatifs vides', 'accepté', $q$
   insert into logements_proposes (source, user_id, nom, email, telephone, dispo_le, ville, adresse, type, surface, loyer_cc, meuble,
     contact_proprio, proprio_ok, message, consentement)
-  select 'eleve', eleve, 'Camille Test', email, null, '2027-01-31', 'Lyon', 'Croix-Rousse', null, null, null, null, null, false, null, true from pg_temp.ctx $q$);
+  select 'eleve', eleve, 'Camille Test', email, null, current_date + 45, 'Lyon', 'Croix-Rousse', null, null, null, null, null, false, null, true from pg_temp.ctx $q$);
+-- Dates passées refusées (15/12) : date d'entrée, début de stage, date de départ ; une date à venir passe
+select pg_temp.essai('élève · date d''entrée à venir', 'accepté', $q$ update profils set date_entree = current_date + 60 where id = (select eleve from pg_temp.ctx) $q$);
+select pg_temp.essai('élève · date d''entrée passée', 'refusé', $q$ update profils set date_entree = current_date - 2 where id = (select eleve from pg_temp.ctx) $q$);
+select pg_temp.essai('élève · début de stage à venir', 'accepté', $q$ update profils set stage_debut = current_date + 30, stage_lieu = 'Lyon', stage_lat = 45.76, stage_lon = 4.84 where id = (select eleve from pg_temp.ctx) $q$);
+select pg_temp.essai('élève · début de stage passé', 'refusé', $q$ update profils set stage_debut = current_date - 2 where id = (select eleve from pg_temp.ctx) $q$);
+select pg_temp.essai('élève · départ à une date passée', 'refusé', $q$
+  insert into logements_proposes (source, user_id, nom, dispo_le, ville, consentement) select 'eleve', eleve, 'Camille Test', current_date - 2, 'Lyon', true from pg_temp.ctx $q$);
 select pg_temp.essai('élève · départ au nom d''un autre compte', 'refusé', $q$
   insert into logements_proposes (source, user_id, nom, dispo_le, ville, adresse, consentement)
-  values ('eleve', gen_random_uuid(), 'Autre', '2027-01-31', 'Lyon', 'Rue', true) $q$);
+  values ('eleve', gen_random_uuid(), 'Autre', current_date + 45, 'Lyon', 'Rue', true) $q$);
 
 -- Fiche logement : candidature et demande de visite (pageLogement)
 select pg_temp.essai('élève · candidature', 'accepté', $q$

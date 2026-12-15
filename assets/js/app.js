@@ -688,7 +688,7 @@
         '<button type="button" class="icon-btn" data-fermer aria-label="Fermer">' + svg("close", 18) + "</button></div>" +
         '<p class="sub">Hive pourra le proposer à un étudiant qui cherche : tu lui évites la galère d\'une recherche à distance.</p>' +
         '<div class="form-grid">' +
-        champ("Date de départ *", '<input name="dispo_le" type="date" required>') +
+        champ("Date de départ *", '<input name="dispo_le" type="date" required' + futur() + '>') +
         champ("Ville *", '<input name="ville" required maxlength="80" placeholder="Ex. Lyon, Bordeaux, Paris">') +
         champ("Adresse ou quartier *", '<input name="adresse" required maxlength="200" placeholder="Ex. 12 rue de la République, centre-ville">') +
         champ("Type", sel("type", ["Studio", "T1", "T1 bis", "T2", "T3", "Chambre en colocation", "Résidence étudiante"], "", "Choisir")) +
@@ -1759,6 +1759,15 @@
   var AMELIORATIONS = ["Moins cher", "Plus grand", "Plus proche du campus", "Mieux équipé", "Plus calme"];
 
   function champ(label, html, cls) { return '<label class="field-l' + (cls ? " " + cls : "") + '">' + label + html + "</label>"; }
+  /* Dates passées refusées (15/12) : date d'entrée, début de stage, date de départ. La base refuse aussi (déclencheurs). */
+  function aujourdhui() { var d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
+  function futur() { return ' min="' + aujourdhui() + '" data-futur'; }
+  var MSG_PASSEE = "Cette date est déjà passée : choisis une date à partir d'aujourd'hui.";
+  function controlerDates(f) {
+    $$("input[data-futur]", f).forEach(function (i) { i.setCustomValidity(i.value && i.value < aujourdhui() ? MSG_PASSEE : ""); });
+  }
+  document.addEventListener("submit", function (e) { if (e.target && e.target.querySelectorAll) controlerDates(e.target); }, true);
+  document.addEventListener("input", function (e) { if (e.target && e.target.matches && e.target.matches("input[data-futur]")) e.target.setCustomValidity(""); }, true);
   function val(v) { return v === null || v === undefined ? "" : ' value="' + esc(v) + '"'; }
   function sel(name, options, cur, vide) {
     return '<select name="' + name + '">' + (vide ? '<option value="">' + vide + "</option>" : "") + options.map(function (o) {
@@ -1832,7 +1841,7 @@
       champ("Budget maximum, charges comprises (€/mois) *", '<input name="budget_max" type="number" min="100" max="5000" step="10" required' + val(p.budget_max) + ">") +
       champ("Surface minimum (m²)", '<input name="surface_min" type="number" min="0" max="300"' + val(p.surface_min) + ">") +
       champ("Meublé", sel("meuble", [["oui", "Meublé"], ["non", "Non meublé"], ["indifférent", "Peu importe"]], p.meuble || "indifférent")) +
-      champ("Date d'entrée souhaitée *", '<input name="date_entree" type="date" required' + val(p.date_entree) + ">") +
+      champ("Date d'entrée souhaitée *", '<input name="date_entree" type="date" required' + futur() + val(p.date_entree) + ">") +
       champ("Durée", sel("duree", ["6 mois ou moins", "1 an", "2 ans ou plus"], p.duree, "Choisir")) +
       champ("Quartiers préférés", '<input name="quartiers" maxlength="300" placeholder="Ex. 6e, 8e, près du métro"' + val(p.quartiers) + ">") +
       "</div>" + formZone(p, CTX && CTX.campusVu);
@@ -3889,7 +3898,7 @@
         champAdresseLibre("stage_lieu", "Lieu du stage (adresse ou ville) *", e0.lieu || "", "Ex. Tour First, La Défense", true) +
         '<label class="field">Entreprise<input name="entreprise" maxlength="200"' + (e0.entreprise ? ' value="' + esc(e0.entreprise) + '"' : "") + "></label>" +
         '<label class="field">Intitulé du poste<input name="poste" maxlength="200" placeholder="Ex. Analyste M&amp;A"></label>' +
-        '<label class="field">Date de début *<input name="debut" type="date" required' + (e0.debut ? ' value="' + esc(e0.debut) + '"' : "") + "></label>" +
+        '<label class="field">Date de début *<input name="debut" type="date" required' + futur() + (e0.debut ? ' value="' + esc(e0.debut) + '"' : "") + "></label>" +
         '<label class="check-line"><input name="signe" type="checkbox" required><span>Mon stage est signé : convention ou promesse d\'embauche reçue.</span></label>' +
         '<p class="form-error" role="alert" id="stage-erreur"></p>' +
         '<button type="submit" class="btn btn--light">Enregistrer mon stage</button>' +
