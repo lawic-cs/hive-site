@@ -59,11 +59,26 @@ async function campusNom(id?: string | null) {
   const { data } = await sb.from("campus").select("nom, statut").eq("id", id).maybeSingle();
   return data ? data.nom + (data.statut === "proposé" ? " (à valider)" : "") : "";
 }
-function ficheEtudiant(p: any, campus: string) {
+/* Zone de recherche de l'élève (15/12) : campus, lieu de stage ou autre endroit, avec la distance au logement si on la connaît */
+function zoneTxt(p: any, l?: any) {
+  const r = (p.zone_rayon_km || 12) + " km";
+  let lat = null, lon = null, txt = "";
+  if (p.zone_type === "stage" && p.stage_lat != null) { lat = p.stage_lat; lon = p.stage_lon; txt = "Près de son stage" + (p.stage_lieu ? " · " + p.stage_lieu : "") + (p.stage_entreprise ? " (" + p.stage_entreprise + ")" : ""); }
+  else if (p.zone_type === "autre" && p.zone_lat != null) { lat = p.zone_lat; lon = p.zone_lon; txt = p.zone_label || "Autre endroit"; }
+  else txt = "Près de son campus";
+  txt += " · " + r + " maximum";
+  if (l && l.lat != null && lat != null) {
+    const R = 6371, dLa = (l.lat - lat) * Math.PI / 180, dLo = (l.lon - lon) * Math.PI / 180;
+    const h = Math.sin(dLa / 2) ** 2 + Math.cos(lat * Math.PI / 180) * Math.cos(l.lat * Math.PI / 180) * Math.sin(dLo / 2) ** 2;
+    txt += " · logement à " + (2 * R * Math.asin(Math.sqrt(h))).toFixed(1).replace(".", ",") + " km";
+  }
+  return txt;
+}
+function ficheEtudiant(p: any, campus: string, l?: any) {
   return lignes([
     ["Email", p.email ? '<a href="mailto:' + esc(p.email) + '">' + esc(p.email) + "</a>" : "", true],
     ["Téléphone", p.telephone ? '<a href="tel:' + esc(p.telephone) + '">' + esc(p.telephone) + "</a>" : "", true],
-    ["Programme", p.programme], ["Campus", campus], ["Ce qui l'amène", MOTIF[p.motif] || ""],
+    ["Programme", p.programme], ["Campus", campus], ["Zone de recherche", p.motif === "parcours" ? "" : zoneTxt(p, l)], ["Ce qui l'amène", MOTIF[p.motif] || ""],
     ["Recherche", p.motif === "parcours" ? "" : p.statut_recherche],
     ["Budget max", p.budget_max ? p.budget_max + " € CC" : ""], ["Entrée", dateFr(p.date_entree)], ["Durée", p.duree],
     ["Garantie", (p.garantie || "") + (p.visale_visa ? " · visa " + p.visale_visa : "")],
@@ -79,7 +94,7 @@ async function construire(type: string, id: string): Promise<{ sujet: string; ht
     if (!p) return null;
     const campus = await campusNom(p.campus_id);
     if (type === "compte_cree") return { sujet: "[Hive] " + p.email + " · nouveau compte", html: page("Nouveau compte créé", "Quelqu'un vient de créer son compte. L'inscription n'est pas encore terminée.", lignes([["Créé le", heureFr(p.created_at)]]) + bouton(ADMIN + "#eleves", "Voir dans l'Espace Hive"), p.email) };
-    if (type === "inscription_terminee") return { sujet: "[Hive] À valider : " + nom(p) + (p.motif ? " (" + (MOTIF[p.motif] || p.motif) + ")" : ""), html: page("Inscription terminée : " + nom(p), "Le site lui a promis un accès sous 24 h.", ficheEtudiant(p, campus) + "<p>" + bouton(ADMIN + "#a-valider", "Valider dans l'Espace Hive") + "</p>", p.email) };
+    if (type === "inscription_terminee") return { sujet: (p.statut_compte === "validé" ? "[Hive] Nouvel inscrit : " : "[Hive] À valider : ") + nom(p) + (p.motif ? " (" + (MOTIF[p.motif] || p.motif) + ")" : ""), html: page("Inscription terminée : " + nom(p), (p.statut_compte === "validé" ? "Compte validé automatiquement (validation automatique active) : rien à faire, sauf si le profil pose problème." : "Le site lui a promis un accès sous 24 h."), ficheEtudiant(p, campus) + "<p>" + bouton(ADMIN + "#a-valider", "Valider dans l'Espace Hive") + "</p>", p.email) };
     if (type === "suppression") return { sujet: "[Hive] Demande de suppression : " + nom(p), html: page("Demande de suppression de compte", "Le compte est déjà désactivé. Les données sont à effacer dans le mois (Supabase, Authentication, Users).", lignes([["Étudiant", nom(p)], ["Demandé le", heureFr(p.suppression_demandee_le)]]), p.email) };
     if (type === "compte_valide") {
       if (!p.email || p.statut_compte !== "validé") return null;
@@ -96,7 +111,7 @@ async function construire(type: string, id: string): Promise<{ sujet: string; ht
     if (!c) return null;
     const [{ data: p }, { data: l }] = await Promise.all([
       sb.from("profils").select("*").eq("id", c.user_id).maybeSingle(),
-      sb.from("logements").select("id, titre, prix, agence, agence_email, ref, lien, arrondissement").eq("id", c.logement_id).maybeSingle(),
+      sb.from("logements").select("id, titre, prix, agence, agence_email, ref, lien, arrondissement, lat, lon").eq("id", c.logement_id).maybeSingle(),
     ]);
     if (!p || !l) return null;
     if (type === "candidature_recue") {
@@ -111,6 +126,8 @@ async function construire(type: string, id: string): Promise<{ sujet: string; ht
     const campus = await campusNom(p.campus_id);
     const resume = "Bonjour,\n\nJe vous présente " + nom(p) + ", étudiant" + (p.programme ? " en " + p.programme : "") + (campus ? " (" + campus.replace(" (à valider)", "") + ")" : "") +
       ", intéressé par votre annonce « " + l.titre + " »" + (l.ref ? " (réf. " + l.ref + ")" : "") + ".\n\n" +
+      (p.zone_type === "stage" && p.stage_lieu ? "Il cherche un logement près de son lieu de stage : " + p.stage_lieu + (p.stage_debut ? ", à partir du " + dateFr(p.stage_debut) : "") + ".\n" :
+        (p.zone_type === "autre" && p.zone_label ? "Il cherche un logement près de : " + p.zone_label + ".\n" : "")) +
       (p.date_entree ? "Entrée souhaitée : " + dateFr(p.date_entree) + "\n" : "") + (p.duree ? "Durée : " + p.duree + "\n" : "") +
       (p.garantie ? "Garantie : " + p.garantie + (p.visale_visa === "obtenu" ? " (visa obtenu)" : "") + "\n" : "") +
       (p.dossier_lien ? "Dossier complet et vérifié (DossierFacile) : " + p.dossier_lien + "\n" : "") +
@@ -122,7 +139,7 @@ async function construire(type: string, id: string): Promise<{ sujet: string; ht
       email: p.email,
       html: page((c.type === "visite" ? "Demande de visite" : "Nouvelle candidature") + " : " + nom(p), "Pour « " + esc(l.titre) + " » · " + esc(l.prix) + " € CC · " + esc(l.arrondissement || "") + " · " + esc(l.agence || "particulier") + (l.ref ? " · réf. " + esc(l.ref) : "") + (l.lien ? " · " + lien(l.lien, "annonce") : ""),
         (c.message ? '<p style="padding:10px 12px;background:#f3eee8;border-radius:10px;margin:0 0 12px">« ' + esc(c.message) + " »</p>" : "") +
-        (c.disponibilites ? "<p>Disponibilités : " + esc(c.disponibilites) + "</p>" : "") + ficheEtudiant(p, campus) +
+        (c.disponibilites ? "<p>Disponibilités : " + esc(c.disponibilites) + "</p>" : "") + ficheEtudiant(p, campus, l) +
         (!p.dossier_lien ? '<p style="color:#b45309"><strong>Dossier incomplet :</strong> pas encore de lien DossierFacile.</p>' : "") +
         "<p>" + (transmettre ? bouton(transmettre, "Transmettre à " + (l.agence || "l'agence")) : "") + bouton(ADMIN + "#candidatures", "Suivre dans l'Espace Hive", !!transmettre) + "</p>", p.email),
     };

@@ -535,15 +535,37 @@
     var photos = rows.filter(function (l) { return !l.lisible; }).concat(lisibles).map(function (l) { return l.photo; })
       .filter(function (u, k, t) { return u && t.indexOf(u) === k; });
     if (photos.length < 2) photos = photos.concat([PHOTO_SECOURS, "assets/img/coloc.png"]);
-    var visibles = lisibles.map(function (l) {
-      return '<a class="listing glass listing--visiteur" href="compte.html?depuis=annonce" data-annonce-visiteur>' +
+    /* Annonces vitrine (15/12, décision de Loïc) : 3 annonces factices avec les photos des annonces vitrine,
+       à 5, 15 et 30 minutes du campus que le visiteur choisit (adresses réelles de D.vitrine) */
+    var liste = (await contexte()).liste.filter(function (x) { return x.statut === "validé"; });
+    var choisi = store.get("campus_visiteur", null);
+    function adresses(cp) { return cp ? (D.vitrine || {})[String(cp.id).slice(0, 8)] || null : null; }
+    function carteVitrine(l, i, cp) {
+      var a = adresses(cp), pas = (a && a[i]) || [[5, "à pied"], [15, "à pied"], [30, "en transports"]][i];
+      var idf = cp && cp.lat > 48.5 && cp.lat < 49.2 && cp.lon > 1.9 && cp.lon < 2.7;
+      var prix = idf ? Math.round(l.prix * 1.3 / 10) * 10 : l.prix;
+      return '<a class="listing glass listing--visiteur" href="compte.html?depuis=annonce" data-annonce-visiteur data-vitrine="' + i + '">' +
         photoTag(l.photo || PHOTO_SECOURS, l.type || "Logement", ' width="400" height="150"') +
         '<div class="listing__body">' +
-        '<div class="listing__row"><span class="listing__title">' + esc(l.type + " · " + surfaceTxt(l.surface)) + '</span><span class="price">' + euros(l.prix) + "<small> /mois CC</small></span></div>" +
-        '<span class="when">' + ico("cal") + esc(dispoTxt(l)) + "</span>" +
-        tags([[meubleTxt(l.meuble), false]]) +
-        '<span class="listing__locked">' + ico("lock") + "Adresse et autres photos avec un compte</span></div></a>";
-    });
+        '<div class="listing__row"><span class="listing__title">' + esc(l.type + " · " + surfaceTxt(l.surface)) + '</span><span class="price">' + euros(prix) + "<small> /mois CC</small></span></div>" +
+        (a && pas[2] ? '<span class="listing__place">' + esc(pas[2] + " · " + pas[3]) + "</span>" : "") +
+        '<span class="when">' + ico("target") + esc("À " + pas[0] + " min " + pas[1] + " de " + (cp ? campusCourt(cp) : "ton campus")) + "</span>" +
+        tags((l.meuble == null ? [] : [[meubleTxt(l.meuble), false]]).concat([["Disponible", false]])) +
+        '<span class="listing__locked">' + ico("lock") + "Adresse exacte et autres photos avec un compte</span></div></a>";
+    }
+    function campusChoisi() { return liste.filter(function (x) { return x.id === choisi; })[0] || null; }
+    function optionsCampus() {
+      var ecoles = [];
+      liste.forEach(function (x) { var e = ecoleDe(x); if (ecoles.indexOf(e) === -1) ecoles.push(e); });
+      ecoles.sort(function (a, b) { return rangEcole(a) - rangEcole(b) || a.localeCompare(b, "fr"); });
+      return '<option value="">Choisis ton campus</option>' + ecoles.map(function (e) {
+        return '<optgroup label="' + esc(e) + '">' + liste.filter(function (x) { return ecoleDe(x) === e; }).sort(function (a, b) { return a.nom.localeCompare(b.nom, "fr"); }).map(function (x) {
+          return '<option value="' + esc(x.id) + '"' + (x.id === choisi ? " selected" : "") + ">" + esc(String(x.nom).split(" · ")[1] || x.nom) + "</option>";
+        }).join("") + "</optgroup>";
+      }).join("");
+    }
+    var visibles = lisibles.map(function (l, i) { return carteVitrine(l, i, campusChoisi()); });
+    var choixCampus = lisibles.length ? '<label class="sort vitrine-campus">Ton campus <select id="campus-visiteur">' + optionsCampus() + "</select></label>" : "";
     var cartes = [];
     for (var i = 0; i < 7 - visibles.length; i++) {
       var ph = photos[i % photos.length];
@@ -551,9 +573,16 @@
         '<div class="listing__body"><span class="flou-barre" style="width:' + (55 + (i * 7) % 30) + '%"></span><span class="flou-barre flou-barre--fine" style="width:' + (30 + (i * 11) % 25) + '%"></span>' +
         '<span class="flou-barre flou-barre--fine" style="width:45%"></span><span class="flou-barre flou-barre--fine" style="width:' + (60 + (i * 5) % 20) + '%"></span></div></div>');
     }
+    if (choixCampus && !$("#campus-visiteur")) $("#liste").insertAdjacentHTML("beforebegin", choixCampus);
     $("#liste").innerHTML = visibles.join("") +
       '<div class="liste-floue"><div class="liste-floue__cartes" aria-hidden="true" inert>' + cartes.join("") + "</div>" + messageConnexionLogements() + "</div>";
     $("#nb-logements").textContent = visibles.length ? "Aperçu des annonces Hive" : "Annonces réservées aux comptes Hive";
+    var selCampus = $("#campus-visiteur");
+    if (selCampus) selCampus.addEventListener("change", function () {
+      choisi = selCampus.value || null; store.set("campus_visiteur", choisi);
+      lisibles.forEach(function (l, i) { var b = $('[data-vitrine="' + i + '"]'); if (b) b.outerHTML = carteVitrine(l, i, campusChoisi()); });
+      track("vitrine_campus");
+    });
     /* Un clic sur une annonce lisible ouvre le message « Créer mon compte / Me connecter » */
     var dlg = document.createElement("dialog");
     dlg.className = "dialog dialog--compte";
@@ -1764,6 +1793,7 @@
   }
   function formBienvenue(p, avecMotif) {
     if (!p.motif && store.get("parcours.apercu", null)) p = Object.assign({}, p, { motif: "parcours" });
+    if (!p.campus_id && store.get("campus_visiteur", null)) p = Object.assign({}, p, { campus_id: store.get("campus_visiteur", null) });
     return (avecMotif ? '<fieldset class="choices motifs"><legend>Qu\'est-ce qui t\'amène sur Hive ? *</legend>' + MOTIFS.map(function (o) {
         return '<label class="choice choice--carte"><input type="radio" name="motif" value="' + o[0] + '" required' + (p.motif === o[0] ? " checked" : "") + "><span><strong>" + o[1] + '</strong><span class="muted">' + o[2] + "</span></span></label>";
       }).join("") + "</fieldset>" : "") +

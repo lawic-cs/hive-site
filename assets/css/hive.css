@@ -1122,3 +1122,5 @@ body:not(.shell-ok) .page { padding-top: 60px; }
   body:not(.shell-ok) .app { padding-left: 248px; }
 }
 .visiteur .toolbar, .visiteur .map-wrap, .visiteur .page-head__actions .search { display: none; }
+.vitrine-campus { align-self: flex-start; flex-wrap: wrap; }
+.vitrine-campus select { max-width: 100%; }

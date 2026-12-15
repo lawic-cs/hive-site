@@ -89,8 +89,9 @@ async def immo_visiteur(b):
         sens = [l for l in LOGS if l["vitrine"]]
         fuite = [v for l in sens for v in (l.get("arrondissement"), l.get("quartier"), str(l.get("lat")), str(l.get("lon")), l["id"]) if v and v != "None" and v in html]
         R.check(P, "ni adresse, ni arrondissement, ni quartier, ni coordonnées dans le HTML", not fuite, fuite[:3])
-        corps = await page.evaluate("document.body.innerText")
-        R.check(P, "rien sur Marseille, KEDGE ni le campus", not any(w in corps for w in ("Marseille", "KEDGE", "Luminy", "arrondissement", "Autour du campus", " min", " km")), [w for w in ("Marseille", "KEDGE", "Luminy", " min", " km") if w in corps])
+        corps = await page.evaluate("(() => { const s = document.getElementById('campus-visiteur'); const o = s ? s.innerHTML : ''; if (s) s.innerHTML = ''; const t = document.body.innerText; if (s) s.innerHTML = o; return t; })()")
+        R.check(P, "rien sur Marseille, KEDGE ni le campus (avant le choix du campus)", not any(w in corps for w in ("Marseille", "KEDGE", "Luminy", "arrondissement", "Autour du campus", " km")), [w for w in ("Marseille", "KEDGE", "Luminy", " km") if w in corps])
+        R.check(P, "vitrine : 5, 15 et 30 min de ton campus", all(("À %d min" % m) in corps for m in (5, 15, 30)) and await page.locator("#campus-visiteur").count() == 1)
         R.note(P, "carte profil", await txt(page, "[data-profil-carte]"))
         await page.screenshot(path=SHOTS + "/immo-visiteur.png")
         await page.click("#liste > .listing--visiteur >> nth=1"); await page.wait_for_timeout(300)
