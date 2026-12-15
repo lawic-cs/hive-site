@@ -1168,12 +1168,13 @@
       '<button type="submit" class="btn btn--sm">Calculer</button></div>' +
       '<p class="trajet__res" aria-live="polite"></p></form>';
   }
-  function brancherTrajet(map, l, cp) {
+  function brancherTrajet(map, l, cp, ref) {
     var f = $("[data-trajet]");
     if (!f || !window.L) return;
     var res = f.querySelector(".trajet__res"), cible = "arrivee", ligne = null, calcule = false;
     var LOGEMENT = { lat: l.lat, lon: l.lon, nom: "Ce logement", titre: "Ce logement", detail: l.arrondissement || "Point de départ par défaut" };
     var raccourcis = [LOGEMENT];
+    if (ref && ref.lat && !(cp && cp.lat === ref.lat && cp.lon === ref.lon)) raccourcis.push({ lat: ref.lat, lon: ref.lon, nom: ref.nom, titre: ref.nom, detail: "Ta zone de recherche" });
     if (cp && cp.lat) raccourcis.push({ lat: cp.lat, lon: cp.lon, nom: campusCourt(cp), titre: campusCourt(cp), detail: "Ton campus" });
     var pts = { depart: LOGEMENT, arrivee: null }, marques = {};
     var zone = { lat: l.lat, lon: l.lon, commune: "" };
@@ -1349,6 +1350,10 @@
     var id = new URLSearchParams(window.location.search).get("id");
     var root = $("#fiche");
     var m = ctx.m;
+    /* Point de référence de la fiche (15/12) : la zone de recherche choisie (campus, lieu de stage ou autre endroit), pas toujours le campus */
+    var zr = zoneRecherche(m.profil, cp);
+    var ref = zr ? { id: zr.type === "campus" ? (cp && cp.id) : zr.type + "-" + zr.lat + "," + zr.lon, lat: zr.lat, lon: zr.lon,
+      nom: zr.type === "campus" ? campusCourt(cp) : (zr.type === "stage" ? "Ton lieu de stage" : zr.court) } : null;
     var c = sb();
     if (!m.session) {
       root.innerHTML = '<a class="back glass" href="index.html">' + ico("back") + "Logements</a>" + messageConnexionLogements();
@@ -1383,7 +1388,7 @@
     }
     var autour = (l.autour || []).filter(function (a) { return a.nom; });
     var aroundHtml = '<div class="around around--2">' +
-      (cp && cp.lat && l.lat ? '<div class="around__item" data-trajet-campus><span class="bubble">' + svg("target") + "</span><span><strong>" + esc(campusCourt(cp)) + '</strong><span class="muted">' + esc(kmTxt(distanceM([l.lat, l.lon], [cp.lat, cp.lon]))) + " · calcul du trajet…</span></span></div>"
+      (ref && ref.lat && l.lat ? '<div class="around__item" data-trajet-campus><span class="bubble">' + svg("target") + "</span><span><strong>" + esc(ref.nom) + '</strong><span class="muted">' + esc(kmTxt(distanceM([l.lat, l.lon], [ref.lat, ref.lon]))) + " · calcul du trajet…</span></span></div>"
         : "") +
       autour.map(function (a) {
         var k = AUTOUR[a.type] || ["pin", a.type];
@@ -1397,7 +1402,7 @@
 
     var head = '<header class="stack"><div><div class="eyebrow">' + esc(l.agence ? "Annonce " + l.agence : "Particulier") + "</div><h1>" + esc(l.titre) + "</h1></div>" +
       '<div class="meta"><span>' + ico("pin") + esc(l.arrondissement + (l.quartier ? " · " + l.quartier : "")) + "</span>" +
-      (cp && cp.lat && l.lat ? "<span>" + ico("target") + esc(kmTxt(distanceM([l.lat, l.lon], [cp.lat, cp.lon])) + " de " + campusCourt(cp)) + "</span>" : "") +
+      (ref && ref.lat && l.lat ? "<span>" + ico("target") + esc(kmTxt(distanceM([l.lat, l.lon], [ref.lat, ref.lon])) + " de " + (zr.type === "stage" ? "ton lieu de stage" : ref.nom)) + "</span>" : "") +
       (l.nb_avis ? '<span class="rating">' + stars(l.note) + fr(l.note) + ' <span class="muted">· ' + esc(avisTxt(l.nb_avis)) + "</span></span>" : "<span>" + ico("info") + "Pas encore d'avis d'étudiant</span>") +
       "</div>" + tags(tagsDe(l).concat(l.dpe && l.dpe !== "En cours" ? [["DPE " + l.dpe, false]] : [])) + "</header>";
 
@@ -1449,8 +1454,8 @@
       })), { maxZoom: 16 });
     }
     brancherPhotos(root, photos, l.titre);
-    if (carteFiche) brancherTrajet(carteFiche, l, cp);
-    tempsCampus(l, cp);
+    if (carteFiche) brancherTrajet(carteFiche, l, cp, ref);
+    tempsCampus(l, ref);
 
     /* Postuler, demander une visite, répondre à une proposition */
     var dlg = document.createElement("dialog");

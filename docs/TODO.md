@@ -109,6 +109,8 @@ de `data.js` (`parcours.metiers.ma.savoirs`) sans retirer les autres (ils serven
 
 - [x] 07/12/2026 : origine des inscriptions : le site garde le premier contact 30 jours (UTM d'une pub ou d'un lien tracké, sinon le site d'où l'on vient) et l'envoie avec la création du compte ; le déclencheur `creer_profil` le recopie dans `profils` (utm_source, utm_medium, utm_campaign, utm_content, utm_term, origine_referent, origine_page, origine_le), non modifiable par l'élève. Question facultative « Comment as-tu connu Hive ? » à l'étape Bienvenue (`connu_par`). Espace Hive : origine dans la fiche élève et section « Sources des inscriptions ». Phrase ajoutée aux CGU. Migration `origine_inscriptions` ; règles Supabase : 62 OK ; test_origine : 9 OK. Reste : ajouter l'origine aux alertes mail (fonction `notifier`).
 
+- [x] 15/12/2026 : fiche logement : distance, temps à vélo et en voiture et lien transports calculés vers la zone de recherche choisie (campus, lieu de stage ou autre endroit), plus seulement vers le campus ; la zone est aussi proposée dans « Tester un trajet ». Test : `tests/test_fiche_zone.py`.
+
 ## Attendre Loïc
 - « Ta première étape » (aperçu visiteur) : Loïc dit « c'est la base » ; garder l'étape ou montrer le chemin (formation puis livre) ?
 - LinkedIn : déduire écoles et expériences. Piste : import du PDF du profil LinkedIn, validé par l'élève. Étude seulement.
