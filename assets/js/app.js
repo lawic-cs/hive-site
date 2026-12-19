@@ -1676,7 +1676,7 @@
   function ecolesConnues() { return ecolesClassees().concat(CARR.universites || []); }
   function groupeDeEcole(e) { return e && e !== "autre" ? groupeEcole({ nom: e }) : (CARR.groupeDefaut || "top20"); }
   function libGroupe(g) { var x = CARR.groupes.filter(function (y) { return y[0] === g; })[0]; return x ? x[1] : g; }
-  var ORDRE_ETAPES = { L3: 0, M1: 1, C1: 2, C2: 3, M2: 4, CDI: 5, "1-3": 6, "—": 7 };
+  var ORDRE_ETAPES = { avant: -1, L3: 0, M1: 1, C1: 2, C2: 3, M2: 4, APRES: 4.5, CDI: 5, "1-3": 6, "—": 7 };
   var MOMENT_TXT = { L3: "dès le stage de L3", M1: "dès le M1", C1: "dès la césure P1", C2: "à la césure P2", M2: "au stage de fin d'études", CDI: "au premier emploi", "1-3": "après 1 à 3 ans d'expérience", "—": "hors parcours classique" };
   /* « — » = poste rare depuis ce groupe, pas plus difficile : on prend le niveau du groupe suivant (règle du 01/12).
      S'il n'y en a pas (« — » en Top 20), le poste reste hors parcours classique. */
@@ -3179,15 +3179,19 @@
     C1: { label: "Césure P1", court: "Césure P1" },
     C2: { label: "Césure P2", court: "Césure P2" },
     M2: { label: "Stage de fin d'études", court: "Fin d'études" },
-    CDI: { label: "Premier emploi", court: "Premier emploi" }
+    CDI: { label: "Premier emploi", court: "Premier emploi" },
+    avant: { label: "Avant la L3", court: "Avant la L3" },
+    APRES: { label: "Après le M2", court: "Après le M2" }
   };
   var PERIODES_STAGE = ["L3", "C1", "C2", "M2"];
   var PERIODE_OPTION = { L3: "l3", C1: "p1", C2: "p2", M2: "fe", CDI: "emploi" };
   var ANNEES_PARCOURS = [
+    { id: "AVANT", label: "Avant la L3", periodes: ["avant"] },
     { id: "L3", label: "L3", periodes: ["L3"] },
     { id: "M1", label: "M1", periodes: ["M1"] },
     { id: "CES", label: "Année de césure", periodes: ["C1", "C2"] },
     { id: "M2", label: "M2", periodes: ["M2"] },
+    { id: "APRES", label: "Après le M2", periodes: ["APRES"] },
     { id: "EMPLOI", label: "Premier emploi", periodes: ["CDI"] }
   ];
   var ANNEE_ACTUELLE = [["L3", "En L3"], ["M1", "En M1"], ["C1", "En césure, 1re période"], ["C2", "En césure, 2e période"], ["M2", "En M2"], ["diplome", "Diplômé·e, je cherche mon premier poste"]];
@@ -3218,7 +3222,7 @@
     function debut(i) { return y0 + (i - anneeIdx(annee)); }
     var s = debut(2), m2 = debut(3);
     return {
-      annees: { L3: debut(0) + " – " + (debut(0) + 1), M1: debut(1) + " – " + (debut(1) + 1), CES: s + " – " + (s + 1), M2: m2 + " – " + (m2 + 1), EMPLOI: "Sept. " + (m2 + 1) },
+      annees: { AVANT: "avant " + debut(0), APRES: "après " + (m2 + 1), L3: debut(0) + " – " + (debut(0) + 1), M1: debut(1) + " – " + (debut(1) + 1), CES: s + " – " + (s + 1), M2: m2 + " – " + (m2 + 1), EMPLOI: "Sept. " + (m2 + 1) },
       periodes: { L3: "juin – août " + (debut(0) + 1), M1: "sept. " + debut(1) + " – juin " + (debut(1) + 1), C1: "juil. – déc. " + s, C2: "janv. – juin " + (s + 1), M2: "janv. – juin " + (m2 + 1), CDI: "à partir de septembre " + (m2 + 1) },
       debuts: { L3: new Date(debut(0) + 1, 5, 1), C1: new Date(s, 6, 1), C2: new Date(s + 1, 0, 1), M2: new Date(m2 + 1, 0, 1), CDI: new Date(m2 + 1, 8, 1) }
     };
@@ -3234,46 +3238,121 @@
      le réseau (qui compte d'autant plus que l'objectif est sélectif), les savoir-faire, les certificats et formations. */
   /* Valeur de départ de l'avis selon le moment d'accès. M2 passé de 0,14 à 0,35 le 01/12 (classeur Hive_avis_parametres.xlsx). */
   var BASE_AVIS = { L3: 0.80, M1: 0.74, C1: 0.68, C2: 0.47, M2: 0.35, CDI: 0.12, "1-3": 0.10, "—": 0.06 };
+  /* Métier le plus proche d'une expérience, d'après son intitulé et l'entreprise (19/12) : sert à l'import LinkedIn et à l'avis Hive */
+  var MOTS_POSTES = [
+    [/search fund/, "pe-search"], [/venture capital|\bvc\b/, "vc"], [/private equity|capital[- ]investissement|\blbo\b|\bbuy[- ]out/, "pe-mid"],
+    [/\bm ?& ?a\b|mergers|fusions?[- ]acquisitions?|corporate finance|lead advisory|investment bank|banque d.affaires/, "ma-mid"],
+    [/transaction services|due diligence/, "ts-b4"], [/valuation|evaluation financiere/, "valuation"], [/restructur/, "restructuring"], [/audit interne|internal audit/, "audit-interne"],
+    [/\baudit/, "audit-b4"], [/expert(ise)?[- ]compta|comptab/, "expertise"],
+    [/equity research|analyste actions/, "er"], [/asset manag|gestion d.actifs|portfolio|gerant/, "asset"], [/structur(eur|ing|ation)/, "structuration"],
+    [/trad(er|ing)|sales & trading|salle des marches/, "trading"], [/leveraged|levfin|acquisition finance/, "levfin"], [/corporate banking|charge d.affaires entreprises/, "corpbank"],
+    [/project finance|financement de projets?/, "projfin"], [/\bcredit\b|analyste credit/, "credit"], [/fp ?& ?a|controle de gestion|controleur de gestion|controller/, "fpa"],
+    [/tresor|treasury|cash manag/, "tresorerie"], [/\brisk|risque|middle office|back office|compliance|conformite/, "risk"],
+    [/mckinsey|boston consulting|\bbcg\b|\bbain\b/, "mbb"], [/strateg/, "strat-tier2"], [/transformation/, "transformation"], [/consult/, "management"],
+    [/co-?found|cofondat|fondat|founder|createur d.entreprise|entrepreneur/, "fondateur"], [/chief of staff/, "cos"],
+    [/product marketing/, "pmm"], [/brand|chef de produit|marketing produit/, "brand"], [/growth/, "growth"], [/\bcrm\b/, "crm"], [/social media|community manag/, "social"], [/marketing/, "mkt-digital"],
+    [/business develop|bizdev|developpement commercial/, "bizdev"], [/key account|grands comptes/, "kam"], [/account (executive|manager)|commercial|sales|vente/, "account-manager"],
+    [/product (manager|owner)/, "pm"], [/data|bi analyst|business intelligence/, "da"], [/business analyst/, "ba"],
+    [/achat|procurement|buyer|acheteur/, "acheteur"], [/supply|logisti/, "sca"], [/export|international/, "ibd"],
+    [/recrut|talent|ressources humaines|human resources|\bhr\b|\brh\b/, "ta"], [/luxe|luxury/, "retail-luxe"], [/communication/, "comm"], [/evenement|event/, "event"],
+    [/\brse\b|\besg\b|\bcsr\b|sustainab|durable/, "consult-esg"],
+    [/banque|bank|finance|financ/, "corpbank"]
+  ];
+  /* Familles proches : une expérience dans l'une compte pour l'autre (+5) */
+  var FAMILLES_PROCHES = { ma: ["pe", "finance", "audit"], pe: ["ma", "finance", "audit"], finance: ["ma", "pe", "audit"], audit: ["ma", "pe", "finance", "conseil"],
+    conseil: ["audit", "entrepreneuriat", "data", "rse"], entrepreneuriat: ["conseil", "commerce", "marketing"], marketing: ["commerce", "communication", "luxe"],
+    commerce: ["marketing", "international"], communication: ["marketing", "luxe"], luxe: ["marketing", "communication"], data: ["conseil", "supply"],
+    supply: ["data", "international"], international: ["commerce", "supply"], rh: ["conseil"], rse: ["conseil", "finance"] };
+  function devinerPoste(titre, entreprise) {
+    var t = norm(String(titre || "")), e = norm(String(entreprise || ""));
+    for (var i = 0; i < MOTS_POSTES.length; i++) if (MOTS_POSTES[i][0].test(t)) return POSTES[MOTS_POSTES[i][1]] ? MOTS_POSTES[i][1] : null;
+    for (var k = 0; k < MOTS_POSTES.length - 1; k++) if (MOTS_POSTES[k][0].test(e)) return POSTES[MOTS_POSTES[k][1]] ? MOTS_POSTES[k][1] : null;
+    return null;
+  }
+  /* Meilleur diplôme : un 2e programme dans une école mieux classée change le point de départ */
+  function groupeOuRien(nom) {
+    var n = motsEcole(nom);
+    if (!n) return null;
+    for (var i = 0; i < CARR.groupes.length; i++) {
+      var g = CARR.groupes[i][0];
+      if ((CARR.ecoles[g] || []).some(function (k) { var m = motsEcole(k); return m && n.indexOf(m) !== -1; })) return g;
+    }
+    return null;
+  }
+  function meilleurDiplome(groupe, elements) {
+    var rang = function (g) { for (var i = 0; i < CARR.groupes.length; i++) if (CARR.groupes[i][0] === g) return i; return 99; };
+    var best = { groupe: groupe, ecole: null };
+    (elements || []).filter(function (e) { return e.categorie === "formation" && /dipl[oô]me|programme/i.test(e.sous_type || ""); }).forEach(function (e) {
+      var g = groupeOuRien(e.structure) || groupeOuRien(e.titre);
+      if (g && rang(g) < rang(best.groupe)) best = { groupe: g, ecole: e.structure || e.titre };
+    });
+    return best;
+  }
+  function moisExperience(e) {
+    var m = String(e.detail || "").match(/(\d+)\s*(mos?|mois|months?)\b/i), y = String(e.detail || "").match(/(\d+)\s*(yrs?|ans?|years?)\b/i);
+    return (y ? Number(y[1]) * 12 : 0) + (m ? Number(m[1]) : 0) || null;
+  }
+  /* Avis Hive sur un objectif (barème du 19/12, validé par Loïc) : un point de départ (difficulté du métier depuis le meilleur diplôme),
+     puis uniquement des plus, plafonnés par ligne. Le temps restant ne retire plus de points. */
   function avisObjectif(po, groupe, annee, elements, savoirs) {
     elements = elements || []; savoirs = savoirs || [];
-    var code = po ? momentPour(po, groupe) : "C2";
+    var md = meilleurDiplome(groupe, elements), g = md.groupe;
+    var code = po ? momentPour(po, g) : "C2";
     var A = ORDRE_ETAPES[code] === undefined ? 7 : ORDRE_ETAPES[code];
     var base = BASE_AVIS[code] === undefined ? 0.06 : BASE_AVIS[code], durete = 1 - base;
     var cur = ordreActuel(annee);
     var R = PERIODES_STAGE.filter(function (k) { return ORDRE_ETAPES[k] >= cur; }).length;
-    var marches = Math.max(0, Math.min(A, 5) - 2);
-    var temps = Math.max(-0.15, Math.min(0.10, 0.04 * (R - marches - 1)));
-    var V = po ? voiesDe(po) : [], exp = 0;
+    var temps = R >= 3 ? 0.04 : 0;
+    var V = po ? voiesDe(po) : [], exp = 0, entre = 0, lignes = [];
     elements.filter(function (e) { return e.categorie === "stage"; }).forEach(function (e) {
-      var pe = POSTES[e.poste_id];
-      if (po && e.poste_id === po.id) exp += 0.15;
-      else if (pe && V.indexOf(pe.libelle) !== -1) exp += 0.10;
-      else if (pe && po && pe.famille.id === po.famille.id) exp += 0.08;
-      else exp += 0.03;
+      var pid = e.poste_id || devinerPoste(e.titre, e.structure), pe = POSTES[pid], pts, pourquoi;
+      if (pid === "fondateur" && !(po && po.famille.id === "entrepreneuriat")) { var f = Math.min(0.05 - entre, 0.05); if (f > 0) { entre += f; lignes.push([e.titre + (e.structure ? " · " + e.structure : ""), f, "création d'entreprise"]); } return; }
+      if (po && pid === po.id) { pts = 0.15; pourquoi = "dans le métier visé"; }
+      else if (pe && V.indexOf(pe.libelle) !== -1) { pts = 0.10; pourquoi = "voie d'accès du métier"; }
+      else if (pe && po && pe.famille.id === po.famille.id) { pts = 0.08; pourquoi = "même famille de métiers"; }
+      else if (pe && po && (FAMILLES_PROCHES[po.famille.id] || []).indexOf(pe.famille.id) !== -1) { pts = 0.05; pourquoi = "famille proche (" + pe.famille.nom.split(" :")[0] + ")"; }
+      else { pts = 0.03; pourquoi = "autre expérience"; }
+      var mois = moisExperience(e);
+      if (mois && mois < 3) { pts = pts / 2; pourquoi += ", courte"; }
+      if (e.periode === "APRES" && pts >= 0.08) { pts += 0.02; pourquoi += ", après le M2"; }
+      var reste = Math.max(0, 0.30 - exp), gagne = Math.min(pts, reste);
+      exp += gagne;
+      lignes.push([e.titre + (e.structure ? " · " + e.structure : ""), gagne, pourquoi + (gagne < pts ? " (plafond atteint)" : "")]);
     });
-    exp = Math.min(0.30, exp);
     var personnes = elements.filter(function (e) { return e.categorie === "networking"; }).reduce(function (n, e) { return n + (Number(e.personnes) || 1); }, 0);
     var reseau = Math.min(0.20, 0.012 * personnes * (1 + durete));
     var sav = savoirs.length ? 0.08 * savoirs.reduce(function (n, x) { return n + (x.statut === "maitrise" ? 1 : (x.statut === "en_cours" ? 0.5 : 0)); }, 0) / savoirs.length : 0;
-    var nbCert = elements.filter(function (e) { return e.categorie === "certificat"; }).length;
-    var nbForm = elements.filter(function (e) { return e.categorie === "formation"; }).length;
-    var autres = Math.min(0.04, 0.02 * nbCert) + Math.min(0.03, 0.015 * nbForm);
-    var total = Math.max(0.05, Math.min(0.95, base + temps + exp + reseau + sav + autres));
+    var form = 0, formMet = 0, livres = 0, cert = 0;
+    elements.forEach(function (e) {
+      var nom = e.titre + (e.structure ? " · " + e.structure : "");
+      if (e.categorie === "formation") {
+        if (/dipl[oô]me|programme|cours/i.test(e.sous_type || "")) { var a1 = Math.min(0.03, 0.06 - form); if (a1 > 0) { form += a1; lignes.push([nom, a1, "formation diplômante"]); } }
+        else if (/livre/i.test(e.sous_type || "")) { var a2 = Math.min(0.01, 0.03 - livres); if (a2 > 0) { livres += a2; lignes.push([nom, a2, "livre"]); } }
+        else { var a3 = Math.min(0.03, 0.06 - formMet); if (a3 > 0) { formMet += a3; lignes.push([nom, a3, "formation"]); } }
+      }
+      if (e.categorie === "certificat") {
+        var utile = /anglais|fran[cç]ais|finance/i.test(e.sous_type || ""), a4 = Math.min(utile ? 0.03 : 0.015, 0.08 - cert);
+        if (a4 > 0) { cert += a4; lignes.push([nom, a4, utile ? "certification utile" : "certification"]); }
+      }
+    });
+    var autres = form + formMet + livres + cert;
+    var total = Math.max(0.05, Math.min(0.95, base + temps + exp + entre + reseau + sav + autres));
     var score = Math.round(total * 100);
     var niv = score >= 70 ? ["Réaliste", "Objectif réaliste : vas-y, en gardant le rythme."]
       : score >= 45 ? ["Atteignable avec du travail", "Objectif atteignable en te donnant les moyens. Sécurise aussi une voie d'accès."]
       : score >= 25 ? ["Ambitieux", "Objectif ambitieux : tente-le, avec un réseau bien ciblé et un plan B solide."]
       : ["Très difficile, pas impossible", "Très difficile, jamais impossible : commence dès maintenant un réseau ciblé et monte marche par marche."];
-    function pts(x) { var n = Math.round(x * 100); return (n > 0 ? "+" : n < 0 ? "−" : "") + Math.abs(n); }
+    function pts(x) { var n = Math.round(x * 100); return n > 0 ? "+" + n : (x > 0 ? "+" + (Math.round(x * 1000) / 10).toString().replace(".", ",") : "+0"); }
     return {
-      score: score, niveau: niv[0], avis: niv[1], base: base, code: code, perso: exp + reseau + sav + autres,
+      score: score, niveau: niv[0], avis: niv[1], base: base, code: code, perso: exp + entre + reseau + sav + autres, groupe: g,
+      lignes: lignes.map(function (l) { return [l[0], pts(l[1]), l[2]]; }),
       facteurs: [
-        ["Difficulté depuis une école du " + libGroupe(groupe) + " (" + (code === "—" ? "accès très atypique" : "accès " + MOMENT_TXT[code]) + ")", String(Math.round(base * 100))],
-        ["Temps devant toi : " + R + (R > 1 ? " périodes de stage" : " période de stage") + (R >= 3 ? ", commencer tôt laisse le temps de tout maîtriser" : ""), pts(temps)],
-        ["Expériences déjà faites", pts(exp)],
+        ["Point de départ : difficulté depuis une école du " + libGroupe(g) + (md.ecole ? " (meilleur diplôme : " + md.ecole + ")" : "") + ", " + (code === "—" ? "accès très atypique" : "accès " + MOMENT_TXT[code]), String(Math.round(base * 100))],
+        ["Commencer tôt : " + R + (R > 1 ? " périodes de stage devant toi" : (R === 1 ? " période de stage devant toi" : " période de stage devant toi, tes expériences prennent le relais")), pts(temps)],
+        ["Expériences", pts(exp + entre)],
         ["Réseau : " + personnes + (personnes > 1 ? " personnes rencontrées" : " personne rencontrée") + (durete > 0.5 ? " (compte double sur un objectif sélectif)" : ""), pts(reseau)],
         ["Savoir-faire pour les entretiens", pts(sav)],
-        ["Certificats et formations", pts(autres)]
+        ["Formations et certifications", pts(autres)]
       ]
     };
   }
@@ -3286,7 +3365,9 @@
       (compact ? '<p class="jauge-avis__note">Un avis calculé, pas une vérité : il monte avec ton travail.</p>'
         : '<details class="jauge-avis__details"><summary>Pourquoi cet avis ?</summary><ul>' + av.facteurs.map(function (f) {
           return "<li><span>" + esc(f[0]) + "</span><b>" + esc(f[1]) + "</b></li>";
-        }).join("") + '</ul><p class="jauge-avis__note">Un avis calculé, pas une vérité. Il monte avec tes expériences, ton réseau et tes savoir-faire.</p></details>') +
+        }).join("") + "</ul>" + (av.lignes && av.lignes.length ? '<h4 class="jauge-avis__soustitre">Ce que chaque élément t\'apporte</h4><ul class="jauge-avis__lignes">' + av.lignes.map(function (l) {
+          return "<li><span>" + esc(l[0]) + ' <span class="muted">· ' + esc(l[2]) + "</span></span><b>" + esc(l[1]) + "</b></li>";
+        }).join("") + "</ul>" : "") + '<p class="help">Tout ce que tu ajoutes ne peut que faire monter ton avis. Un stage dans ton métier rapporte le plus (+15), puis une voie d\'accès (+10), la même famille (+8), le réseau et les certifications.</p><p class="jauge-avis__note">Un avis calculé, pas une vérité. Il monte avec tes expériences, ton réseau et tes savoir-faire.</p></details>') +
       "</div>";
   }
 
@@ -3300,9 +3381,14 @@
       '<span class="jauge-avis__niveau"><span class="eyebrow">Avis Hive</span><strong>' + esc(av.niveau) + '</strong><span class="muted">' + av.score + "/100</span></span></div>" +
       '<p class="jauge-avis__texte">' + esc(av.avis) + "</p></div>";
   }
+  function lignesAvis(av) {
+    return (av.lignes && av.lignes.length ? '<h4 class="jauge-avis__soustitre">Ce que chaque élément t\'apporte</h4><ul class="jauge-avis__lignes">' + av.lignes.map(function (l) {
+      return "<li><span>" + esc(l[0]) + ' <span class="muted">· ' + esc(l[2]) + "</span></span><b>" + esc(l[1]) + "</b></li>";
+    }).join("") + "</ul>" : "") + '<p class="help">Tout ce que tu ajoutes ne peut que faire monter ton avis : un stage dans ton métier rapporte le plus (+15), puis une voie d\'accès (+10), la même famille (+8), le réseau, les formations et les certifications.</p>';
+  }
   function pourquoiHtml(av, detail) {
     return '<div class="jauge-avis__details pourquoi">' + (detail ? '<p class="help" id="detail">' + esc(detail) + "</p>" : "") +
-      "<ul>" + av.facteurs.map(function (f) { return "<li><span>" + esc(f[0]) + "</span><b>" + esc(f[1]) + "</b></li>"; }).join("") + "</ul>" +
+      "<ul>" + av.facteurs.map(function (f) { return "<li><span>" + esc(f[0]) + "</span><b>" + esc(f[1]) + "</b></li>"; }).join("") + "</ul>" + lignesAvis(av) +
       (av.base < 0.5 ? '<p class="jauge-avis__reseau">' + ico("users") + "<span>Plus l'objectif est sélectif, plus un réseau bien ciblé compte : un contact rencontré tôt vaut mieux qu'une candidature spontanée en fin d'études.</span></p>" : "") +
       '<p class="jauge-avis__note">Un avis calculé, pas une vérité. Il monte avec tes expériences, ton réseau et tes savoir-faire.</p></div>';
   }
@@ -3572,9 +3658,12 @@
       var po = POSTES[e.poste_id];
       return [e.sous_type, e.structure, e.personnes ? e.personnes + (e.personnes > 1 ? " personnes" : " personne") : "", po ? "≈ " + po.libelle : ""].filter(Boolean).join(" · ");
     }
-    var NOEUDS = ["L3", "M1", "C1", "C2", "M2", "CDI"];
-    var ANNEE_DE = { L3: "L3", M1: "M1", C1: "CES", C2: "CES", M2: "M2", CDI: "EMPLOI" };
-    var NOM_NOEUD = { L3: "L3", M1: "M1", C1: "Césure P1", C2: "Césure P2", M2: "M2", CDI: "Premier emploi" };
+    /* Frise (19/12) : « Avant la L3 » et « Après le M2 » accueillent les parcours atypiques (prépa, licence, 2e master, emploi intermédiaire) ;
+       « Premier emploi » reste l'objectif : on n'y met que le poste visé une fois décroché. */
+    var NOEUDS = ["avant", "L3", "M1", "C1", "C2", "M2", "APRES", "CDI"];
+    var INTERCALAIRES = ["avant", "APRES"];
+    var ANNEE_DE = { avant: "AVANT", L3: "L3", M1: "M1", C1: "CES", C2: "CES", M2: "M2", APRES: "APRES", CDI: "EMPLOI" };
+    var NOM_NOEUD = { avant: "Avant la L3", L3: "L3", M1: "M1", C1: "Césure P1", C2: "Césure P2", M2: "M2", APRES: "Après le M2", CDI: "Premier emploi" };
     var STATUT_TXT = { faite: "Faite", "en-cours": "En cours", "a-venir": "À venir", objectif: "Objectif" };
     function statutNoeud(p) {
       if (p === "CDI") return st.annee === "diplome" ? "en-cours" : "objectif";
@@ -3584,6 +3673,11 @@
     function aPlanifier(p) { return p === "CDI" || (PERIODES_STAGE.indexOf(p) !== -1 && ORDRE_ETAPES[p] >= st.cur && !stagesDe(p).length); }
     function resumeNoeud(p) {
       var sg = PERIODES_STAGE.indexOf(p) !== -1 ? stagesDe(p) : [];
+      if (INTERCALAIRES.indexOf(p) !== -1) {
+        var ix = st.elements.filter(function (e) { return e.periode === p && e.categorie !== "savoir"; });
+        var nx = ix.filter(function (e) { return e.categorie === "stage"; }).length, fx = ix.filter(function (e) { return e.categorie === "formation"; }).length, ox = ix.length - nx - fx;
+        return [nx ? nx + (nx > 1 ? " expériences" : " expérience") : "", fx ? fx + (fx > 1 ? " formations" : " formation") : "", ox ? ox + " autre" + (ox > 1 ? "s" : "") : ""].filter(Boolean).join(" · ") || "Rien d'enregistré";
+      }
       if (sg.length) return (ORDRE_ETAPES[p] >= st.cur ? "Signé : " : "") + sg[0].titre + (sg[0].structure ? " · " + sg[0].structure : "");
       var els = st.elements.filter(function (e) { return e.periode === p && e.categorie !== "savoir"; });
       var n = ["formation", "networking", "certificat"].map(function (k) {
@@ -3596,6 +3690,7 @@
     }
     function renderAnnees() {
       var k0 = Math.max(0, NOEUDS.indexOf(st.sel));
+      $("#annees").style.gridTemplateColumns = NOEUDS.map(function (p) { return INTERCALAIRES.indexOf(p) !== -1 ? "minmax(0, 0.75fr)" : "minmax(0, 1fr)"; }).join(" ");
       $("#annees").innerHTML = NOEUDS.map(function (p, k) {
         var s = statutNoeud(p);
         var tete = '<span class="frise__point" aria-hidden="true">' + (s === "faite" ? ico("check") : (s === "objectif" ? ico("target") : "")) + "</span>" +
@@ -3608,7 +3703,7 @@
             (estRealiste(p) ? '<span class="tag tag--realiste">' + ico("target") + "Objectif réaliste</span>" : "") +
             (st.retours[PERIODES[p].label] ? '<span class="tag tag--retour">Message envoyé</span>' : "") + "</button>";
         }
-        return '<button type="button" class="year frise__noeud year--' + s + ' year--ouvrable" data-annee="' + ANNEE_DE[p] + '"' + ordre +
+        return '<button type="button" class="year frise__noeud year--' + s + ' year--ouvrable' + (INTERCALAIRES.indexOf(p) !== -1 ? " year--intercalaire" : "") + '" data-annee="' + ANNEE_DE[p] + '"' + ordre +
           ' aria-label="' + esc(NOM_NOEUD[p] + " : voir et compléter ce que tu as fait") + '">' + tete +
           '<span class="brick frise__choix">' + esc(resumeNoeud(p)) + '</span><span class="year__ouvrir">' + ico("plus") + "Compléter</span></button>";
       }).join("");
@@ -3793,6 +3888,19 @@
     function resumeAnnee(aid) {
       var a = ANNEES_PARCOURS.filter(function (x) { return x.id === aid; })[0], s = statutAnnee(a);
       var els = st.elements.filter(function (e) { return a.periodes.indexOf(e.periode) !== -1 && e.categorie !== "savoir"; });
+      if (aid === "EMPLOI") {
+        var obt = els.filter(function (e) { return e.categorie === "stage"; });
+        ouvrirDlg('<div class="dialog__inner">' + teteDlg("Premier emploi", "Ton objectif") +
+          '<p class="sub">Le premier emploi, c\'est le poste que tu vises. Ajoute-le ici seulement quand tu l\'as décroché. Les emplois, formations ou 2e master entre ton M2 et ce poste vont dans « Après le M2 ».</p>' +
+          (obt.length ? '<ul class="histo__liste">' + obt.map(function (e) {
+            return '<li><div><strong>' + esc(e.titre) + "</strong>" + (resumeLigne(e) ? '<span class="muted">' + esc(resumeLigne(e)) + "</span>" : "") + "</div>" +
+              '<div class="histo__actions"><button type="button" class="link-btn link-btn--dark" data-modifier="' + esc(e.id) + '">Modifier</button>' +
+              '<button type="button" class="link-btn link-btn--danger" data-retirer="' + esc(e.id) + '" data-annee="EMPLOI">Retirer</button></div></li>';
+          }).join("") + "</ul>" : "") +
+          '<div class="pack__actions"><button type="button" class="btn" data-ajout="stage" data-annee="EMPLOI">' + ico("target") + "J'ai décroché ce poste</button>" +
+          '<button type="button" class="btn btn--ghost" data-annee-ouvrir="APRES">Ajouter dans « Après le M2 »</button></div></div>');
+        return;
+      }
       ouvrirDlg('<div class="dialog__inner">' + teteDlg(a.label + " · " + st.cal.annees[aid], s === "faite" ? "Ce que tu as fait" : "Ce que tu fais cette année") +
         '<p class="sub">Un oubli ? Ajoute-le : chaque expérience, formation ou rencontre compte dans ton parcours et dans l\'avis Hive.' + (session ? "" : " En visite, c'est gardé sur cet appareil seulement.") + "</p>" +
         Object.keys(CATEGORIES).map(function (cat) {
@@ -3848,6 +3956,8 @@
 
     dlg.addEventListener("click", async function (e) {
       if (e.target === dlg || e.target.closest("[data-fermer]")) { fermerDlg(); return; }
+      var ao = e.target.closest("[data-annee-ouvrir]");
+      if (ao) { resumeAnnee(ao.getAttribute("data-annee-ouvrir")); return; }
       var rv = e.target.closest("[data-revenir]");
       if (rv) { resumeAnnee(rv.getAttribute("data-revenir")); return; }
       var aj = e.target.closest("[data-ajout]");
@@ -4079,11 +4189,11 @@
     function placer(t, e) {
       var n = moisDe(t);
       if (n == null || e == null) return "M2";
-      if (n > e + 8) return "CDI";
+      if (n > e + 8) return "APRES";
       if (n >= e - 9) return "M2";
       if (n >= e - 29) return n < e - 21 ? "C1" : "C2";
       if (n >= e - 33) return "M1";
-      return "L3";
+      return n >= e - 45 ? "L3" : "avant";
     }
     function sigle(t) { return String(t || "").split(/[\s-]+/).map(function (w) { return /^[A-Z0-9]{2,}$/.test(w) ? w : (w[0] || ""); }).join("").toUpperCase(); }
     function memeStructure(a, b) {
@@ -4097,7 +4207,7 @@
       if (!d) return [];
       var e = finProgramme(d), fe = formationEcole(d);
       var exp = (d.experiences || []).filter(function (x) { return x.poste && x.debut; }).map(function (x) {
-        return { categorie: "stage", periode: placer(x.debut, e), sous_type: typeContrat(x.type, x.poste), titre: x.poste.slice(0, 200), structure: x.entreprise,
+        return { categorie: "stage", periode: placer(x.debut, e), sous_type: typeContrat(x.type, x.poste), titre: x.poste.slice(0, 200), structure: x.entreprise, poste_id: devinerPoste(x.poste, x.entreprise),
           detail: ["Depuis LinkedIn", x.duree, x.lieu].filter(Boolean).join(" · ") };
       });
       var form = (d.formations || []).filter(function (x) { return (x.ecole || x.diplome) && x !== fe && (x.fin || x.debut); }).map(function (x) {
@@ -4126,8 +4236,8 @@
         "<p>Coche ce que tu veux ajouter. Hive propose une période d'après tes dates : corrige-la si besoin, puis ajoute. Ton avis en tient compte aussitôt.</p>" +
         '<ul class="linkedin-liste">' + props.map(function (x, i) {
           return '<li><label class="check-line"><input type="checkbox" data-li="' + i + '" checked><span><strong>' + esc(x.titre) + "</strong>" + (x.structure ? " · " + esc(x.structure) : "") +
-            ' <span class="muted">· ' + esc(x.sous_type) + '</span></span></label><select data-li-per="' + i + '" aria-label="Période">' +
-            [["L3", "L3 ou avant"], ["M1", "M1"], ["C1", "Césure P1"], ["C2", "Césure P2"], ["M2", "M2 et fin d'études"], ["CDI", "Premier emploi et après"]].map(function (o) {
+            ' <span class="muted">· ' + esc(x.sous_type) + (x.poste_id && POSTES[x.poste_id] ? " · ≈ " + esc(POSTES[x.poste_id].libelle) : "") + '</span></span></label><select data-li-per="' + i + '" aria-label="Période">' +
+            [["avant", "Avant la L3"], ["L3", "L3"], ["M1", "M1"], ["C1", "Césure P1"], ["C2", "Césure P2"], ["M2", "M2 et fin d'études"], ["APRES", "Après le M2"], ["CDI", "Premier emploi (poste visé décroché)"]].map(function (o) {
               return '<option value="' + o[0] + '"' + (o[0] === x.periode ? " selected" : "") + ">" + o[1] + "</option>"; }).join("") + "</select></li>";
         }).join("") + "</ul>" +
         '<div class="pack__actions"><button type="button" class="btn btn--sm" data-li-ajouter>Ajouter à mon parcours</button><button type="button" class="btn btn--ghost btn--sm" data-li-non>Pas maintenant</button></div>';

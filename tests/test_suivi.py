@@ -95,9 +95,15 @@ async def linkedin(b):
         n0 = len(db.elements)
         await page.evaluate("document.querySelector('[data-li-ajouter]').click()"); await page.wait_for_timeout(1500)
         per = {(e.get("structure") or e.get("titre")): e.get("periode") for e in db.elements[n0:]}
-        attendu = {"Renovio": "M2", "CACEIS": "C2", "Ceepia": "CDI", "ESSEC Business School": "CDI", "ETS": "C2"}
+        attendu = {"Renovio": "M2", "CACEIS": "C2", "Ceepia": "APRES", "ESSEC Business School": "APRES", "ETS": "C2"}
         verif("Parcours : périodes d'après la fin du programme (KEDGE 2024)", per == attendu, per)
         verif("Parcours : proposition marquée vue", bool(db.profil.get("linkedin_vu_le")))
+        pe = [e for e in db.elements[n0:] if e.get("structure") == "Renovio"]
+        verif("Parcours : stage Private Equity relié au métier (pe-mid)", pe and pe[0].get("poste_id") == "pe-mid", pe and pe[0].get("poste_id"))
+        frise = await page.inner_text("#annees")
+        verif("Parcours : frise avec « Avant la L3 » et « Après le M2 »", "Avant la L3" in frise and "Après le M2" in frise, frise[:200])
+        det = await page.evaluate("(() => { const d = document.querySelector('#pourquoi'); return d ? d.textContent : ''; })()")
+        verif("Avis : détail par élément et meilleur diplôme (ESSEC)", "Ce que chaque élément" in det and "Renovio" in det and "ESSEC" in det and "famille proche" in det, (await page.evaluate("(() => { const d = document.querySelector('#pourquoi'); return d ? d.textContent : 'ABSENT'; })()"))[:700])
     except Exception as e:
         verif("Parcours : proposition LinkedIn", False, str(e)[:150])
     verif("Parcours LinkedIn : aucune erreur", not errs, errs); await ctx.close()
