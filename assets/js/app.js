@@ -111,6 +111,14 @@
     try {
       var q = new URLSearchParams(window.location.search), o = {}, ref = "";
       UTM.forEach(function (k) { var v = (q.get(k) || "").trim().slice(0, 120); if (v) o[k] = v; });
+      /* Parrainage (19/12) : hive-student.fr/?parrain=CODE */
+      var pc = (q.get("parrain") || "").trim().toLowerCase();
+      if (/^[a-z0-9]{6,12}$/.test(pc)) {
+        var dp = store.get("parrain", null);
+        if (!dp || !dp.le || Date.now() - Date.parse(dp.le) > 30 * 864e5) store.set("parrain", { code: pc, le: new Date().toISOString() });
+        if (!o.utm_source) { o.utm_source = "parrainage"; o.utm_medium = "lien"; o.utm_campaign = pc; }
+        track("parrainage_visite");
+      }
       try {
         var r = document.referrer ? new URL(document.referrer) : null;
         if (r && /^https?:$/.test(r.protocol) && r.hostname && r.hostname !== window.location.hostname) ref = r.hostname.replace(/^www\./, "").slice(0, 120);
@@ -1164,6 +1172,18 @@
     else { cls = "maintenant"; t = "<strong>C'est le moment</strong><span>Les offres pour ta date sont là. Réponds vite, ton dossier doit être complet.</span>"; }
     return '<span class="bubble">' + svg("cal", 18) + '</span><div class="quand__texte quand--' + cls + '">' + t + "</div>";
   }
+  /* Statut de recherche (19/12, mini-CRM de l'Espace Hive) : calculé depuis la date d'entrée, sauf Logé / Perdu posés par l'équipe */
+  var STATUTS_SUIVI = [["attente", "En attente"], ["reprise", "Reprise de contact"], ["rouge", "Période rouge"], ["depassee", "Date dépassée"], ["sans_date", "Sans date d'entrée"], ["loge", "Logé"], ["perdu", "Perdu"]];
+  function statutSuivi(p, s) {
+    s = s || SEUILS;
+    if (p.suivi_statut === "logé") return "loge";
+    if (p.suivi_statut === "perdu") return "perdu";
+    if (!veutLogement(p) || p.statut_compte === "archivé" || (p.statut_recherche && p.statut_recherche !== "je recherche")) return null;
+    var d = dateRecherche(p);
+    if (!d) return "sans_date";
+    var j = joursAvant(d);
+    return j < 0 ? "depassee" : (j <= s.rouge ? "rouge" : (j <= s.tot ? "reprise" : "attente"));
+  }
   function poserQuand(p, surCompte) {
     lireSeuils().then(function (s) { $$("[data-quand]").forEach(function (el) { el.innerHTML = quandChercher(p, s, surCompte); el.hidden = false; }); });
   }
@@ -1844,7 +1864,9 @@
       champ("Nom *", '<input name="nom" required maxlength="80" autocomplete="family-name"' + val(p.nom) + ">") +
       champ("Téléphone", '<input name="telephone" type="tel" maxlength="30" autocomplete="tel"' + val(p.telephone) + ">") +
       "</div>" + '<div class="form-grid form-grid--3">' + champsProgramme(p) + "</div>" + champCampus(p) +
-      (avecMotif ? '<div class="form-grid">' + champ("Comment as-tu connu Hive ?", sel("connu_par", CONNU_PAR, p.connu_par || "", "Choisis une réponse")) + "</div>" : "");
+      (avecMotif ? '<div class="form-grid">' + champ("Comment as-tu connu Hive ?", sel("connu_par", CONNU_PAR, p.connu_par || "", "Choisis une réponse")) +
+        champ("Qui t'a recommandé Hive ? <span class=\"muted\">(son email, facultatif)</span>", '<input name="parrain_email" type="email" maxlength="200" autocomplete="off" placeholder="prenom.nom@exemple.fr"' + val(p.parrain_email) + ">") + "</div>" +
+        ((store.get("parrain", null) || {}).code ? '<p class="help">Tu viens du lien d\'un ami : il est déjà enregistré, rien à remplir.</p>' : "") : "");
   }
   /* Réponse déclarée à l'inscription (07/12), en plus de l'origine mesurée (UTM) */
   var CONNU_PAR = ["Instagram", "Facebook", "LinkedIn", "TikTok", "Un·e ami·e ou camarade", "BDE ou association", "Junior-Entreprise", "Mon école", "Une agence immobilière", "Recherche Google", "Autre"];
@@ -1859,6 +1881,9 @@
     var mo = f.querySelector('[name="motif"]:checked');
     if (mo) d.motif = mo.value;
     if (f.connu_par) d.connu_par = f.connu_par.value || null;
+    if (f.parrain_email) d.parrain_email = f.parrain_email.value.trim().toLowerCase() || null;
+    var lp = store.get("parrain", null);
+    if (f.parrain_email && lp && lp.code) d.parrain_ref = lp.code;
     return d;
   }
   function formCriteres(p) {
@@ -2309,6 +2334,17 @@
         }).join("") + "</div></section>";
       if (dossierIncomplet(p)) html += '<section class="glass card alerte-dossier"><div><strong>Ton dossier n\'est pas complet</strong><span class="muted">Les agences étudient d\'abord les dossiers complets : ajoute ta garantie et ton lien DossierFacile.</span></div>' +
         '<button type="button" class="btn btn--sm" data-completer="dossier">Compléter mon dossier</button></section>';
+      if (p.parrain_code && p.statut_compte === "validé") {
+        var lienP = "https://hive-student.fr/?parrain=" + p.parrain_code;
+        html += '<section class="glass card parrainage"><div class="section-head"><h2>Recommande Hive</h2><span class="muted" data-filleuls></span></div>' +
+          "<p>Partage ton lien à tes amis. Pour chaque ami qui trouve son logement grâce à Hive, tu reçois <strong>50&nbsp;€</strong>, plus <strong>10&nbsp;%</strong> des autres revenus que Hive tire de ses services pour lui.</p>" +
+          '<div class="parrainage__lien"><input readonly value="' + esc(lienP) + '" aria-label="Ton lien de parrainage" data-lien-parrain>' +
+          '<button type="button" class="btn btn--sm" data-copier-lien>Copier</button>' + (navigator.share ? '<button type="button" class="btn btn--ghost btn--sm" data-partager-lien>Partager</button>' : "") + "</div>" +
+          '<p class="help">Ton ami peut aussi indiquer ton email à son inscription. Conditions dans les <a href="cgu.html#parrainage">conditions d\'utilisation</a>.</p></section>';
+        setTimeout(function () { var c0 = sb(); if (c0) c0.rpc("mes_filleuls").then(function (r) { var n = r && r.data && r.data[0]; var el = $("[data-filleuls]"); if (n && el) el.textContent = n.inscrits + " inscrit(s) · " + n.loges + " logé(s)"; }); }, 0);
+      }
+      html += '<section class="glass card"><label class="check-line"><input type="checkbox" data-mails-ok' + (p.mails_ok === false ? "" : " checked") + "><span>Recevoir les conseils de Hive par mail (quand chercher ton logement, rappels)</span></label>" +
+        '<p class="help">Les mails liés à tes candidatures restent envoyés.</p></section>';
       if (p.motif === "parcours") html += '<section class="glass card incitation"><div><strong>Tu cherches aussi un logement ?</strong><span class="muted">1 minute pour indiquer tes critères et accéder aux annonces vérifiées.</span></div>' +
         '<button type="button" class="btn btn--ghost btn--sm" data-completer="criteres" data-motif="les deux">Ajouter mes critères</button></section>';
       if (p.motif === "logement") html += '<section class="glass card incitation"><div><strong>Prépare aussi ton parcours</strong><span class="muted">2 minutes pour recevoir des stages et des formations adaptés à ton métier visé.</span></div>' +
@@ -2414,7 +2450,24 @@
       if (AJOUT === "logement" && p.motif === "parcours") { AJOUT = null; editer("criteres", "les deux"); }
     }
 
+    root.addEventListener("change", async function (e) {
+      var mo = e.target.closest("[data-mails-ok]");
+      if (!mo) return;
+      var cx = await moi();
+      var u = cx.profil ? await c.from("profils").update({ mails_ok: mo.checked }).eq("id", cx.profil.id) : { error: { message: "pas connecté" } };
+      if (u.error) { mo.checked = !mo.checked; toast("Ça n'a pas marché : " + u.error.message); return; }
+      toast(mo.checked ? "C'est noté : Hive t'enverra ses conseils." : "C'est noté : plus de conseils par mail.");
+    });
     root.addEventListener("click", async function (e) {
+      if (e.target.closest("[data-copier-lien]")) {
+        var li = $("[data-lien-parrain]");
+        try { await navigator.clipboard.writeText(li.value); } catch (er) { li.select(); document.execCommand("copy"); }
+        toast("Lien copié."); track("parrainage_copie"); return;
+      }
+      if (e.target.closest("[data-partager-lien]")) {
+        try { await navigator.share({ title: "Hive", text: "Je cherche mon logement étudiant et prépare mon parcours avec Hive, c'est gratuit :", url: $("[data-lien-parrain]").value }); track("parrainage_partage"); } catch (er) { /* annulé */ }
+        return;
+      }
       if (e.target.closest("[data-deconnexion]")) {
         await c.auth.signOut();
         CTX = null;
@@ -2466,7 +2519,9 @@
     var triCourant = [];
 
     var campusAdmin = [];
+    var filtreSuivi = "", triEleves = "inscription";
     async function charger() {
+      await lireSeuils();
       var res = await Promise.all([
         c.from("profils").select("*").order("created_at", { ascending: false }),
         c.from("candidatures").select("*, profils(prenom, nom, email, telephone, dossier_lien), logements(titre, agence)").order("created_at", { ascending: false }),
@@ -2487,10 +2542,14 @@
       var signauxNouv = signaux.filter(function (x) { return x.statut === "nouveau"; });
       var campusDe = {};
       campus.forEach(function (x) { campusDe[x.id] = x; });
-      var attente = profils.filter(function (p) { return p.statut_compte === "en attente" && p.etape === "en attente"; });
+      var attente = profils.filter(function (p) { return p.statut_compte === "en attente" && p.etape === "en attente" && !p.est_test; });
       var valides = profils.filter(function (p) { return p.statut_compte === "validé"; });
       var archives = profils.filter(function (p) { return p.statut_compte === "archivé"; });
       var actifs = profils.filter(function (p) { return p.statut_compte !== "archivé"; });
+      /* Comptes de test (19/12) : listés mais exclus des compteurs et des sources (le compte admin en est un) */
+      var reels = actifs.filter(function (p) { return !p.est_test; });
+      var profilDe = {};
+      profils.forEach(function (p) { profilDe[p.id] = p; });
       var offresNouv = offres.filter(function (o) { return o.statut === "nouveau"; });
       var campusProp = campus.filter(function (x) { return x.statut === "proposé"; });
       var sansAutour = campus.filter(function (x) { return x.statut === "validé" && x.lat != null && !(x.autour && x.autour.length); });
@@ -2523,6 +2582,8 @@
           ["Rappel hebdo", p.rappel_hebdo ? "Activé" : ""], ["LinkedIn", p.linkedin_url ? lien(p.linkedin_url, "Profil LinkedIn") : "", true], ["Objectif", p.objectif],
           ["Ce qui l'amène", ({ logement: "Logement", parcours: "Parcours", "les deux": "Logement et parcours" })[p.motif] || ""],
           ["Arrivé·e par", origineTexte(p)], ["Connu par (déclaré)", p.connu_par],
+          ["Recommandé par", p.parrain_id && profilDe[p.parrain_id] ? nom(profilDe[p.parrain_id]) + " (" + profilDe[p.parrain_id].email + ")" : (p.parrain_email ? p.parrain_email + " (pas de compte à cette adresse)" : "")],
+          ["Mails de conseils", p.mails_ok === false ? "Refusés" : ""],
           ["Inscrit le", dateFr(p.created_at)], ["Validé le", dateFr(p.valide_le)], ["Statut", p.statut_compte + " · étape " + p.etape]
         ]);
       }
@@ -2594,6 +2655,30 @@
         return '<optgroup label="' + esc(f.nom) + '">' + f.postes.map(function (x) { return '<option value="' + esc(x[0]) + '">' + esc(x[1]) + "</option>"; }).join("") + "</optgroup>";
       }).join("");
 
+      /* Suivi de recherche, posé par l'équipe dans la fiche */
+      function suiviForm(p) {
+        return '<form class="suivi-form" data-suivi="' + p.id + '"><div class="form-grid">' +
+          champ("Suivi", '<select name="suivi_statut"><option value="">Automatique (selon la date d\'entrée)</option><option value="logé"' + (p.suivi_statut === "logé" ? " selected" : "") + '>Logé</option><option value="perdu"' + (p.suivi_statut === "perdu" ? " selected" : "") + ">Perdu</option></select>") +
+          champ("Prochaine relance", '<input type="date" name="relance_le"' + (p.relance_le ? ' value="' + esc(p.relance_le) + '"' : "") + ">") + "</div>" +
+          champ("Raison (logé où, ou pourquoi perdu)", '<input name="suivi_raison" maxlength="300"' + (p.suivi_raison ? ' value="' + esc(p.suivi_raison) + '"' : "") + ' placeholder="Ex. logé par une agence trouvée seul, a abandonné son stage">') +
+          '<label class="check-line"><input type="checkbox" name="suivi_par_hive"' + (p.suivi_par_hive ? " checked" : "") + "><span>Logé grâce à Hive (compte pour le parrainage)</span></label>" +
+          '<label class="check-line"><input type="checkbox" name="est_test"' + (p.est_test ? " checked" : "") + "><span>Compte de test (exclu des compteurs)</span></label>" +
+          '<button type="submit" class="btn btn--sm">Enregistrer le suivi</button></form>';
+      }
+      /* Parrainage (19/12) : 50 € par filleul logé grâce à Hive, plus 10 % des autres revenus liés au filleul (à calculer à la main) */
+      function parrainageAdmin() {
+        var parrains = {};
+        profils.forEach(function (p) { if (p.parrain_id) (parrains[p.parrain_id] = parrains[p.parrain_id] || []).push(p); });
+        var ids = Object.keys(parrains);
+        return '<section class="glass card" id="parrainage"><div class="section-head"><h2>Parrainage</h2><span class="muted">' + ids.length + "</span></div>" +
+          '<p class="help">50 € pour chaque filleul logé grâce à Hive (case dans sa fiche), et 10 % des autres revenus que Hive tire de ce filleul : ces revenus ne sont pas dans la base, à calculer à la main.</p>' +
+          (ids.length ? ids.map(function (id) {
+            var pa = profilDe[id] || {}, f = parrains[id], loges = f.filter(function (x) { return x.suivi_statut === "logé" && x.suivi_par_hive; });
+            return '<article class="admin-row admin-row--col"><div><strong>' + esc(pa.email ? nom(pa) : "Compte supprimé") + '</strong><span class="muted">' + esc((pa.email || "") + " · code " + (pa.parrain_code || "")) + "</span>" +
+              '<span class="muted">' + f.length + " filleul(s) : " + esc(f.map(function (x) { return nom(x) + (x.suivi_statut === "logé" && x.suivi_par_hive ? " (logé grâce à Hive)" : ""); }).join(", ")) + "</span></div>" +
+              '<span class="tag' + (loges.length ? " tag--fill" : "") + '">' + (loges.length * 50) + " € à verser</span></article>";
+          }).join("") : '<p class="sub">Aucun filleul pour l\'instant.</p>') + "</section>";
+      }
       triCourant = groupesTri;
       root.innerHTML =
         '<div class="stat-chips">' + chip(attente.length, " compte(s) à valider", "a-valider") + chip(candsNouv.length, " candidature(s) nouvelle(s)", "candidatures") +
@@ -2666,16 +2751,32 @@
             }).join("") + "</select></article>";
         }).join("") : '<p class="sub">Aucune candidature pour le moment.</p>') + "</section>" +
 
-        '<section class="glass card" id="eleves"><div class="section-head"><h2>Élèves</h2><span class="muted">' + actifs.length + "</span></div>" +
-        (actifs.length ? actifs.map(function (p) {
-          return '<details class="eleve"><summary><span><strong>' + esc(nom(p)) + '</strong><span class="muted">' + esc([p.statut_compte, (campusDe[p.campus_id] || {}).nom, p.programme].filter(Boolean).join(" · ")) + "</span></span></summary>" +
-            fiche(p) + parcoursAdmin(p) + "</details>";
-        }).join("") : '<p class="sub">Aucun élève inscrit.</p>') + "</section>" +
+        '<section class="glass card" id="eleves"><div class="section-head"><h2>Élèves</h2><span class="muted">' + reels.length + "</span></div>" +
+        '<p class="help">Statut de recherche calculé depuis la date d\'entrée (ou le début du stage) : En attente au-delà de ' + SEUILS.tot + " jours, Reprise de contact jusqu'à " + SEUILS.rouge + " jours, puis Période rouge et Date dépassée. Logé et Perdu se posent à la main dans la fiche.</p>" +
+        '<div class="pills" role="group" aria-label="Filtrer par statut">' + [["", "Tous", reels.length]].concat(STATUTS_SUIVI.map(function (x) {
+          return [x[0], x[1], reels.filter(function (p) { return statutSuivi(p) === x[0]; }).length];
+        })).map(function (x) { return '<button type="button" class="pill-btn" data-filtre-suivi="' + x[0] + '" aria-pressed="' + (filtreSuivi === x[0]) + '">' + esc(x[1]) + " · " + x[2] + "</button>"; }).join("") + "</div>" +
+        '<label class="sort">Trier par <select data-tri-eleves><option value="inscription"' + (triEleves === "inscription" ? " selected" : "") + '>Inscription la plus récente</option><option value="entree"' + (triEleves === "entree" ? " selected" : "") + ">Date d'entrée la plus proche</option><option value=\"relance\"" + (triEleves === "relance" ? " selected" : "") + ">Prochaine relance</option></select></label>" +
+        (function () {
+          var l = actifs.filter(function (p) { return !filtreSuivi || statutSuivi(p) === filtreSuivi; }).slice();
+          if (triEleves === "entree") l.sort(function (a, b) { return (dateRecherche(a) || "9999").localeCompare(dateRecherche(b) || "9999"); });
+          if (triEleves === "relance") l.sort(function (a, b) { return (a.relance_le || "9999").localeCompare(b.relance_le || "9999"); });
+          if (!l.length) return '<p class="sub">Aucun élève' + (filtreSuivi ? " avec ce statut" : " inscrit") + ".</p>";
+          return l.map(function (p) {
+            var st = statutSuivi(p), lib = st ? STATUTS_SUIVI.filter(function (x) { return x[0] === st; })[0][1] : "", d = dateRecherche(p);
+            var auj = aujourdhui(), relance = p.relance_le ? '<span class="tag' + (p.relance_le <= auj ? " tag--alerte" : "") + '">Relance ' + esc(dateFr(p.relance_le)) + "</span>" : "";
+            return '<details class="eleve"><summary><span><strong>' + esc(nom(p)) + '</strong><span class="muted">' + esc([p.statut_compte, (campusDe[p.campus_id] || {}).nom, p.programme].filter(Boolean).join(" · ")) + "</span>" +
+              '<span class="tags-ligne">' + (lib ? '<span class="tag' + (st === "rouge" || st === "depassee" ? " tag--alerte" : (st === "loge" ? " tag--fill" : "")) + '">' + esc(lib) + "</span>" : "") +
+              (d ? '<span class="tag">Entrée ' + esc(dateFr(d)) + (st && st !== "loge" && st !== "perdu" ? " · J-" + joursAvant(d) : "") + "</span>" : "") + relance + (p.est_test ? '<span class="tag">Compte de test</span>' : "") + "</span></span></summary>" +
+              suiviForm(p) + fiche(p) + parcoursAdmin(p) + "</details>";
+          }).join("");
+        })() + "</section>" +
+        parrainageAdmin() +
 
         (function () {
           /* Sources des inscriptions (07/12) : à reporter dans l'onglet Campagnes du CRM */
           var parSource = {}, parDeclare = {};
-          actifs.forEach(function (p) {
+          reels.forEach(function (p) {
             var k = origineCle(p) || "Inconnue (inscrit·e avant le 07/12)";
             parSource[k] = (parSource[k] || 0) + 1;
             if (p.connu_par) parDeclare[p.connu_par] = (parDeclare[p.connu_par] || 0) + 1;
@@ -2683,7 +2784,7 @@
           function tri(o) { return Object.keys(o).sort(function (a, b) { return o[b] - o[a]; }).map(function (k) { return [k, String(o[k]) + " inscrit·e(s)"]; }); }
           return '<section class="glass card" id="sources"><div class="section-head"><h2>Sources des inscriptions</h2></div>' +
             '<p class="sub">Premier contact de chaque élève : la pub ou le lien tracké (source · support · campagne), sinon le site d\'où il venait. Puis ce qu\'il a répondu à « Comment as-tu connu Hive ? ».</p>' +
-            (actifs.length ? dl(tri(parSource)) + (Object.keys(parDeclare).length ? "<h3>Réponses à « Comment as-tu connu Hive ? »</h3>" + dl(tri(parDeclare)) : "") : '<p class="sub">Aucun élève inscrit.</p>') + "</section>";
+            (reels.length ? dl(tri(parSource)) + (Object.keys(parDeclare).length ? "<h3>Réponses à « Comment as-tu connu Hive ? »</h3>" + dl(tri(parDeclare)) : "") : '<p class="sub">Aucun élève inscrit.</p>') + "</section>";
         })() +
 
         '<section class="glass card" id="metiers"><div class="section-head"><h2>Métiers à trier</h2><span class="muted">' + groupesTri.length + "</span></div>" +
@@ -2802,7 +2903,25 @@
         toast(u2.error ? "Ça n'a pas marché : " + u2.error.message : "Statut mis à jour.");
       }
     });
+    root.addEventListener("click", function (e) {
+      var fb = e.target.closest("[data-filtre-suivi]");
+      if (fb) { filtreSuivi = fb.getAttribute("data-filtre-suivi"); charger().then(function () { var el = $("#eleves"); if (el) el.scrollIntoView(); }); }
+    });
+    root.addEventListener("change", function (e) {
+      var t = e.target.closest("[data-tri-eleves]");
+      if (t) { triEleves = t.value; charger().then(function () { var el = $("#eleves"); if (el) el.scrollIntoView(); }); }
+    });
     root.addEventListener("submit", async function (e) {
+      var sf = e.target.closest("[data-suivi]");
+      if (sf) {
+        e.preventDefault();
+        var maj = { suivi_statut: sf.suivi_statut.value || null, relance_le: sf.relance_le.value || null, suivi_raison: sf.suivi_raison.value.trim() || null,
+          suivi_par_hive: sf.suivi_par_hive.checked, est_test: sf.est_test.checked };
+        var us = await c.from("profils").update(maj).eq("id", sf.getAttribute("data-suivi"));
+        toast(us.error ? "Ça n'a pas marché : " + us.error.message : "Suivi enregistré.");
+        if (!us.error) charger();
+        return;
+      }
       if (e.target.id !== "form-prop") return;
       e.preventDefault();
       var f = e.target;

@@ -1,0 +1,72 @@
+"""Suivi de recherche (Espace Hive), parrainage, mails de conseils (19/12)."""
+import asyncio, sys, os, datetime, json
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from playwright.async_api import async_playwright
+from mock_supabase import DB
+import test_zone as TZ
+OK = KO = 0
+def verif(nom, cond, detail=""):
+    global OK, KO
+    if cond: OK += 1; print("✔", nom)
+    else: KO += 1; print("✘", nom, detail)
+def jour(n): return (datetime.date.today() + datetime.timedelta(days=n)).isoformat()
+
+async def admin(b):
+    for d, attendu in [(jour(120), "En attente"), (jour(60), "Reprise de contact"), (jour(20), "Période rouge"), (None, "Sans date")]:
+        db = DB(admin=True); db.profil.update({"motif": "logement", "date_entree": d, "stage_debut": None})
+        ctx, page, errs = await TZ.ctx_for(b, db)
+        await page.goto(TZ.B + "admin.html"); await page.wait_for_selector("#eleves", timeout=15000)
+        t = await page.inner_text("#eleves")
+        verif("Espace Hive : statut « " + attendu + " »", attendu in t, t[:300])
+        if attendu == "Reprise de contact":
+            verif("Espace Hive : compteur du filtre", "Reprise de contact · 1" in t, t[:300])
+            await page.click('[data-filtre-suivi="rouge"]'); await page.wait_for_timeout(400)
+            verif("Espace Hive : filtre Période rouge vide", "Aucun élève avec ce statut" in await page.inner_text("#eleves"))
+            await page.click('[data-filtre-suivi=""]'); await page.wait_for_timeout(400)
+            await page.evaluate("document.querySelector('#eleves details.eleve').open = true")
+            await page.select_option('[data-suivi] [name="suivi_statut"]', "logé")
+            await page.fill('[data-suivi] [name="suivi_raison"]', "Studio via Hive")
+            await page.check('[data-suivi] [name="suivi_par_hive"]')
+            await page.fill('[data-suivi] [name="relance_le"]', jour(3))
+            await page.click('[data-suivi] [type="submit"]'); await page.wait_for_timeout(600)
+            verif("Espace Hive : suivi enregistré (Logé grâce à Hive, relance)", db.profil.get("suivi_statut") == "logé" and db.profil.get("suivi_par_hive") is True and db.profil.get("relance_le") == jour(3), {k: db.profil.get(k) for k in ("suivi_statut", "suivi_par_hive", "relance_le")})
+            verif("Espace Hive : section Parrainage", await page.locator("#parrainage").count() == 1)
+        verif("Espace Hive (" + attendu + ") : aucune erreur", not errs, errs); await ctx.close()
+
+async def compte(b):
+    db = DB(); db.profil.update({"motif": "logement"})
+    ctx, page, errs = await TZ.ctx_for(b, db)
+    await ctx.grant_permissions(["clipboard-read", "clipboard-write"])
+    await page.goto(TZ.B + "compte.html"); await page.wait_for_selector("[data-lien-parrain]", timeout=15000)
+    v = await page.input_value("[data-lien-parrain]")
+    verif("Compte : lien de parrainage personnel", v == "https://hive-student.fr/?parrain=abc12345", v)
+    await page.wait_for_timeout(300)
+    verif("Compte : nombre de filleuls", "2 inscrit(s) · 1 logé(s)" in await page.inner_text(".parrainage"))
+    t = await page.inner_text(".parrainage")
+    verif("Compte : 50 € et 10 % annoncés", "50 €" in t and "10 %" in t, t[:200])
+    await page.click("[data-copier-lien]"); await page.wait_for_timeout(200)
+    verif("Compte : lien copié", await page.evaluate("navigator.clipboard.readText()") == v)
+    await page.uncheck("[data-mails-ok]"); await page.wait_for_timeout(400)
+    verif("Compte : refuser les mails de conseils", db.profil.get("mails_ok") is False, db.profil.get("mails_ok"))
+    verif("Compte : aucune erreur", not errs, errs); await ctx.close()
+
+async def inscription(b):
+    db = DB(statut="en attente", etape="bienvenue"); db.profil.update({"motif": None, "prenom": None, "campus_id": None})
+    ctx, page, errs = await TZ.ctx_for(b, db)
+    await page.goto(TZ.B + "index.html?parrain=abc12345"); await page.wait_for_timeout(800)
+    verif("Lien de parrainage gardé 30 jours", '"abc12345"' in (await page.evaluate("localStorage.getItem('hive.parrain')") or ""))
+    await page.goto(TZ.B + "compte.html")
+    try:
+        await page.wait_for_selector('input[name="parrain_email"]', timeout=15000)
+        verif("Inscription : champ « Qui t'a recommandé Hive ? »", True)
+        verif("Inscription : lien d'un ami reconnu", "lien d'un ami" in await page.inner_text("#compte"))
+    except Exception as e:
+        verif("Inscription : champ « Qui t'a recommandé Hive ? »", False, str(e)[:100])
+    verif("Inscription : aucune erreur", not errs, errs); await ctx.close()
+
+async def main():
+    async with async_playwright() as p:
+        b = await p.chromium.launch(executable_path=TZ._CHROME, args=["--no-sandbox"])
+        await admin(b); await compte(b); await inscription(b)
+        print("BILAN suivi : %d OK, %d KO" % (OK, KO))
+asyncio.run(main())

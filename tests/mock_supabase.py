@@ -17,7 +17,7 @@ def jwt():
     return h + "." + p + ".sig"
 
 # Droits par colonne de la vraie base (à resynchroniser après chaque migration qui ajoute une colonne) — relevé du 01/12
-PROFILS_MODIFIABLES = set("prenom,nom,telephone,ecole,programme,statut_recherche,ameliorations,budget_max,surface_min,meuble,quartiers,date_entree,duree,garantie,premiere_location,dossier_lien,metier_vise,linkedin_url,objectif,etape,statut_compte,campus_id,visale_visa,motif,annee_actuelle,zone_type,zone_label,zone_lat,zone_lon,zone_rayon_km,stage_lieu,stage_lat,stage_lon,stage_entreprise,stage_debut,rappel_hebdo,parcours_a_faire,parcours_a_faire_le,parcours_choix,explorer_plan,metier_autre,programme_type,annee_etude,majeure,connu_par".split(","))
+PROFILS_MODIFIABLES = set("prenom,nom,telephone,ecole,programme,statut_recherche,ameliorations,budget_max,surface_min,meuble,quartiers,date_entree,duree,garantie,premiere_location,dossier_lien,metier_vise,linkedin_url,objectif,etape,statut_compte,campus_id,visale_visa,motif,annee_actuelle,zone_type,zone_label,zone_lat,zone_lon,zone_rayon_km,stage_lieu,stage_lat,stage_lon,stage_entreprise,stage_debut,rappel_hebdo,parcours_a_faire,parcours_a_faire_le,parcours_choix,explorer_plan,metier_autre,programme_type,annee_etude,majeure,connu_par,parrain_email,parrain_ref,mails_ok,suivi_statut,suivi_raison,suivi_par_hive,relance_le,est_test".split(","))
 CANDIDATURES_INSERABLES = {"logement_id", "type", "disponibilites", "message"}
 PROPOSITIONS_INSERABLES = {"user_id", "logement_id", "note"}
 REFUS = json.dumps({"code": "42501", "details": None, "hint": None, "message": "permission denied for table profils"})
@@ -29,7 +29,7 @@ class DB:
             "statut_recherche": "je recherche", "ameliorations": [], "budget_max": 900, "surface_min": 20, "meuble": "oui", "quartiers": None, "date_entree": "2027-01-05",
             "duree": "1 an", "garantie": "Visale", "premiere_location": True, "dossier_lien": None, "metier_vise": "M&A", "linkedin_url": "https://www.linkedin.com/in/test",
             "objectif": None, "etape": etape, "statut_compte": statut, "created_at": "2026-11-29T10:00:00Z",
-            "campus_id": CAMPUS_ID, "visale_visa": None, "suppression_demandee_le": None, "valide_le": None}
+            "campus_id": CAMPUS_ID, "visale_visa": None, "suppression_demandee_le": None, "valide_le": None, "parrain_code": "abc12345", "mails_ok": True}
         self.campus = [{"id": CAMPUS_ID, "nom": "KEDGE Business School · Marseille Luminy", "lieu": "Luminy", "lat": 43.23123, "lon": 5.44410, "statut": "validé",
             "autour": [{"icone": "bus", "titre": "Bus vers le campus", "texte": "Lignes B1, 21 Jet et 24"}, {"icone": "book", "titre": "Bibliothèque", "texte": "BU à 300 m"}], "propose_par": None, "created_at": "2026-11-30T09:00:00Z"}]
         self.offres = []
@@ -89,6 +89,8 @@ class DB:
             dur = {"foot-walking": 1320, "cycling-regular": 1560, "driving-car": 1200}[d["profil"]]
             return await route.fulfill(status=200, content_type="application/json", headers={"Access-Control-Allow-Origin": "*"},
                 body=json.dumps({"duree": dur, "distance": 9800, "geometrie": {"type": "LineString", "coordinates": [d["depart"], d["arrivee"]]}, "source": "openrouteservice"}))
+        if path == "/rest/v1/rpc/mes_filleuls":
+            return await ok([{"inscrits": 2, "loges": 1}])
         if path == "/rest/v1/rpc/est_admin":
             return await ok(self.admin)
         m = re.match(r"/rest/v1/(\w+)", path)

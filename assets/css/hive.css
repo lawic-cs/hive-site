@@ -1134,3 +1134,8 @@ body:not(.shell-ok) .page { padding-top: 60px; }
 /* Lien vers un autre site (19/12) : une flèche dit qu'un nouvel onglet s'ouvre (Clarity comptait ces clics comme « morts ») */
 a[target="_blank"]:not([href^="cgu"])::after { content: "\00a0\2197"; font-size: .85em; opacity: .7; text-decoration: none; display: inline-block; }
 .leaflet-control-attribution a[target="_blank"]::after, .credit a[target="_blank"]::after { content: none; }
+
+/* Parrainage et suivi (19/12) */
+.parrainage__lien { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.parrainage__lien input { flex: 1; min-width: 0; width: 100%; }
+.suivi-form { display: flex; flex-direction: column; gap: 8px; padding: 12px; margin: 8px 0; border-radius: 14px; background: rgba(0,0,0,.03); }

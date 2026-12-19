@@ -1,0 +1,8 @@
+-- 19/12 (appliquée avec apply_migration « suivi_recherche_parrainage_mails ») :
+-- profils : suivi_statut (logé|perdu), suivi_raison, suivi_par_hive, suivi_le, relance_le (équipe seulement, déclencheur proteger_suivi) ;
+-- parrain_code (unique, par défaut 8 caractères), parrain_email, parrain_ref, parrain_id (posé par le déclencheur lier_parrain : code du lien
+-- ou utm_campaign si utm_source = 'parrainage', sinon email déclaré ; jamais soi-même) ; mails_ok (défaut vrai).
+-- GRANT UPDATE (parrain_email, parrain_ref, mails_ok, suivi_statut, suivi_raison, suivi_par_hive, relance_le) to authenticated.
+-- reglages : recherche_avance_equipe_jours = 5.
+-- Fonction etapes_recherche() : chaque matin, alerter('recherche_reprise' | 'recherche_rouge' | 'recherche_depassee', 'id:date_entree')
+-- pour les élèves validés qui cherchent, sans suivi, mails_ok. Tâche planifiée hive-etapes-recherche (8 h 20 UTC).

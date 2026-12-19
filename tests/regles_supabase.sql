@@ -83,6 +83,13 @@ select pg_temp.essai('élève · changer lui-même le statut de son compte', 're
 select pg_temp.essai('élève · réponse « Comment as-tu connu Hive ? »', 'accepté', $q$ update profils set connu_par = 'Instagram' where id = (select eleve from pg_temp.ctx) $q$);
 select pg_temp.essai('élève · modifier l''origine mesurée de son inscription', 'refusé', $q$ update profils set utm_source = 'autre' where id = (select eleve from pg_temp.ctx) $q$);
 
+-- Parrainage, mails, suivi (19/12) : l'élève déclare son parrain et refuse les mails ; le suivi et le parrain retrouvé sont réservés à l'équipe et à la base
+select pg_temp.essai('élève · email de son parrain', 'accepté', $q$ update profils set parrain_email = 'ami@exemple.fr' where id = (select eleve from pg_temp.ctx) $q$);
+select pg_temp.essai('élève · refuser les mails de conseils', 'accepté', $q$ update profils set mails_ok = false where id = (select eleve from pg_temp.ctx) $q$);
+select pg_temp.essai('élève · se déclarer logé (suivi de l''équipe)', 'refusé', $q$ update profils set suivi_statut = 'logé' where id = (select eleve from pg_temp.ctx) $q$);
+select pg_temp.essai('élève · se marquer compte de test', 'refusé', $q$ update profils set est_test = true where id = (select eleve from pg_temp.ctx) $q$);
+select pg_temp.essai('élève · poser lui-même son parrain', 'refusé', $q$ update profils set parrain_id = gen_random_uuid() where id = (select eleve from pg_temp.ctx) $q$);
+select pg_temp.essai('élève · compter ses filleuls', 'accepté', $q$ select * from mes_filleuls() $q$);
 select pg_temp.essai('élève · clic Marché', 'accepté', $q$ insert into interets (rubrique) values ('marche') $q$);
 select pg_temp.essai('élève · clic vers le site d''une formation', 'accepté', $q$ insert into clics_liens (page, type, libelle, url) values ('parcours', 'formation', 'Trainy', 'https://trainy.co/') $q$);
 select pg_temp.essai('élève · clic Mon appartement', 'accepté', $q$ insert into interets (rubrique) values ('appartement') $q$);

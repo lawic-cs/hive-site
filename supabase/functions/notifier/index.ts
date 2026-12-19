@@ -18,9 +18,9 @@ function etatParcours(m?: string | null) {
   if (ALIAS_METIERS.includes(m) || POSTES_THEORIQUES.includes(m)) return " (parcours théorique)";
   return " (parcours à créer)";
 }
-const TYPES = new Set(["compte_cree", "inscription_terminee", "suppression", "dossier_complete", "candidature", "proposition_non", "logement_propose", "campus_propose", "recap", "compte_valide", "candidature_recue", "signalement", "stage_signe", "recherche_stage", "rappel"]);
+const TYPES = new Set(["compte_cree", "inscription_terminee", "suppression", "dossier_complete", "candidature", "proposition_non", "logement_propose", "campus_propose", "recap", "compte_valide", "candidature_recue", "signalement", "stage_signe", "recherche_stage", "rappel", "recherche_reprise", "recherche_rouge", "recherche_depassee"]);
 // Mails envoyés à l'étudiant (les autres vont à l'équipe)
-const POUR_ETUDIANT = new Set(["compte_valide", "candidature_recue", "rappel"]);
+const POUR_ETUDIANT = new Set(["compte_valide", "candidature_recue", "rappel", "recherche_reprise", "recherche_rouge", "recherche_depassee"]);
 
 const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
 
@@ -88,6 +88,16 @@ function ficheEtudiant(p: any, campus: string, l?: any) {
   ]);
 }
 
+/* Seuils « quand chercher » (reglages), en jours avant la date d'entrée */
+async function seuils() {
+  const { data } = await sb.from("reglages").select("cle, nombre").in("cle", ["recherche_tot_jours", "recherche_rouge_jours", "recherche_avance_equipe_jours"]);
+  const v = (k: string, d: number) => ((data || []).find((x: any) => x.cle === k)?.nombre ?? d);
+  return { tot: v("recherche_tot_jours", 90), rouge: v("recherche_rouge_jours", 45), avance: v("recherche_avance_equipe_jours", 5) };
+}
+function joursAvant(d: string) {
+  const auj = new Date().toLocaleDateString("en-CA", { timeZone: "Europe/Paris" });
+  return Math.round((Date.parse(d + "T12:00:00Z") - Date.parse(auj + "T12:00:00Z")) / 864e5);
+}
 async function construire(type: string, id: string): Promise<{ sujet: string; html: string; a?: string; email?: string } | null> {
   if (["compte_cree", "inscription_terminee", "suppression", "dossier_complete", "compte_valide"].includes(type)) {
     const { data: p } = await sb.from("profils").select("*").eq("id", id).maybeSingle();
@@ -171,6 +181,33 @@ async function construire(type: string, id: string): Promise<{ sujet: string; ht
     const { data: p } = x.propose_par ? await sb.from("profils").select("prenom, nom, email").eq("id", x.propose_par).maybeSingle() : { data: null };
     return { sujet: "[Hive] Campus à valider : " + x.nom, html: page("Nouveau campus proposé", "", lignes([["Campus", x.nom], ["Lieu", x.lieu], ["Proposé par", p ? nom(p) : ""]]) + bouton(ADMIN + "#campus", "Valider dans l'Espace Hive"), p?.email) };
   }
+  /* Étapes de la recherche (19/12) : mails à l'élève à 90 jours, 45 jours, et après la date d'entrée sans logement.
+     id = "profil:date d'entrée" ; rien si la date a changé, si l'élève est logé, ne cherche plus ou refuse les mails. */
+  if (type === "recherche_reprise" || type === "recherche_rouge" || type === "recherche_depassee") {
+    const [pid, d] = id.split(":");
+    const { data: p } = await sb.from("profils").select("*").eq("id", pid).maybeSingle();
+    if (!p || !p.email || !p.mails_ok || p.suivi_statut || (p.statut_recherche && p.statut_recherche !== "je recherche")) return null;
+    if ((p.date_entree || p.stage_debut) !== d) return null;
+    const s = await seuils();
+    const date = dateFr(d), lieu = p.zone_type === "stage" && p.stage_lieu ? "près de ton stage (" + p.stage_lieu + ")" : (p.zone_type === "autre" && p.zone_label ? "près de " + p.zone_label : "près de ton campus");
+    const moins = (n: number) => { const x = new Date(d + "T12:00:00"); x.setDate(x.getDate() - n); return dateFr(x.toISOString().slice(0, 10)); };
+    const dossier = p.dossier_lien ? "" : "<li>Complète ton dossier sur DossierFacile (gratuit) et ajoute le lien dans ton compte : les agences étudient d'abord les dossiers complets.</li>";
+    const garant = p.garantie ? "" : "<li>Prévois ton garant : un proche, ou la garantie Visale, gratuite pour les moins de 30 ans.</li>";
+    const pied = '<p style="font-size:12px;color:#8a8178">Tu ne veux plus recevoir ces conseils ? Décoche « Recevoir les conseils de Hive par mail » dans ton compte.</p>';
+    if (type === "recherche_reprise") return { a: p.email, sujet: "Ton logement pour le " + date + " : on s'y met", html: pageEtudiant("On prépare ta recherche, " + (p.prenom || "") + " !",
+      "<p>Ton entrée est prévue le <strong>" + esc(date) + "</strong>, " + esc(lieu) + ". Les logements sont annoncés environ 1 mois avant de se libérer : les premiers, libérés par d'autres élèves, arrivent maintenant, et ils seront nombreux à partir du <strong>" + esc(moins(s.rouge)) + "</strong>.</p>" +
+      "<p>Pour être prêt le jour où le bon logement sort :</p><ul style=\"padding-left:18px\">" + dossier + garant +
+      "<li>Vérifie ta zone de recherche, ton budget et ta date d'entrée dans ton compte.</li></ul>" +
+      "<p>" + bouton(SITE + "index.html", "Voir les logements") + bouton(SITE + "compte.html", "Mon compte", true) + "</p>" + pied) };
+    if (type === "recherche_rouge") return { a: p.email, sujet: "C'est le moment de trouver ton logement", html: pageEtudiant("C'est le moment, " + (p.prenom || "") + " !",
+      "<p>Ton entrée est prévue le <strong>" + esc(date) + "</strong>. Les offres pour ta date sont là, et les bons logements partent en quelques jours.</p>" +
+      "<ul style=\"padding-left:18px\"><li>Regarde les annonces chaque jour et postule vite.</li>" + dossier + garant + "<li>Une question, un doute sur une annonce ? Réponds simplement à ce mail.</li></ul>" +
+      "<p>" + bouton(SITE + "index.html", "Voir les logements") + "</p>" + pied) };
+    return { a: p.email, sujet: "Où en es-tu de ta recherche de logement ?", html: pageEtudiant("Où en es-tu, " + (p.prenom || "") + " ?",
+      "<p>Ta date d'entrée (le " + esc(date) + ") est passée. Dis-nous où tu en es, en répondant simplement à ce mail :</p>" +
+      "<ul style=\"padding-left:18px\"><li>tu as trouvé un logement (grâce à Hive ou ailleurs) ;</li><li>tu cherches encore : indique ta nouvelle date ;</li><li>tu n'as plus besoin de logement.</li></ul>" +
+      "<p>" + bouton(SITE + "compte.html", "Mettre à jour ma date") + "</p>" + pied) };
+  }
   if (type === "stage_signe" || type === "recherche_stage" || type === "rappel") {
     const { data: p } = await sb.from("profils").select("*").eq("id", id.split(":")[0]).maybeSingle();
     if (!p) return null;
@@ -236,7 +273,33 @@ async function construire(type: string, id: string): Promise<{ sujet: string; ht
     });
     bloc("Métiers « Autre » à trier (tri du lundi)", Object.values(trier).sort((a, b) => b.n - a.n).map((x) => esc(x.libelle) + " · " + x.n + " élève" + (x.n > 1 ? "s" : "")), "metiers");
     bloc("Données à effacer (suppression demandée)", (sup.data || []).map((p: any) => esc(nom(p)) + " · demandé le " + esc(heureFr(p.suppression_demandee_le))), "suppressions");
+    /* Recherche de logement (19/12) : l'équipe est prévenue quelques jours avant l'élève (recherche_avance_equipe_jours), une fois par élève et par étape */
+    const s = await seuils(), auj = new Date().toLocaleDateString("en-CA", { timeZone: "Europe/Paris" });
+    const { data: cherchent } = await sb.from("profils").select("id, prenom, nom, email, telephone, date_entree, stage_debut, stage_lieu, zone_type, zone_label, dossier_lien, garantie, budget_max, relance_le, suivi_statut, est_test, motif, statut_recherche")
+      .eq("statut_compte", "validé").is("suivi_statut", null);
+    const actifs = (cherchent || []).filter((p: any) => !p.est_test && p.motif !== "parcours" && (!p.statut_recherche || p.statut_recherche === "je recherche"));
+    const liste = actifs.filter((p: any) => p.date_entree || p.stage_debut);
+    const cles = liste.flatMap((p: any) => ["reprise", "rouge", "depassee"].map((e) => "equipe_" + e + ":" + p.id + ":" + (p.date_entree || p.stage_debut)));
+    const { data: deja } = cles.length ? await sb.from("notifications").select("cle").in("cle", cles) : { data: [] };
+    const vus = new Set((deja || []).map((x: any) => x.cle)), nouvelles: string[] = [];
+    const ligne = (p: any) => { const d = p.date_entree || p.stage_debut;
+      return esc(nom(p)) + " · entrée le " + esc(dateFr(d)) + " (J-" + joursAvant(d) + ")" + (p.zone_type === "stage" && p.stage_lieu ? " · stage à " + esc(p.stage_lieu) : (p.zone_type === "autre" && p.zone_label ? " · " + esc(p.zone_label) : "")) +
+        (p.budget_max ? " · " + p.budget_max + " €" : "") + " · " + (p.dossier_lien ? "dossier complet" : "<strong>dossier incomplet</strong>") + (p.garantie ? "" : " · <strong>sans garant</strong>") +
+        (p.email ? ' · <a href="mailto:' + esc(p.email) + '">' + esc(p.email) + "</a>" : "") + (p.telephone ? " · " + esc(p.telephone) : ""); };
+    function etape(e: string, test: (j: number) => boolean) {
+      return liste.filter((p: any) => { const d = p.date_entree || p.stage_debut, c = "equipe_" + e + ":" + p.id + ":" + d; if (vus.has(c) || !test(joursAvant(d))) return false; nouvelles.push(c); return true; }).map(ligne);
+    }
+    const rouge = etape("rouge", (j) => j >= 0 && j <= s.rouge + s.avance);
+    const reprise = etape("reprise", (j) => j > s.rouge + s.avance && j <= s.tot + s.avance);
+    const depassee = etape("depassee", (j) => j < 0);
+    function blocAFaire(titre: string, items: string[], todo: string) { if (items.length) blocs.push('<h2 style="font-size:16px;margin:18px 0 6px">' + esc(titre) + " (" + items.length + ')</h2><p style="margin:0 0 6px;color:#4b443d">À faire : ' + todo + '</p><ul style="margin:0;padding-left:18px">' + items.map((i) => "<li>" + i + "</li>").join("") + "</ul>" + bouton(ADMIN + "#eleves", "Ouvrir", true)); }
+    blocAFaire("Reprise de contact : l'élève y entre dans " + s.avance + " jours ou moins", reprise, "le recontacter, vérifier son dossier et son garant, confirmer sa date, sa zone et son budget, repérer des logements qui se libèrent à sa date.");
+    blocAFaire("Période rouge : moins de " + (s.rouge + s.avance) + " jours avant l'entrée", rouge, "lui proposer des logements chaque semaine, l'appeler si son dossier est incomplet, transmettre ses candidatures le jour même.");
+    blocAFaire("Date d'entrée passée, sans logement indiqué", depassee, "savoir où il en est (logé grâce à Hive, ailleurs, toujours en recherche), puis passer sa fiche en Logé ou Perdu, ou noter sa nouvelle date.");
+    const relances = actifs.filter((p: any) => p.relance_le && p.relance_le <= auj).map((p: any) => ligne(p) + " · relance prévue le " + esc(dateFr(p.relance_le)));
+    bloc("Relances du jour", relances, "eleves");
     if (!blocs.length) return null;
+    if (nouvelles.length) await sb.from("notifications").upsert(nouvelles.map((cle) => ({ cle, type: "recap", envoye: true })), { onConflict: "cle", ignoreDuplicates: true });
     return { sujet: "[Hive] Ce qui t'attend ce matin", html: page("Ce qui t'attend ce matin", "Le point quotidien sur ce qui n'a pas encore été traité.", blocs.join("")) };
   }
   return null;
