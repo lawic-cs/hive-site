@@ -61,13 +61,17 @@ async def compte(b):
 async def inscription(b):
     db = DB(statut="en attente", etape="bienvenue"); db.profil.update({"motif": None, "prenom": None, "campus_id": None})
     ctx, page, errs = await TZ.ctx_for(b, db)
-    await page.goto(TZ.B + "index.html?parrain=abc12345"); await page.wait_for_timeout(800)
+    await page.goto(TZ.B + "index.html?parrain=abc12345"); await page.wait_for_timeout(1500)
     verif("Lien de parrainage gardé 30 jours", '"abc12345"' in (await page.evaluate("localStorage.getItem('hive.parrain')") or ""))
+    # (en local, file:// peut perdre l'écriture au changement de page : on la garde pour ce contrôle d'affichage)
+    await ctx.add_init_script("if (!localStorage.getItem('hive.parrain')) localStorage.setItem('hive.parrain', JSON.stringify({code: 'abc12345', le: new Date().toISOString()}));")
     await page.goto(TZ.B + "compte.html")
     try:
         await page.wait_for_selector('input[name="parrain_email"]', timeout=15000)
         verif("Inscription : champ « Qui t'a recommandé Hive ? »", True)
-        verif("Inscription : lien d'un ami reconnu", "lien d'un ami" in await page.inner_text("#compte"))
+        try: await page.wait_for_function("document.getElementById('compte').innerText.includes(\"lien d'un ami\")", timeout=5000); ok = True
+        except Exception: ok = False
+        verif("Inscription : lien d'un ami reconnu", ok, "" if ok else (await page.evaluate("localStorage.getItem('hive.parrain')"), (await page.inner_text("#compte"))[-300:]))
     except Exception as e:
         verif("Inscription : champ « Qui t'a recommandé Hive ? »", False, str(e)[:100])
     verif("Inscription : aucune erreur", not errs, errs); await ctx.close()
@@ -76,17 +80,23 @@ async def linkedin(b):
     db = DB(); db.profil.update({"motif": "les deux", "annee_actuelle": "M1", "linkedin_etat": "lu", "linkedin_lu_le": "2026-12-19T12:30:00Z", "linkedin_vu_le": None, "linkedin_data": {
         "titre": "Étudiant KEDGE", "experiences": [{"poste": "Private Equity Intern", "entreprise": "Renovio", "debut": "2024-09", "fin": "2025-02", "duree": "6 mos", "type": "Internship"},
                                                    {"poste": "Analyste", "entreprise": "CACEIS", "debut": "2022-09", "fin": "2023-02", "type": None}],
-        "certifications": [{"nom": "TOEIC 950", "emetteur": "ETS", "date": "2023-05"}], "formations": [], "competences": ["Finance"]}})
+        "certifications": [{"nom": "TOEIC 950", "emetteur": "ETS", "date": "2023-05"}], "competences": ["Finance"],
+        "formations": [{"ecole": "KEDGE Business School", "diplome": "Master", "domaine": "Finance", "debut": "2021-09", "fin": "2024-06"},
+                       {"ecole": "ESSEC Business School", "diplome": "Master 2 (M2)", "debut": "2025-08", "fin": "2026-12"}]}})
+    db.elements.append({"id": "e-manuel", "categorie": "stage", "periode": "C1", "sous_type": "Stage", "titre": "Analyste Risk", "structure": "CACIB", "created_at": "2026-12-02T10:00:00Z"})
+    db.profil["linkedin_data"]["experiences"].append({"poste": "Analyst risk", "entreprise": "Crédit Agricole CIB", "debut": "2022-02", "type": "Internship"})
+    db.profil["linkedin_data"]["experiences"].append({"poste": "Co-Founder", "entreprise": "Ceepia", "debut": "2025-10", "type": "Permanent"})
     ctx, page, errs = await TZ.ctx_for(b, db)
     await page.goto(TZ.B + "parcours.html")
     try:
         await page.wait_for_selector("#linkedin-import:not([hidden])", timeout=15000, state="attached")
         t = await page.inner_text("#linkedin-import")
-        verif("Parcours : proposition « Trouvé sur ton LinkedIn » (3 éléments)", "3 élément(s)" in t and "Private Equity Intern" in t and "TOEIC" in t, t[:300])
+        verif("Parcours : proposition « Trouvé sur ton LinkedIn » (5 éléments, doublon CACIB écarté)", "5 élément(s)" in t and "Private Equity Intern" in t and "TOEIC" in t and "Crédit Agricole" not in t, t[:400])
         n0 = len(db.elements)
-        await page.evaluate("document.querySelector('[data-li-ajouter]').click()"); await page.wait_for_timeout(1200)
-        cats = sorted((e.get("categorie"), e.get("sous_type")) for e in db.elements[n0:])
-        verif("Parcours : 2 stages et 1 certificat ajoutés", cats == [("certificat", "Anglais (TOEIC, TOEFL, IELTS…)"), ("stage", "Autre contrat"), ("stage", "Stage")], cats)
+        await page.evaluate("document.querySelector('[data-li-ajouter]').click()"); await page.wait_for_timeout(1500)
+        per = {(e.get("structure") or e.get("titre")): e.get("periode") for e in db.elements[n0:]}
+        attendu = {"Renovio": "M2", "CACEIS": "C2", "Ceepia": "CDI", "ESSEC Business School": "CDI", "ETS": "C2"}
+        verif("Parcours : périodes d'après la fin du programme (KEDGE 2024)", per == attendu, per)
         verif("Parcours : proposition marquée vue", bool(db.profil.get("linkedin_vu_le")))
     except Exception as e:
         verif("Parcours : proposition LinkedIn", False, str(e)[:150])

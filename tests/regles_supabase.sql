@@ -147,6 +147,8 @@ from (values
   ('networking', 'M2', 'Rendez-vous ou appel'), ('networking', 'M1', 'Message à un ancien'),
   ('certificat', 'M1', 'Anglais (TOEIC, TOEFL, IELTS…)'), ('certificat', 'M1', 'Français (Voltaire…)'), ('certificat', 'M1', 'Finance (AMF, CFA…)'), ('certificat', 'M1', 'Autre')
 ) as c(categorie, periode, sous_type);
+select pg_temp.essai('élève · parcours formation après le diplôme (LinkedIn, période CDI)', 'accepté', $q$
+  insert into parcours_elements (categorie, periode, sous_type, titre, structure, detail) values ('formation', 'CDI', 'Diplôme ou programme', 'Master 2', 'ESSEC', 'Depuis LinkedIn') $q$);
 select pg_temp.essai('élève · parcours stage signé avec poste', 'accepté', $q$
   insert into parcours_elements (categorie, periode, sous_type, titre, structure, poste_id, detail)
   values ('stage', 'C1', 'Stage', 'Analyste M&A', 'Boutique', 'ma-mid', 'Signé · début le 01/07/2027 · Paris') $q$);

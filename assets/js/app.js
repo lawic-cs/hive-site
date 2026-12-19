@@ -4058,18 +4058,61 @@
       if (/\bamf\b|cfa|frm|caia|bloomberg|bmc/.test(x)) return "Finance (AMF, CFA…)";
       return "Autre";
     }
+    /* Placement des éléments LinkedIn (19/12, revu après le retour de Loïc) : on part de la fin du programme de l'élève (fin du M2),
+       lue sur LinkedIn (formation de son école) ou déduite de son année ; puis fenêtres par mois. Fin d'études jusqu'à 8 mois après le M2 ;
+       au-delà : « Premier emploi et après » (CDI : emploi, création, 2e master). L'élève peut changer la période avant d'ajouter. */
+    function moisDe(t) { var m = String(t || "").match(/^(\d{4})(?:-(\d{2}))?/); return m ? Number(m[1]) * 12 + (m[2] ? Number(m[2]) - 1 : 5) : null; }
+    function formationEcole(d) {
+      var ec = norm(ecoleDe(ctx && ctx.campus)).split(/\s+/).filter(function (w) { return w.length > 3; })[0];
+      var fs = (d.formations || []).filter(function (f) { return f.fin || f.debut; });
+      var f = ec ? fs.filter(function (x) { return norm(x.ecole || "").indexOf(ec) !== -1; })[0] : null;
+      if (!f && pr.annee_actuelle === "diplome") f = fs.filter(function (x) { return /master|msc|m2|grande|pge|programme/i.test((x.diplome || "") + " " + (x.ecole || "")) && moisDe(x.fin) != null && moisDe(x.fin) <= moisDe(aujourdhui()); })
+        .sort(function (a, b) { return moisDe(a.fin) - moisDe(b.fin); })[0];
+      return f || null;
+    }
+    function finProgramme(d) {
+      var f = formationEcole(d);
+      if (f && moisDe(f.fin) != null) return moisDe(f.fin);
+      var cal = calendrier(pr.annee_actuelle || "M1"), m2 = cal.debuts.M2;
+      return m2 ? m2.getFullYear() * 12 + 5 : null;
+    }
+    function placer(t, e) {
+      var n = moisDe(t);
+      if (n == null || e == null) return "M2";
+      if (n > e + 8) return "CDI";
+      if (n >= e - 9) return "M2";
+      if (n >= e - 29) return n < e - 21 ? "C1" : "C2";
+      if (n >= e - 33) return "M1";
+      return "L3";
+    }
+    function sigle(t) { return String(t || "").split(/[\s-]+/).map(function (w) { return /^[A-Z0-9]{2,}$/.test(w) ? w : (w[0] || ""); }).join("").toUpperCase(); }
+    function memeStructure(a, b) {
+      a = String(a || ""); b = String(b || "");
+      if (!a || !b) return false;
+      var na = norm(a).replace(/[^a-z0-9]/g, ""), nb = norm(b).replace(/[^a-z0-9]/g, "");
+      return na === nb || na.indexOf(nb) !== -1 || nb.indexOf(na) !== -1 || sigle(a) === nb.toUpperCase() || sigle(b) === na.toUpperCase();
+    }
     function propositionsLinkedin() {
       var d = pr && pr.linkedin_data;
       if (!d) return [];
-      var deja = (st.elements || []).map(function (e) { return norm((e.titre || "") + "|" + (e.structure || "")); });
-      var exp = (d.experiences || []).filter(function (e) { return e.poste && e.debut; }).map(function (e) {
-        return { categorie: "stage", periode: periodeDuStage(e.debut.length === 4 ? e.debut + "-06-01" : e.debut + "-01"), sous_type: typeContrat(e.type, e.poste), titre: e.poste.slice(0, 200), structure: e.entreprise,
-          detail: ["Depuis LinkedIn", e.duree, e.lieu].filter(Boolean).join(" · ") };
+      var e = finProgramme(d), fe = formationEcole(d);
+      var exp = (d.experiences || []).filter(function (x) { return x.poste && x.debut; }).map(function (x) {
+        return { categorie: "stage", periode: placer(x.debut, e), sous_type: typeContrat(x.type, x.poste), titre: x.poste.slice(0, 200), structure: x.entreprise,
+          detail: ["Depuis LinkedIn", x.duree, x.lieu].filter(Boolean).join(" · ") };
       });
-      var cer = (d.certifications || []).filter(function (c0) { return c0.nom; }).map(function (c0) {
-        return { categorie: "certificat", periode: c0.date ? periodeDuStage(c0.date.length === 4 ? c0.date + "-06-01" : c0.date + "-01") : (["L3", "M1", "C1", "C2", "M2"].indexOf(pr.annee_actuelle) !== -1 ? pr.annee_actuelle : "M1"), sous_type: typeCertif(c0.nom), titre: c0.nom.slice(0, 200), structure: c0.emetteur, detail: "Depuis LinkedIn" };
+      var form = (d.formations || []).filter(function (x) { return (x.ecole || x.diplome) && x !== fe && (x.fin || x.debut); }).map(function (x) {
+        return { categorie: "formation", periode: placer(x.fin || x.debut, e), sous_type: "Diplôme ou programme", titre: (x.diplome || x.ecole).slice(0, 200), structure: x.diplome ? x.ecole : null,
+          detail: ["Depuis LinkedIn", x.domaine, [x.debut, x.fin].filter(Boolean).join(" → ")].filter(Boolean).join(" · ") };
       });
-      return exp.concat(cer).filter(function (x) { return x.periode && deja.indexOf(norm(x.titre + "|" + (x.structure || ""))) === -1; });
+      var cer = (d.certifications || []).filter(function (x) { return x.nom; }).map(function (x) {
+        return { categorie: "certificat", periode: x.date ? placer(x.date, e) : (["L3", "M1", "C1", "C2", "M2"].indexOf(pr.annee_actuelle) !== -1 ? pr.annee_actuelle : "M2"), sous_type: typeCertif(x.nom), titre: x.nom.slice(0, 200), structure: x.emetteur, detail: "Depuis LinkedIn" };
+      });
+      /* Déjà dans le parcours : même catégorie, même structure (sigle compris : « Crédit Agricole CIB » = « CACIB ») et même période, ou même intitulé */
+      return exp.concat(form, cer).filter(function (x) {
+        return !(st.elements || []).some(function (y) {
+          return y.categorie === x.categorie && ((y.periode === x.periode && memeStructure(y.structure, x.structure)) || norm(y.titre || "") === norm(x.titre) && memeStructure(y.structure, x.structure));
+        });
+      });
     }
     function renderLinkedin() {
       if (!session || !c || !pr) return;
@@ -4080,10 +4123,12 @@
       if (!pr.linkedin_data || pr.linkedin_vu_le || !props.length) { el.hidden = true; el.innerHTML = ""; return; }
       el.hidden = false;
       el.innerHTML = '<div class="section-head"><h2>Trouvé sur ton LinkedIn</h2><span class="muted">' + props.length + " élément(s)</span></div>" +
-        "<p>Coche ce que tu veux ajouter à ton parcours : Hive les range à la bonne période et en tient compte dans ton avis.</p>" +
+        "<p>Coche ce que tu veux ajouter. Hive propose une période d'après tes dates : corrige-la si besoin, puis ajoute. Ton avis en tient compte aussitôt.</p>" +
         '<ul class="linkedin-liste">' + props.map(function (x, i) {
           return '<li><label class="check-line"><input type="checkbox" data-li="' + i + '" checked><span><strong>' + esc(x.titre) + "</strong>" + (x.structure ? " · " + esc(x.structure) : "") +
-            ' <span class="muted">· ' + esc(x.sous_type) + " · " + esc(({ L3: "L3", M1: "M1", C1: "Césure P1", C2: "Césure P2", M2: "M2" })[x.periode] || x.periode) + "</span></span></label></li>";
+            ' <span class="muted">· ' + esc(x.sous_type) + '</span></span></label><select data-li-per="' + i + '" aria-label="Période">' +
+            [["L3", "L3 ou avant"], ["M1", "M1"], ["C1", "Césure P1"], ["C2", "Césure P2"], ["M2", "M2 et fin d'études"], ["CDI", "Premier emploi et après"]].map(function (o) {
+              return '<option value="' + o[0] + '"' + (o[0] === x.periode ? " selected" : "") + ">" + o[1] + "</option>"; }).join("") + "</select></li>";
         }).join("") + "</ul>" +
         '<div class="pack__actions"><button type="button" class="btn btn--sm" data-li-ajouter>Ajouter à mon parcours</button><button type="button" class="btn btn--ghost btn--sm" data-li-non>Pas maintenant</button></div>';
       el.onclick = async function (e) {
@@ -4093,7 +4138,8 @@
         var n = 0;
         if (aj) for (var i = 0; i < props.length; i++) {
           var cb = el.querySelector('[data-li="' + i + '"]');
-          if (cb && cb.checked && await enregistrerElement(props[i])) n++;
+          var sp = el.querySelector('[data-li-per="' + i + '"]');
+          if (cb && cb.checked && await enregistrerElement(Object.assign({}, props[i], { periode: sp ? sp.value : props[i].periode }))) n++;
         }
         var vu = new Date().toISOString();
         await c.from("profils").update({ linkedin_vu_le: vu }).eq("id", pr.id);
