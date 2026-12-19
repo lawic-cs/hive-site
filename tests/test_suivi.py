@@ -72,9 +72,29 @@ async def inscription(b):
         verif("Inscription : champ « Qui t'a recommandé Hive ? »", False, str(e)[:100])
     verif("Inscription : aucune erreur", not errs, errs); await ctx.close()
 
+async def linkedin(b):
+    db = DB(); db.profil.update({"motif": "les deux", "annee_actuelle": "M1", "linkedin_etat": "lu", "linkedin_lu_le": "2026-12-19T12:30:00Z", "linkedin_vu_le": None, "linkedin_data": {
+        "titre": "Étudiant KEDGE", "experiences": [{"poste": "Private Equity Intern", "entreprise": "Renovio", "debut": "2024-09", "fin": "2025-02", "duree": "6 mos", "type": "Internship"},
+                                                   {"poste": "Analyste", "entreprise": "CACEIS", "debut": "2022-09", "fin": "2023-02", "type": None}],
+        "certifications": [{"nom": "TOEIC 950", "emetteur": "ETS", "date": "2023-05"}], "formations": [], "competences": ["Finance"]}})
+    ctx, page, errs = await TZ.ctx_for(b, db)
+    await page.goto(TZ.B + "parcours.html")
+    try:
+        await page.wait_for_selector("#linkedin-import:not([hidden])", timeout=15000, state="attached")
+        t = await page.inner_text("#linkedin-import")
+        verif("Parcours : proposition « Trouvé sur ton LinkedIn » (3 éléments)", "3 élément(s)" in t and "Private Equity Intern" in t and "TOEIC" in t, t[:300])
+        n0 = len(db.elements)
+        await page.evaluate("document.querySelector('[data-li-ajouter]').click()"); await page.wait_for_timeout(1200)
+        cats = sorted((e.get("categorie"), e.get("sous_type")) for e in db.elements[n0:])
+        verif("Parcours : 2 stages et 1 certificat ajoutés", cats == [("certificat", "Anglais (TOEIC, TOEFL, IELTS…)"), ("stage", "Autre contrat"), ("stage", "Stage")], cats)
+        verif("Parcours : proposition marquée vue", bool(db.profil.get("linkedin_vu_le")))
+    except Exception as e:
+        verif("Parcours : proposition LinkedIn", False, str(e)[:150])
+    verif("Parcours LinkedIn : aucune erreur", not errs, errs); await ctx.close()
+
 async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch(executable_path=TZ._CHROME, args=["--no-sandbox"])
-        await admin(b); await non_termine(b); await compte(b); await inscription(b)
+        await admin(b); await non_termine(b); await compte(b); await inscription(b); await linkedin(b)
         print("BILAN suivi : %d OK, %d KO" % (OK, KO))
 asyncio.run(main())

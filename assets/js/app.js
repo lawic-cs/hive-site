@@ -1974,7 +1974,7 @@
       champ("Quel métier vises-tu à la sortie de l'école ? *", '<input name="metier_autre" maxlength="80" placeholder="Ex. juriste d\'affaires, chef de projet événementiel"' + (fam === "autre" ? " required" : "") + val(autre ? mv : null) + ">") + "</div>" +
       '<p class="help">Le métier de ton premier emploi après le diplôme, pas celui de ton prochain stage.</p>' +
       champ("Ton profil LinkedIn *", '<input name="linkedin_url" type="text" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" required maxlength="300" placeholder="linkedin.com/in/ton-nom"' + val(p.linkedin_url) + ">") +
-      '<p class="help">Sur l\'appli LinkedIn : ton profil, puis « … » et « Partager via », puis « Copier ». Le lien avec ou sans https:// marche.</p>' +
+      '<p class="help">Sur l\'appli LinkedIn : ton profil, puis « … » et « Partager via », puis « Copier ». Le lien avec ou sans https:// marche. En le donnant, tu acceptes que Hive lise ton profil public pour pré-remplir ton parcours (<a href="cgu.html#linkedin">en savoir plus</a>).</p>' +
       champ("Ton objectif en une phrase", '<textarea name="objectif" maxlength="500" placeholder="' + esc("Ex. un stage de césure" + (villeDe(CTX && CTX.campus) ? " à " + villeDe(CTX && CTX.campus) : "") + " en juillet " + (new Date().getFullYear() + 1) + " dans le métier que je vise") + '">' + esc(p.objectif || "") + "</textarea>") +
       zoneDictee();
   }
@@ -2641,6 +2641,13 @@
         if (difficultes.length) h += "<h4>Difficultés signalées</h4><ul>" + difficultes.map(function (x) {
           return "<li><strong>" + esc(x.element || "") + "</strong> · " + esc(dateFr(x.created_at)) + ' · <span class="muted">' + esc(x.statut) + "</span><br>« " + esc(x.message) + " »</li>";
         }).join("") + "</ul>" + (p.email ? '<a class="btn btn--ghost btn--sm" href="mailto:' + esc(p.email) + '?subject=' + encodeURIComponent("Ton parcours Hive") + '">Lui répondre</a>' : "");
+        var li = p.linkedin_data;
+        if (li) h += "<h4>Profil LinkedIn (lu le " + esc(dateFr(p.linkedin_lu_le)) + ")</h4>" + (li.titre ? "<p>" + esc(li.titre) + (li.lieu ? " · " + esc(li.lieu) : "") + "</p>" : "") +
+          ((li.experiences || []).length ? "<ul>" + li.experiences.map(function (e) { return "<li>" + esc([e.poste, e.entreprise, e.duree, e.debut].filter(Boolean).join(" · ")) + "</li>"; }).join("") + "</ul>" : "") +
+          ((li.formations || []).length ? '<p class="muted">Formations : ' + esc(li.formations.map(function (f) { return [f.ecole, f.diplome, f.fin].filter(Boolean).join(" "); }).join(" ; ")) + "</p>" : "") +
+          ((li.certifications || []).length ? '<p class="muted">Certifications : ' + esc(li.certifications.map(function (x) { return x.nom; }).join(", ")) + "</p>" : "") +
+          ((li.competences || []).length ? '<p class="muted">Compétences : ' + esc(li.competences.join(", ")) + "</p>" : "");
+        else if (p.linkedin_etat) h += '<p class="muted">LinkedIn : ' + esc(p.linkedin_etat) + "</p>";
         return '<div class="admin-parcours"><h3>Parcours</h3>' + h + "</div>";
       }
 
@@ -4035,6 +4042,67 @@
       toast(avant !== st.poste ? "Parcours recalculé " + pourTrack(M()) + ". Ce que tu as déjà fait est conservé." : (avantA !== st.annee ? "Programme adapté à ton année : " + ANNEE_COURT[st.annee] + "." : "Parcours mis à jour."));
     });
 
+    /* Profil LinkedIn lu par Hive (19/12, fonction lire-linkedin) : l'élève ajoute ses expériences et certifications en un clic */
+    function typeContrat(t, poste) {
+      var x = ((t || "") + " " + (poste || "")).toLowerCase();
+      if (/intern|stage|stagiaire|trainee/.test(x)) return "Stage";
+      if (/apprenti|alternan/.test(x)) return "Alternance";
+      if (/part-time|temps partiel|job|étudiant|student/.test(x)) return "Job étudiant";
+      if (/contract|cdd|seasonal|saisonnier|temporary/.test(x)) return "CDD";
+      return "Autre contrat";
+    }
+    function typeCertif(n) {
+      var x = String(n || "").toLowerCase();
+      if (/toeic|toefl|ielts|cambridge|linguaskill/.test(x)) return "Anglais (TOEIC, TOEFL, IELTS…)";
+      if (/voltaire|projet voltaire/.test(x)) return "Français (Voltaire…)";
+      if (/\bamf\b|cfa|frm|caia|bloomberg|bmc/.test(x)) return "Finance (AMF, CFA…)";
+      return "Autre";
+    }
+    function propositionsLinkedin() {
+      var d = pr && pr.linkedin_data;
+      if (!d) return [];
+      var deja = (st.elements || []).map(function (e) { return norm((e.titre || "") + "|" + (e.structure || "")); });
+      var exp = (d.experiences || []).filter(function (e) { return e.poste && e.debut; }).map(function (e) {
+        return { categorie: "stage", periode: periodeDuStage(e.debut.length === 4 ? e.debut + "-06-01" : e.debut + "-01"), sous_type: typeContrat(e.type, e.poste), titre: e.poste.slice(0, 200), structure: e.entreprise,
+          detail: ["Depuis LinkedIn", e.duree, e.lieu].filter(Boolean).join(" · ") };
+      });
+      var cer = (d.certifications || []).filter(function (c0) { return c0.nom; }).map(function (c0) {
+        return { categorie: "certificat", periode: c0.date ? periodeDuStage(c0.date.length === 4 ? c0.date + "-06-01" : c0.date + "-01") : (["L3", "M1", "C1", "C2", "M2"].indexOf(pr.annee_actuelle) !== -1 ? pr.annee_actuelle : "M1"), sous_type: typeCertif(c0.nom), titre: c0.nom.slice(0, 200), structure: c0.emetteur, detail: "Depuis LinkedIn" };
+      });
+      return exp.concat(cer).filter(function (x) { return x.periode && deja.indexOf(norm(x.titre + "|" + (x.structure || ""))) === -1; });
+    }
+    function renderLinkedin() {
+      if (!session || !c || !pr) return;
+      var el = $("#linkedin-import");
+      if (!el) { $("#plan").insertAdjacentHTML("beforebegin", '<section class="glass card linkedin-import" id="linkedin-import" data-tab="plan" aria-live="polite" hidden></section>'); el = $("#linkedin-import"); }
+      var props = propositionsLinkedin();
+      if (pr.linkedin_etat === "en cours") { el.hidden = false; el.innerHTML = '<p class="muted">Hive lit ton profil LinkedIn pour pré-remplir ton parcours… Reviens dans une minute.</p>'; return; }
+      if (!pr.linkedin_data || pr.linkedin_vu_le || !props.length) { el.hidden = true; el.innerHTML = ""; return; }
+      el.hidden = false;
+      el.innerHTML = '<div class="section-head"><h2>Trouvé sur ton LinkedIn</h2><span class="muted">' + props.length + " élément(s)</span></div>" +
+        "<p>Coche ce que tu veux ajouter à ton parcours : Hive les range à la bonne période et en tient compte dans ton avis.</p>" +
+        '<ul class="linkedin-liste">' + props.map(function (x, i) {
+          return '<li><label class="check-line"><input type="checkbox" data-li="' + i + '" checked><span><strong>' + esc(x.titre) + "</strong>" + (x.structure ? " · " + esc(x.structure) : "") +
+            ' <span class="muted">· ' + esc(x.sous_type) + " · " + esc(({ L3: "L3", M1: "M1", C1: "Césure P1", C2: "Césure P2", M2: "M2" })[x.periode] || x.periode) + "</span></span></label></li>";
+        }).join("") + "</ul>" +
+        '<div class="pack__actions"><button type="button" class="btn btn--sm" data-li-ajouter>Ajouter à mon parcours</button><button type="button" class="btn btn--ghost btn--sm" data-li-non>Pas maintenant</button></div>';
+      el.onclick = async function (e) {
+        var aj = e.target.closest("[data-li-ajouter]"), non = e.target.closest("[data-li-non]");
+        if (!aj && !non) return;
+        e.target.disabled = true;
+        var n = 0;
+        if (aj) for (var i = 0; i < props.length; i++) {
+          var cb = el.querySelector('[data-li="' + i + '"]');
+          if (cb && cb.checked && await enregistrerElement(props[i])) n++;
+        }
+        var vu = new Date().toISOString();
+        await c.from("profils").update({ linkedin_vu_le: vu }).eq("id", pr.id);
+        pr.linkedin_vu_le = vu;
+        renderLinkedin(); renderAll(); renderStage();
+        if (aj) { toast(n + " élément(s) ajouté(s) à ton parcours."); track("linkedin_import"); }
+      };
+    }
+
     /* Stage signé : point définitif qui déclenche la recherche de logement près du stage */
     var box = $("#stage"), stageOuvert = false;
     function stageInfo() {
@@ -4267,7 +4335,7 @@
     await chargerHistorique();
     if (apercu) installerApercu();
     if (limite) installerLimite();
-    renderAll(); renderStage();
+    renderAll(); renderStage(); renderLinkedin();
     if (apercu) renderApercu();
     if (session && !limite && !pr.annee_actuelle) {
       $("#traj-aide").textContent = "Dis-nous où tu en es : ton programme s'adapte à ton année, même si tu découvres Hive en M2.";

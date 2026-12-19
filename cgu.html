@@ -19,7 +19,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Outfit:wght@400;500;600&display=swap" media="print" onload="this.media=\'all\'">
   <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Outfit:wght@400;500;600&display=swap"></noscript>
-  <link rel="stylesheet" href="assets/css/hive.css?v=20261219c">
+  <link rel="stylesheet" href="assets/css/hive.css?v=20261219d">
 </head>
 <body data-page="cgu">
 <div class="app">
@@ -70,15 +70,17 @@
             <li>tes critères de recherche : budget, surface, dates, quartiers, statut de recherche ;</li>
             <li>ton dossier : type de garantie, visa Visale, première location, lien DossierFacile ;</li>
             <li>ton parcours : métier visé, profil LinkedIn, objectif ;</li>
+            <li>les informations publiques de ton profil LinkedIn (titre, expériences, formations, compétences, certifications, langues), lues à partir du lien que tu donnes ;</li>
             <li>tes candidatures, tes réponses aux propositions de Hive et, si tu le signales, ton départ de ton logement.</li>
           </ul>
+          <p id="linkedin"><strong>Profil LinkedIn :</strong> en indiquant le lien de ton profil LinkedIn, tu acceptes que Hive lise les informations publiques de ce profil pour pré-remplir ton parcours (stages, formations, certifications), calculer ton avis Hive et te conseiller. Cette lecture passe par le service Apify. Tu peux retirer ton lien à tout moment depuis ton compte : Hive efface alors les informations lues.</p>
           <p>Hive ne stocke aucun document : tes pièces restent sur DossierFacile, le service de l'État, et tu choisis de partager ou non ton lien.</p>
           <p><strong>Pourquoi :</strong> vérifier que tu es étudiant·e, te proposer des logements adaptés à ton campus et à tes critères, transmettre tes candidatures et construire ton parcours.</p>
           <p><strong>Qui y a accès :</strong></p>
           <ul>
             <li>l'équipe Hive ;</li>
             <li>l'agence ou le propriétaire de chaque logement pour lequel tu postules ou demandes une visite : ton identité, tes coordonnées, ta garantie et ton lien DossierFacile ;</li>
-            <li>les prestataires techniques de Hive : Supabase pour la base de données (serveurs à Paris), GitHub pour l'hébergement du site, et Microsoft Clarity pour la mesure d'audience si tu l'acceptes.</li>
+            <li>les prestataires techniques de Hive : Supabase pour la base de données (serveurs à Paris), GitHub pour l'hébergement du site, Apify pour la lecture de ton profil LinkedIn public, Brevo pour l'envoi des mails, et Microsoft Clarity pour la mesure d'audience si tu l'acceptes.</li>
           </ul>
           <p>Hive ne vend pas tes données.</p>
           <p><strong>Dictée :</strong> si tu utilises le bouton « Dicter », c'est le service de reconnaissance vocale de ton navigateur qui transforme ta voix en texte (Google pour Chrome, Apple pour Safari, Microsoft pour Edge). Hive ne reçoit pas ta voix, seulement le texte.</p>
@@ -131,8 +133,8 @@
   </main>
 </div>
 <script src="assets/vendor/supabase.js"></script>
-<script src="assets/js/data.js?v=20261219c"></script>
-<script src="assets/js/carriere.js?v=20261219c"></script>
-<script src="assets/js/app.js?v=20261219c"></script>
+<script src="assets/js/data.js?v=20261219d"></script>
+<script src="assets/js/carriere.js?v=20261219d"></script>
+<script src="assets/js/app.js?v=20261219d"></script>
 </body>
 </html>

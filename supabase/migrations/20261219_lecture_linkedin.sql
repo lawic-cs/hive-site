@@ -1,0 +1,4 @@
+-- 19/12 (appliquée avec apply_migration « lecture_linkedin ») : profil LinkedIn public lu par la fonction lire-linkedin (Apify, secret APIFY_TOKEN).
+-- profils : linkedin_data (résumé : titre, lieu, expériences, formations, certifications, langues, compétences), linkedin_etat, linkedin_lu_le, linkedin_url_lu ;
+-- linkedin_vu_le (l'élève a vu la proposition ; GRANT UPDATE). Déclencheur lien_linkedin_change : lien changé ou retiré => données effacées,
+-- puis net.http_post vers lire-linkedin si un lien est donné. La fonction lit au plus une fois par jour et par profil, sauf lien changé.

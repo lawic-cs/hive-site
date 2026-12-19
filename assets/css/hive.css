@@ -1139,3 +1139,6 @@ a[target="_blank"]:not([href^="cgu"])::after { content: "\00a0\2197"; font-size:
 .parrainage__lien { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .parrainage__lien input { flex: 1; min-width: 0; width: 100%; }
 .suivi-form { display: flex; flex-direction: column; gap: 8px; padding: 12px; margin: 8px 0; border-radius: 14px; background: rgba(0,0,0,.03); }
+
+/* Import LinkedIn (19/12) */
+.linkedin-liste { list-style: none; padding: 0; margin: 8px 0; display: flex; flex-direction: column; gap: 6px; }
