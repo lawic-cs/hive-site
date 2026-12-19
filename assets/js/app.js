@@ -1785,7 +1785,7 @@
   function pourTrack(t) { return t && t.theorique ? "pour " + t.nom : "en M&A"; }
   function etapesDe(p) { var m = p.motif || "les deux"; return m === "logement" ? ["criteres", "dossier"] : (m === "parcours" ? ["parcours"] : ["criteres", "dossier", "parcours"]); }
   function etapeFaite(p, e) {
-    if (e === "criteres") return !!(p.budget_max && p.date_entree);
+    if (e === "criteres") return p.statut_recherche === "logé" || !!(p.budget_max && p.date_entree);
     if (e === "dossier") return !!p.garantie;
     if (e === "parcours") return !!(p.metier_vise && p.linkedin_url);
     return false;
@@ -1865,10 +1865,20 @@
       champ("Téléphone", '<input name="telephone" type="tel" maxlength="30" autocomplete="tel"' + val(p.telephone) + ">") +
       "</div>" + '<div class="form-grid form-grid--3">' + champsProgramme(p) + "</div>" + champCampus(p) +
       (avecMotif ? '<div class="form-grid">' + champ("Comment as-tu connu Hive ?", sel("connu_par", CONNU_PAR, p.connu_par || "", "Choisis une réponse")) +
-        champ("Qui t'a recommandé Hive ? <span class=\"muted\">(son email, facultatif)</span>", '<input name="parrain_email" type="email" maxlength="200" autocomplete="off" placeholder="prenom.nom@exemple.fr"' + val(p.parrain_email) + ">") + "</div>" +
-        ((store.get("parrain", null) || {}).code ? '<p class="help">Tu viens du lien d\'un ami : il est déjà enregistré, rien à remplir.</p>' : "") : "");
+        ((store.get("parrain", null) || {}).code
+          ? champ("Qui t'a recommandé Hive ?", '<input name="parrain_email" type="text" readonly data-parrain-auto value="Ton ami (lien de parrainage)">') + "</div>" +
+            '<p class="help">Tu viens du lien d\'un ami : il est déjà enregistré, rien à remplir.</p>' + (setTimeout(remplirParrain, 0) && "")
+          : champ("Qui t'a recommandé Hive ? <span class=\"muted\">(son email, facultatif)</span>", '<input name="parrain_email" type="email" maxlength="200" autocomplete="off" placeholder="prenom.nom@exemple.fr"' + val(p.parrain_email) + ">") + "</div>") : "");
   }
   /* Réponse déclarée à l'inscription (07/12), en plus de l'origine mesurée (UTM) */
+  /* Lien de parrainage (19/12) : on affiche qui recommande (prénom, email masqué), l'adresse complète reste cachée */
+  async function remplirParrain() {
+    var i = $("[data-parrain-auto]"), lp = store.get("parrain", null), c0 = sb();
+    if (!i || !lp || !lp.code || !c0) return;
+    var r = await c0.rpc("parrain_apercu", { p_code: lp.code });
+    var x = r && r.data && r.data[0];
+    if (x && i.isConnected) i.value = x.prenom + " · " + x.email_masque;
+  }
   var CONNU_PAR = ["Instagram", "Facebook", "LinkedIn", "TikTok", "Un·e ami·e ou camarade", "BDE ou association", "Junior-Entreprise", "Mon école", "Une agence immobilière", "Recherche Google", "Autre"];
   function lireBienvenue(f) {
     var d = Object.assign({
@@ -1881,7 +1891,7 @@
     var mo = f.querySelector('[name="motif"]:checked');
     if (mo) d.motif = mo.value;
     if (f.connu_par) d.connu_par = f.connu_par.value || null;
-    if (f.parrain_email) d.parrain_email = f.parrain_email.value.trim().toLowerCase() || null;
+    if (f.parrain_email && !f.parrain_email.readOnly) d.parrain_email = f.parrain_email.value.trim().toLowerCase() || null;
     var lp = store.get("parrain", null);
     if (f.parrain_email && lp && lp.code) d.parrain_ref = lp.code;
     return d;
@@ -1895,14 +1905,15 @@
       '<fieldset class="choices" data-ameliorations><legend>Ce que tu veux améliorer</legend><div class="pills">' +
       AMELIORATIONS.map(function (x) { return '<label class="pill-check"><input type="checkbox" name="ameliorations" value="' + esc(x) + '"' + (a.indexOf(x) !== -1 ? " checked" : "") + "><span>" + esc(x) + "</span></label>"; }).join("") +
       "</div></fieldset>" +
-      '<div class="form-grid">' +
+      '<div data-criteres-recherche><div class="form-grid">' +
       champ("Budget maximum, charges comprises (€/mois) *", '<input name="budget_max" type="number" min="100" max="5000" step="10" required' + val(p.budget_max) + ">") +
       champ("Surface minimum (m²)", '<input name="surface_min" type="number" min="0" max="300"' + val(p.surface_min) + ">") +
       champ("Meublé", sel("meuble", [["oui", "Meublé"], ["non", "Non meublé"], ["indifférent", "Peu importe"]], p.meuble || "indifférent")) +
       champ("Date d'entrée souhaitée *", '<input name="date_entree" type="date" required' + futur() + val(p.date_entree) + ">") +
       champ("Durée", sel("duree", ["6 mois ou moins", "1 an", "2 ans ou plus"], p.duree, "Choisir")) +
       champ("Quartiers préférés", '<input name="quartiers" maxlength="300" placeholder="Ex. 6e, 8e, près du métro"' + val(p.quartiers) + ">") +
-      "</div>" + formZone(p, CTX && CTX.campusVu);
+      "</div>" + formZone(p, CTX && CTX.campusVu) + "</div>" +
+      '<p class="help" data-criteres-loge hidden>Pas besoin de budget ni de date pour l\'instant : tu pourras les indiquer depuis ton compte le jour où tu chercheras.</p>';
   }
   function champCampus(p) {
     var liste = ((CTX && CTX.liste) || []).filter(function (x) { return x.statut === "validé" || x.id === p.campus_id; });
@@ -2206,7 +2217,18 @@
       var f = $("#form-etape"), etape = etapeVue || m.profil.etape;
       var am = f.querySelector("[data-ameliorations]");
       brancherZone(f, m.profil);
-      function majAm() { if (am) am.hidden = (f.querySelector('[name="statut_recherche"]:checked') || {}).value !== "en veille"; }
+      function majAm() {
+        var sr = (f.querySelector('[name="statut_recherche"]:checked') || {}).value;
+        if (am) am.hidden = sr !== "en veille";
+        /* « Je suis logé·e, je ne cherche pas » (19/12) : budget, date et zone ne sont pas demandés */
+        var bloc = f.querySelector("[data-criteres-recherche]"), note = f.querySelector("[data-criteres-loge]");
+        if (bloc) {
+          var loge = sr === "logé";
+          bloc.hidden = loge; if (note) note.hidden = !loge;
+          if (f.budget_max) f.budget_max.required = !loge;
+          if (f.date_entree) f.date_entree.required = !loge;
+        }
+      }
       majAm();
       if (f.campus_lieu) brancherAdresseLibre(f.campus_lieu, null);
       f.addEventListener("change", function (e) {
@@ -2276,6 +2298,8 @@
         if ("campus_id" in data) CTX = null;
         track(apres ? "profil_modifie": (data.etape === "en attente" ? "inscription_envoyee" : cible + "_ok"));
         if (apres) toast("C'est enregistré.");
+        /* Fin de l'inscription (19/12) : direction la recherche de logement (le parcours pour qui ne vient que pour lui) */
+        if (!apres && data.etape === "en attente") { var mo = data.motif || m.profil.motif; window.location.href = mo === "parcours" ? "parcours.html" : "index.html"; return; }
         afficher();
       });
     }

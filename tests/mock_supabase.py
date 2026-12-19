@@ -89,6 +89,8 @@ class DB:
             dur = {"foot-walking": 1320, "cycling-regular": 1560, "driving-car": 1200}[d["profil"]]
             return await route.fulfill(status=200, content_type="application/json", headers={"Access-Control-Allow-Origin": "*"},
                 body=json.dumps({"duree": dur, "distance": 9800, "geometrie": {"type": "LineString", "coordinates": [d["depart"], d["arrivee"]]}, "source": "openrouteservice"}))
+        if path == "/rest/v1/rpc/parrain_apercu":
+            return await ok([{"prenom": "Loïc", "email_masque": "l•••@gmail.com"}])
         if path == "/rest/v1/rpc/mes_filleuls":
             return await ok([{"inscrits": 2, "loges": 1}])
         if path == "/rest/v1/rpc/est_admin":

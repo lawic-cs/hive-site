@@ -175,8 +175,8 @@ async def immo_inscription(b):
             await page.fill("#form-etape [name=dossier_lien]", "https://www.dossierfacile.logement.gouv.fr/file/abc123")
             await page.click("#form-etape [type=submit]"); await page.wait_for_timeout(900)
         R.check(P, "dossier complet → en attente de validation", db.profil["etape"] == "en attente", f"étape={db.profil['etape']} garantie={db.profil.get('garantie')} dossier={db.profil.get('dossier_lien')}")
-        R.note(P, "écran d'attente", (await page.inner_text("#compte"))[:260].replace("\n", " | "))
-        await page.screenshot(path=SHOTS + "/immo-attente.png", full_page=True)
+        await page.wait_for_timeout(600)
+        R.check(P, "fin d'inscription : direction la page des logements (19/12)", page.url.split("?")[0].endswith("index.html"), page.url)
     await etape(P, "Dossier", s3())
     async def s4():
         await page.goto(B + "index.html"); await page.wait_for_timeout(1200)

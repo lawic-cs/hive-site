@@ -66,12 +66,12 @@ Fonctions utiles : `shell` (menu), `sb` (client Supabase), `contexte` (campus de
 
 ```
 pip install playwright --break-system-packages   # si besoin ; navigateur : /usr/bin/google-chrome ou CHROME_PATH
-python3 tests/campagne.py tout 2>&1 | grep -E "^✘|BILAN"     # attendu : BILAN tout : 242 OK, 0 KO
+python3 tests/campagne.py tout 2>&1 | grep -E "^✘|BILAN"     # attendu : BILAN tout : 243 OK, 0 KO
 python3 tests/test_objectif.py 2>&1 | grep -E "^✘|BILAN"     # attendu : 26 OK, 0 KO
 python3 tests/test_origine.py 2>&1 | grep -E "^✘|BILAN"      # attendu : 9 OK, 0 KO
 python3 tests/test_fiche_zone.py 2>&1 | grep -E "^✘|BILAN"   # attendu : 4 OK, 0 KO
 python3 tests/test_recherche.py 2>&1 | grep -E "^✘|BILAN"    # attendu : 30 OK, 0 KO
-python3 tests/test_suivi.py 2>&1 | grep -E "^✘|BILAN"        # attendu : 37 OK, 0 KO
+python3 tests/test_suivi.py 2>&1 | grep -E "^✘|BILAN"        # attendu : 41 OK, 0 KO
 ```
 Les autres `tests/test_*.py` impriment des constats ciblés (parcours, admin, mobile, zone…) : lance ceux du sujet.
 Le faux Supabase (`tests/mock_supabase.py`) ne simule pas les règles RLS : vérifie-les en SQL (voir plus haut).
@@ -79,7 +79,7 @@ Si un comportement change exprès, mets le test à jour dans le même commit. Ca
 
 ## Mettre en ligne
 
-1. Change la version de cache dans toutes les pages : `?v=AAAAMMJJ` + une lettre (aujourd'hui `20261219g`), par exemple
+1. Change la version de cache dans toutes les pages : `?v=AAAAMMJJ` + une lettre (aujourd'hui `20261219h`), par exemple
    `grep -rl "v=20261204e" --include=*.html . | xargs sed -i 's/v=20261204e/v=20261204f/g'`.
 2. Tests verts, puis commit sur `main` (message court en français) et `git push`. GitHub Pages publie en 1 à 2 minutes.
 3. Coche le sujet dans `docs/TODO.md` (date + 1 ligne de résultat) dans le même commit.

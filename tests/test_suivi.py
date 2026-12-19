@@ -71,6 +71,9 @@ async def inscription(b):
         verif("Inscription : champ « Qui t'a recommandé Hive ? »", True)
         try: await page.wait_for_function("document.getElementById('compte').innerText.includes(\"lien d'un ami\")", timeout=5000); ok = True
         except Exception: ok = False
+        await page.wait_for_timeout(500)
+        pv = await page.input_value('input[name="parrain_email"]')
+        verif("Inscription : parrain rempli tout seul (prénom, email masqué)", pv == "Loïc · l•••@gmail.com", pv)
         verif("Inscription : lien d'un ami reconnu", ok, "" if ok else (await page.evaluate("localStorage.getItem('hive.parrain')"), (await page.inner_text("#compte"))[-300:]))
     except Exception as e:
         verif("Inscription : champ « Qui t'a recommandé Hive ? »", False, str(e)[:100])
@@ -132,9 +135,24 @@ async def savoirs_rapides(b):
         verif("Pastilles savoir-faire", False, str(e)[:150])
     verif("Pastilles : aucune erreur", not errs, errs); await ctx.close()
 
+async def loge(b):
+    db = DB(statut="en attente", etape="criteres"); db.profil.update({"motif": "logement", "budget_max": None, "date_entree": None})
+    ctx, page, errs = await TZ.ctx_for(b, db)
+    await page.goto(TZ.B + "compte.html")
+    try:
+        await page.wait_for_selector('#form-etape [name="statut_recherche"]', timeout=15000)
+        await page.check('#form-etape [name="statut_recherche"][value="logé"]')
+        cache = await page.evaluate("document.querySelector('[data-criteres-recherche]').hidden")
+        verif("Logé : budget, date et zone masqués", cache is True)
+        await page.click("#form-etape [type=submit]"); await page.wait_for_timeout(900)
+        verif("Logé : étape enregistrée sans budget ni date", db.profil.get("statut_recherche") == "logé" and db.profil.get("budget_max") is None and db.profil.get("etape") != "criteres", (db.profil.get("statut_recherche"), db.profil.get("etape")))
+    except Exception as e:
+        verif("Logé : étape critères", False, str(e)[:150])
+    verif("Logé : aucune erreur", not errs, errs); await ctx.close()
+
 async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch(executable_path=TZ._CHROME, args=["--no-sandbox"])
-        await admin(b); await non_termine(b); await compte(b); await inscription(b); await linkedin(b); await savoirs_rapides(b)
+        await admin(b); await non_termine(b); await compte(b); await inscription(b); await linkedin(b); await savoirs_rapides(b); await loge(b)
         print("BILAN suivi : %d OK, %d KO" % (OK, KO))
 asyncio.run(main())
