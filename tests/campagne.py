@@ -471,6 +471,7 @@ async def parcours_interactions(b):
         await page.keyboard.press("Escape"); await page.wait_for_timeout(100)
         for i in range(2):
             for _ in range(2): await page.click(f'#savoirs-contenu [data-savoir="{i}"]'); await page.wait_for_timeout(300)
+        await page.wait_for_timeout(900)  # enregistrement 500 ms après le dernier clic (19/12)
         R.check(P, "savoir-faire passés à « maîtrisé »", sum(1 for e in db.elements if e["categorie"] == "savoir" and e.get("statut") == "maitrise") == 2)
         av1 = await txt(page, "#jauge .jauge-avis__niveau")
         R.check(P, "l'avis monte avec le travail", int(re.search(r"(\d+)/100", av1).group(1)) > int(re.search(r"(\d+)/100", av0).group(1)), f"{av0} → {av1}")
@@ -553,6 +554,7 @@ async def parcours_preparation(b):
         R.check(P, "2 événements proposés ce semestre, « dépend du lieu »", await page.locator("[data-pilier=evenements] li").count() == 2 and "dépend du lieu" in ev, ev[:160])
         R.check(P, "networking : conseil de commencer par les événements", "événements networking" in await txt(page, "[data-pilier=operationnels]"))
         for _ in range(2): await page.click("[data-pil-savoir='0']"); await page.wait_for_timeout(300)
+        await page.wait_for_timeout(900)
         R.check(P, "maîtrise passée à « maîtrisé » (savoir-faire)", any(e["categorie"] == "savoir" and e["titre"] == "Modélisation LBO" and e.get("statut") == "maitrise" for e in db.elements))
         await page.click("[data-pil-ajout=rh]"); await page.wait_for_timeout(200)
         R.check(P, "formulaire networking : sous-type RH proposé et choisi", await page.input_value("dialog[open] [name=sous_type]") == "Échange avec un recruteur (RH)")

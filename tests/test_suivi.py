@@ -108,9 +108,33 @@ async def linkedin(b):
         verif("Parcours : proposition LinkedIn", False, str(e)[:150])
     verif("Parcours LinkedIn : aucune erreur", not errs, errs); await ctx.close()
 
+async def savoirs_rapides(b):
+    db = DB(admin=True); db.profil.update({"motif": "les deux", "annee_actuelle": "M1", "metier_vise": "Analyste M&A · Mid Cap"})
+    db.elements.append({"id": "autre-eleve", "user_id": "un-autre-eleve", "categorie": "savoir", "titre": "Merge model", "statut": "maitrise", "created_at": "2026-12-18T10:00:00Z"})
+    ctx, page, errs = await TZ.ctx_for(b, db)
+    await page.goto(TZ.B + "parcours.html")
+    try:
+        await page.wait_for_selector("[data-pil-savoir]", timeout=15000, state="attached")
+        avant = await page.evaluate("[...document.querySelectorAll('[data-pil-savoir]')].map(b => b.className + '|' + b.textContent)")
+        verif("Admin : ses pastilles ne montrent pas celles d'un autre élève", not any("Merge model" in x and "maitrise" in x for x in avant), avant)
+        await page.evaluate("document.querySelector('[data-pil-savoir=\"0\"]').click()")
+        cls = await page.evaluate("document.querySelector('[data-pil-savoir=\"0\"]').className")
+        verif("Pastille : change tout de suite (avant l'enregistrement)", "en_cours" in cls, cls)
+        await page.evaluate("document.querySelector('[data-pil-savoir=\"0\"]').click()")
+        await page.evaluate("document.querySelector('[data-pil-savoir=\"1\"]').click()")
+        await page.wait_for_timeout(1500)
+        mine = sorted((e["titre"], e["statut"]) for e in db.elements if e.get("categorie") == "savoir" and e.get("user_id", "") != "un-autre-eleve")
+        verif("Pastilles : une ligne par savoir-faire, au dernier état", len(mine) == 2 and mine[0][1] in ("maitrise", "en_cours") and {s for _, s in mine} == {"maitrise", "en_cours"}, mine)
+        await page.evaluate("document.querySelector('[data-pil-savoir=\"1\"]').click()"); await page.wait_for_timeout(1200)
+        mine2 = sorted((e["titre"], e["statut"]) for e in db.elements if e.get("categorie") == "savoir" and e.get("user_id", "") != "un-autre-eleve")
+        verif("Pastilles : nouveau clic après enregistrement pris en compte", len(mine2) == 2 and ("maitrise" in [s for _, s in mine2]) and mine2 != mine, mine2)
+    except Exception as e:
+        verif("Pastilles savoir-faire", False, str(e)[:150])
+    verif("Pastilles : aucune erreur", not errs, errs); await ctx.close()
+
 async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch(executable_path=TZ._CHROME, args=["--no-sandbox"])
-        await admin(b); await non_termine(b); await compte(b); await inscription(b); await linkedin(b)
+        await admin(b); await non_termine(b); await compte(b); await inscription(b); await linkedin(b); await savoirs_rapides(b)
         print("BILAN suivi : %d OK, %d KO" % (OK, KO))
 asyncio.run(main())

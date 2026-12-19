@@ -111,7 +111,9 @@ class DB:
             if table == "clics_liens":
                 return await ok(self.sortants if self.admin else [])
             if table == "parcours_elements":
-                return await ok(list(self.elements))
+                rows = list(self.elements)
+                if "user_id" in q: rows = [e for e in rows if e.get("user_id", UID) == q["user_id"][0].replace("eq.", "")]
+                return await ok(rows)
             if table == "signalements":
                 rows = self.signaux
                 if "type" in q: rows = [x for x in rows if x["type"] == q["type"][0].replace("eq.", "")]
@@ -213,7 +215,8 @@ class DB:
             if table == "interets":
                 self.interets.append(dict(data, id=str(uuid.uuid4()))); return await route.fulfill(status=201, body="")
             if table == "parcours_elements":
-                self.elements.append(dict(data, id=str(uuid.uuid4()), user_id=UID, created_at="2026-11-30T15:00:00Z")); return await route.fulfill(status=201, body="")
+                row = dict(data, id=str(uuid.uuid4()), user_id=UID, created_at="2026-11-30T15:00:00Z"); self.elements.append(row)
+                return await route.fulfill(status=201, content_type="application/json", body=json.dumps(row if single else [row]))
             if table == "signalements":
                 self.signaux.append(dict(data, id=str(uuid.uuid4()), user_id=UID, statut="nouveau", created_at="2026-11-30T15:00:00Z")); return await route.fulfill(status=201, body="")
         return await ok({"message": "non géré " + req.method + " " + path}, 404)

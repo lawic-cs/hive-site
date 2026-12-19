@@ -781,8 +781,8 @@
     var c = sb();
     var res = await Promise.all([
       c.from("logements").select("*").order("prix"),
-      c.from("propositions").select("*").order("created_at", { ascending: false }),
-      c.from("candidatures").select("logement_id, type, statut")
+      c.from("propositions").select("*").eq("user_id", m.profil.id).order("created_at", { ascending: false }),
+      c.from("candidatures").select("logement_id, type, statut").eq("user_id", m.profil.id)
     ]);
     var all = res[0].data || [], props = res[1].data || [], cands = res[2].data || [];
     var byId = {};
@@ -1461,8 +1461,8 @@
     }
     document.title = l.titre + " · Hive";
     var res = await Promise.all([
-      c.from("candidatures").select("type, statut").eq("logement_id", l.id),
-      c.from("propositions").select("*").eq("logement_id", l.id).maybeSingle()
+      c.from("candidatures").select("type, statut").eq("logement_id", l.id).eq("user_id", (m.profil || {}).id || "aucun"),
+      c.from("propositions").select("*").eq("logement_id", l.id).eq("user_id", (m.profil || {}).id || "aucun").maybeSingle()
     ]);
     var cands = res[0].data || [], prop = res[1].data;
 
@@ -2394,8 +2394,8 @@
     async function monEspace(m) {
       var p = m.profil;
       var res = await Promise.all([
-        c.from("candidatures").select("id, type, statut, created_at, logements(id, titre, arrondissement, prix)").order("created_at", { ascending: false }),
-        c.from("propositions").select("id, reponse").is("reponse", null)
+        c.from("candidatures").select("id, type, statut, created_at, logements(id, titre, arrondissement, prix)").eq("user_id", p.id).order("created_at", { ascending: false }),
+        c.from("propositions").select("id, reponse").eq("user_id", p.id).is("reponse", null)
       ]);
       var cands = res[0].data || [], props = res[1].data || [];
       root.innerHTML =
@@ -3423,9 +3423,9 @@
     /* Historique : la base pour un élève connecté, le navigateur pour un visiteur (exemple de démonstration) */
     async function chargerHistorique() {
       if (session && c) {
-        var r = await c.from("parcours_elements").select("*").order("created_at");
+        var r = await c.from("parcours_elements").select("*").eq("user_id", pr.id).order("created_at");
         st.elements = r.error ? [] : (r.data || []);
-        var rt = await c.from("signalements").select("element, created_at").eq("type", "retour");
+        var rt = await c.from("signalements").select("element, created_at").eq("type", "retour").eq("user_id", pr.id);
         st.retours = {};
         (rt.data || []).forEach(function (x) { st.retours[x.element] = true; });
       } else {
@@ -4059,23 +4059,46 @@
       if (x.cat === "certificat") formElement("certificat", curPeriode(), null, { titre: x.prefill, sous_type: x.sous, depuisAction: true });
     });
     function curPeriode() { return st.annee === "diplome" ? "M2" : st.annee; }
-    $("#savoirs").addEventListener("click", async function (e) {
+    /* Savoir-faire (19/12) : la pastille change tout de suite à l'écran ; l'enregistrement suit en arrière-plan (500 ms après le dernier clic) */
+    var attenteSavoir = {};
+    function basculerSavoir(titre) {
+      var e = st.elements.filter(function (x) { return x.categorie === "savoir" && x.titre === titre; })[0];
+      var ids = STATUTS_SAVOIR.map(function (s) { return s[0]; }), suivant = ids[(Math.max(0, ids.indexOf(e ? e.statut : "a_travailler")) + 1) % ids.length];
+      if (e) e.statut = suivant;
+      else { e = { id: "tmp-" + Date.now() + "-" + Math.round(Math.random() * 1e6), categorie: "savoir", titre: titre, statut: suivant, periode: null, created_at: new Date().toISOString() }; st.elements.push(e); }
+      renderAll();
+      clearTimeout(attenteSavoir[titre]);
+      attenteSavoir[titre] = setTimeout(function () { sauverSavoir(titre); }, 500);
+    }
+    async function sauverSavoir(titre) {
+      var e = st.elements.filter(function (x) { return x.categorie === "savoir" && x.titre === titre; })[0];
+      if (!e) return;
+      if (!session || !c) { store.set("parcours.elements", st.elements); return; }
+      if (e._envoi) { e._encore = true; return; }
+      var statut = e.statut, r;
+      e._envoi = true;
+      if (String(e.id).indexOf("tmp-") === 0) {
+        r = await c.from("parcours_elements").insert({ categorie: "savoir", titre: titre, statut: statut, periode: null }).select("id").single();
+        if (!r.error && r.data) e.id = r.data.id;
+      } else {
+        r = await c.from("parcours_elements").update({ statut: statut }).eq("id", e.id).eq("user_id", pr.id);
+      }
+      e._envoi = false;
+      if (r.error) { toast("Ça n'a pas marché : " + r.error.message); await chargerHistorique(); renderAll(); return; }
+      if (e._encore || e.statut !== statut) { e._encore = false; sauverSavoir(titre); }
+    }
+    $("#savoirs").addEventListener("click", function (e) {
       var b = e.target.closest("[data-savoir]");
       if (!b) return;
       var sv = savoirs()[Number(b.getAttribute("data-savoir"))];
-      if (!sv) return;
-      var ids = STATUTS_SAVOIR.map(function (s) { return s[0]; }), suivant = ids[(Math.max(0, ids.indexOf(sv.statut)) + 1) % ids.length];
-      var ok = await enregistrerElement({ categorie: "savoir", titre: sv.titre, statut: suivant, periode: null }, sv.id);
-      if (ok) renderAll();
+      if (sv) basculerSavoir(sv.titre);
     });
     $("#preparation").addEventListener("click", async function (e) {
       var b = e.target.closest("[data-pil-savoir],[data-pil-ajout],[data-pil-livre],[data-pil-formation],[data-pil-evenement]");
       if (!b) return;
       if (b.hasAttribute("data-pil-savoir")) {
         var sv = maitrisesPoste()[Number(b.getAttribute("data-pil-savoir"))];
-        if (!sv) return;
-        var ids = STATUTS_SAVOIR.map(function (s) { return s[0]; }), suivant = ids[(Math.max(0, ids.indexOf(sv.statut)) + 1) % ids.length];
-        if (await enregistrerElement({ categorie: "savoir", titre: sv.titre, statut: suivant, periode: null }, sv.id)) renderAll();
+        if (sv) basculerSavoir(sv.titre);
         return;
       }
       var pil = st.pil || {}, a = b.getAttribute("data-pil-ajout");
