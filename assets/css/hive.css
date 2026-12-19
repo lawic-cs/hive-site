@@ -1124,3 +1124,13 @@ body:not(.shell-ok) .page { padding-top: 60px; }
 .visiteur .toolbar, .visiteur .map-wrap, .visiteur .page-head__actions .search { display: none; }
 .vitrine-campus { align-self: flex-start; flex-wrap: wrap; }
 .vitrine-campus select { max-width: 100%; }
+
+/* Quand chercher (15/12) */
+.quand { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 12px 14px; border-radius: 18px; margin-top: 10px; }
+.card.quand { margin-top: 0; }
+.quand__texte { flex: 1; min-width: 200px; display: flex; flex-direction: column; gap: 2px; font-size: 14px; line-height: 20px; }
+.quand--maintenant strong, .quand--rouge strong { color: #b45309; }
+
+/* Lien vers un autre site (19/12) : une flèche dit qu'un nouvel onglet s'ouvre (Clarity comptait ces clics comme « morts ») */
+a[target="_blank"]:not([href^="cgu"])::after { content: "\00a0\2197"; font-size: .85em; opacity: .7; text-decoration: none; display: inline-block; }
+.leaflet-control-attribution a[target="_blank"]::after, .credit a[target="_blank"]::after { content: none; }

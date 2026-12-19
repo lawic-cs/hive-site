@@ -802,6 +802,7 @@
 
     /* Zone de recherche : bandeau, modification et carte */
     if (!$("#zone-barre")) $(".toolbar").insertAdjacentHTML("beforebegin", '<section class="zone-barre glass" id="zone-barre" aria-live="polite"></section>');
+    if (veutLogement(p) && p.statut_recherche !== "logé" && !$("[data-quand]")) { $("#zone-barre").insertAdjacentHTML("afterend", '<section class="quand glass" data-quand hidden></section>'); poserQuand(p, false); }
     function renderZone() {
       $("#zone-barre").innerHTML = zone
         ? '<span class="bubble">' + svg("target", 18) + '</span><span class="zone-barre__texte">Recherche autour de <strong>' + esc(zone.label) + "</strong> · <strong>" + zone.rayon + " km</strong> maximum</span>" +
@@ -1136,6 +1137,36 @@
   var RAYONS = [3, 5, 8, 12, 15, 20, 30], RAYON_DEFAUT = 12, LOIN_MAX_KM = 60;
   /* Zone (15/12) : le stage signé d'abord, tant que son début n'est pas passé ; sinon le campus. « Un autre endroit » choisi à la main reste. */
   function stageAVenir(p) { return !!(p && p.stage_lat != null && p.stage_debut && p.stage_debut >= aujourdhui()); }
+  /* Quand chercher (15/12) : les logements sont annoncés environ 1 mois avant de se libérer.
+     Seuils réglables dans la table reglages (recherche_tot_jours, recherche_rouge_jours), 90 et 45 jours par défaut. */
+  var SEUILS = { tot: 90, rouge: 45 }, seuilsLus = null;
+  function lireSeuils() {
+    if (!seuilsLus) seuilsLus = (async function () {
+      try {
+        var c = sb(); if (!c) return SEUILS;
+        var r = await c.from("reglages").select("cle, nombre").in("cle", ["recherche_tot_jours", "recherche_rouge_jours"]);
+        (r.data || []).forEach(function (x) { if (x.nombre > 0) SEUILS[x.cle === "recherche_tot_jours" ? "tot" : "rouge"] = x.nombre; });
+      } catch (e) { /* seuils par défaut */ }
+      return SEUILS;
+    })();
+    return seuilsLus;
+  }
+  function dateRecherche(p) { return (p && (p.date_entree || (stageAVenir(p) ? p.stage_debut : null))) || null; }
+  function moinsJours(iso, n) { var d = new Date(iso + "T12:00:00"); d.setDate(d.getDate() - n); return d.toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" }); }
+  function joursAvant(iso) { return Math.round((new Date(iso + "T12:00:00") - new Date(aujourdhui() + "T12:00:00")) / 864e5); }
+  function quandChercher(p, s, surCompte) {
+    var d = dateRecherche(p), bouton = function (txt) { return surCompte ? '<button type="button" class="btn btn--ghost btn--sm" data-completer="criteres">' + txt + "</button>" : '<a class="btn btn--ghost btn--sm" href="compte.html">' + txt + "</a>"; };
+    if (!d) return '<span class="bubble">' + svg("cal", 18) + '</span><div class="quand__texte"><strong>Quand chercher ?</strong><span>Indique ta date d\'entrée : Hive te dira quand les logements pour ta date seront annoncés.</span></div>' + bouton("Indiquer ma date");
+    var j = joursAvant(d), t, cls;
+    if (j < 0) { cls = "rouge"; t = "<strong>Ta date d'entrée est passée</strong><span>Mets-la à jour pour voir les logements libres à ta nouvelle date.</span>"; return '<span class="bubble">' + svg("cal", 18) + '</span><div class="quand__texte">' + t + "</div>" + bouton("Changer ma date"); }
+    if (j > s.tot) { cls = "tot"; t = "<strong>C'est encore tôt</strong><span>Les logements sont annoncés environ 1 mois avant de se libérer. D'ici là, complète ton dossier (DossierFacile) et prévois ton garant. Ta recherche devient utile à partir du " + esc(moinsJours(d, s.tot)) + ".</span>"; }
+    else if (j > s.rouge) { cls = "bientot"; t = "<strong>Ça commence</strong><span>Les premiers logements libérés par d'autres élèves arrivent. Les annonces seront nombreuses à partir du " + esc(moinsJours(d, s.rouge)) + ".</span>"; }
+    else { cls = "maintenant"; t = "<strong>C'est le moment</strong><span>Les offres pour ta date sont là. Réponds vite, ton dossier doit être complet.</span>"; }
+    return '<span class="bubble">' + svg("cal", 18) + '</span><div class="quand__texte quand--' + cls + '">' + t + "</div>";
+  }
+  function poserQuand(p, surCompte) {
+    lireSeuils().then(function (s) { $$("[data-quand]").forEach(function (el) { el.innerHTML = quandChercher(p, s, surCompte); el.hidden = false; }); });
+  }
   function zoneRecherche(p, cp) {
     var r = (p && p.zone_rayon_km) || RAYON_DEFAUT;
     if (p && p.zone_type === "stage" && stageAVenir(p)) return { type: "stage", lat: p.stage_lat, lon: p.stage_lon, rayon: r, court: "ton stage", label: "ton lieu de stage" + (p.stage_lieu ? " · " + p.stage_lieu : "") };
@@ -1917,14 +1948,22 @@
       '<div class="stack-sm" data-metier-autre' + (fam === "autre" ? "" : " hidden") + ">" +
       champ("Quel métier vises-tu à la sortie de l'école ? *", '<input name="metier_autre" maxlength="80" placeholder="Ex. juriste d\'affaires, chef de projet événementiel"' + (fam === "autre" ? " required" : "") + val(autre ? mv : null) + ">") + "</div>" +
       '<p class="help">Le métier de ton premier emploi après le diplôme, pas celui de ton prochain stage.</p>' +
-      champ("Ton profil LinkedIn *", '<input name="linkedin_url" type="url" required maxlength="300" placeholder="https://www.linkedin.com/in/..."' + val(p.linkedin_url) + ">") +
+      champ("Ton profil LinkedIn *", '<input name="linkedin_url" type="text" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" required maxlength="300" placeholder="linkedin.com/in/ton-nom"' + val(p.linkedin_url) + ">") +
+      '<p class="help">Sur l\'appli LinkedIn : ton profil, puis « … » et « Partager via », puis « Copier ». Le lien avec ou sans https:// marche.</p>' +
       champ("Ton objectif en une phrase", '<textarea name="objectif" maxlength="500" placeholder="' + esc("Ex. un stage de césure" + (villeDe(CTX && CTX.campus) ? " à " + villeDe(CTX && CTX.campus) : "") + " en juillet " + (new Date().getFullYear() + 1) + " dans le métier que je vise") + '">' + esc(p.objectif || "") + "</textarea>") +
       zoneDictee();
+  }
+  /* LinkedIn (19/12, retour Clarity) : on accepte le lien tel que l'élève le colle (sans https://, www, appli, lnkd.in) */
+  function lienLinkedin(v) {
+    v = String(v || "").trim().replace(/\s+/g, "");
+    if (!v) return null;
+    if (/^(www\.|[a-z]{2}\.)?linkedin\.com\//i.test(v) || /^lnkd\.in\//i.test(v)) v = "https://" + v;
+    return v.replace(/^http:\/\//i, "https://");
   }
   function lireParcours(f) {
     var dom = f.domaine.value;
     var mv = dom === "autre" ? f.metier_autre.value.trim() : ((POSTES[f.metier_vise.value] || {}).libelle || "");
-    return { metier_vise: mv || null, annee_actuelle: f.annee_actuelle.value || null, linkedin_url: f.linkedin_url.value.trim() || null, objectif: f.objectif.value.trim() || null };
+    return { metier_vise: mv || null, annee_actuelle: f.annee_actuelle.value || null, linkedin_url: lienLinkedin(f.linkedin_url.value), objectif: f.objectif.value.trim() || null };
   }
   /* Avis Hive dès le choix du poste (avant tout historique) */
   function jaugeForm(posteId, annee) {
@@ -1990,7 +2029,11 @@
     if (!f.checkValidity()) { f.reportValidity(); return false; }
     if (data._erreur) { var er = data._erreur; delete data._erreur; return er; }
     if (data.dossier_lien && !/^https:\/\//i.test(data.dossier_lien)) return "Le lien de ton dossier doit commencer par https://";
-    if (data.linkedin_url && !/^https:\/\/([a-z]+\.)?linkedin\.com\//i.test(data.linkedin_url)) return "Colle l'adresse de ton profil LinkedIn (https://www.linkedin.com/in/...)";
+    if (data.linkedin_url && !/^https:\/\/(([a-z]+\.)?linkedin\.com|lnkd\.in)\//i.test(data.linkedin_url)) {
+      var li = f.linkedin_url, msgLi = "Ce n'est pas un lien LinkedIn. Colle le lien de ton profil, par exemple linkedin.com/in/ton-nom.";
+      if (li) { li.setCustomValidity(msgLi); li.reportValidity(); li.addEventListener("input", function () { li.setCustomValidity(""); }, { once: true }); }
+      return msgLi;
+    }
     return true;
   }
 
@@ -2257,6 +2300,7 @@
     }
     function blocsProfil(p) {
       var cp = completion(p), html = "";
+      if (veutLogement(p) && p.statut_recherche !== "logé" && p.etape === "en attente") { html += '<section class="glass card quand" data-quand hidden></section>'; setTimeout(function () { poserQuand(p, true); }, 0); }
       if (cp.pct < 100) html += '<section class="glass card jauge"><div class="section-head"><h2>Profil complété à ' + cp.pct + " %</h2></div>" +
         '<div class="jauge__barre" role="progressbar" aria-valuenow="' + cp.pct + '" aria-valuemin="0" aria-valuemax="100"><span style="width:' + cp.pct + '%"></span></div>' +
         '<div class="jauge__manque">' + cp.manque.map(function (x) {

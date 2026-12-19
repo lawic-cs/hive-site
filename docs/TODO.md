@@ -118,7 +118,7 @@ de `data.js` (`parcours.metiers.ma.savoirs`) sans retirer les autres (ils serven
 Contexte : les élèves s'inscrivent des mois avant leur entrée ; les logements sont annoncés environ 1 mois avant de se libérer.
 - [x] 15/12/2026 : 11.1 dates passées refusées (date d'entrée, début de stage, date de départ) dans les formulaires (message clair, `min` = aujourd'hui) et dans la base (déclencheurs `refuser_dates_passees`, `refuser_depart_passe`) ; dates de test du compte admin effacées. Tests : `tests/test_recherche.py`, cas ajoutés à `regles_supabase.sql`.
 - [x] 15/12/2026 : 11.2 zone de recherche : un stage signé (élève qui cherche un logement) lance aussitôt la recherche autour du stage, entrée = début du stage ; une zone « stage » dont le début est passé revient au campus ; « Modifier la zone » reste libre. Test : `tests/test_recherche.py`.
-- [ ] 11.3 bandeau « quand chercher » (page Logements et Compte), seuils 90 et 45 jours dans `reglages`.
+- [x] 19/12/2026 : 11.3 bandeau « quand chercher » sur Logements et Compte (encore tôt / ça commence / c'est le moment / pas de date / date passée), seuils 90 et 45 jours dans `reglages` (`recherche_tot_jours`, `recherche_rouge_jours`, lisibles par le site seulement pour ces clés). En plus (retour Clarity du 18/12) : champ LinkedIn qui accepte le lien collé sans https:// (www, appli, lnkd.in), message sous le champ ; flèche ↗ sur les liens qui ouvrent un autre site.
 - [ ] 11.4 statut de recherche dans l'Espace Hive (mini-CRM), relances, récap du matin.
 - [ ] 11.5 statistiques sans le compte admin ni les comptes de test (`est_test`) ; nettoyage après accord sur la liste.
 - [ ] 11.6 inscriptions non terminées (étape X) ; relance 48 h à valider avec Loïc.

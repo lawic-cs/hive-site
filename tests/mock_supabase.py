@@ -100,6 +100,8 @@ class DB:
                     cid = q["id"][0].replace("eq.", ""); rows = [c for c in rows if c["id"] == cid]
                     return await ok(rows[0] if rows else None) if single else await ok(rows)
                 return await ok(rows)
+            if table == "reglages":
+                return await ok([{"cle": "recherche_tot_jours", "nombre": 90}, {"cle": "recherche_rouge_jours", "nombre": 45}])
             if table == "logements_proposes":
                 return await ok(self.offres if self.admin else [o for o in self.offres if o.get("user_id") == UID])
             if table == "interets":
