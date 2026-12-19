@@ -45,6 +45,9 @@ select pg_temp.essai('visiteur · clic Investir', 'accepté', $q$ insert into in
 select pg_temp.essai('visiteur · clic vers un livre Amazon', 'accepté', $q$ insert into clics_liens (page, type, libelle, url) values ('parcours', 'livre', 'Vernimmen', 'https://link.amazon/B0b3fk4Ql') $q$);
 select pg_temp.essai('visiteur · clic de type inconnu', 'refusé', $q$ insert into clics_liens (page, type, libelle, url) values ('parcours', 'pub', 'x', 'https://exemple.fr') $q$);
 select pg_temp.essai('visiteur · clic Mon appartement', 'accepté', $q$ insert into interets (rubrique) values ('appartement') $q$);
+-- Quand chercher (19/12) : le site lit les 2 seuils, pas les autres réglages
+insert into pg_temp.resultats (cas, attendu, obtenu) select 'visiteur · lire les seuils « quand chercher »', '2', count(*)::text from reglages where cle in ('recherche_tot_jours', 'recherche_rouge_jours') and nombre > 0;
+insert into pg_temp.resultats (cas, attendu, obtenu) select 'visiteur · lire le réglage validation_auto', '0', count(*)::text from reglages where cle = 'validation_auto';
 -- Page Proposer un logement (pageProposer) : source « contact », sans email
 select pg_temp.essai('visiteur · Proposer un logement', 'accepté', $q$
   insert into logements_proposes (source, nom, telephone, ville, message, consentement)

@@ -55,7 +55,7 @@ Fonctions utiles : `shell` (menu), `sb` (client Supabase), `contexte` (campus de
 - Une nouvelle valeur envoyée par un formulaire doit être autorisée par la règle d'insertion, pas seulement par la contrainte
   (incident du 04/12 : « Proposer un logement » refusé). Vérifie en SQL dans une transaction annulée :
   `begin; set local role anon; insert …; rollback;`
-  Après toute migration, lance `tests/regles_supabase.sql` avec `execute_sql` (attendu : ligne BILAN « 62 OK, 0 KO », rien n'est gardé).
+  Après toute migration, lance `tests/regles_supabase.sql` avec `execute_sql` (attendu : ligne BILAN « 69 OK, 0 KO », rien n'est gardé).
 - Migrations : outil Supabase `apply_migration` (nom en snake_case). Si le connecteur Supabase manque, écris le SQL dans
   `supabase/migrations/AAAAMMJJ_nom.sql` et demande à Loïc de l'appliquer.
 - Mails : expéditeur `Hive <contact@hive-student.fr>` (domaine authentifié chez Brevo : DKIM brevo1/brevo2, DMARC, code Brevo dans le DNS Hostinger),
