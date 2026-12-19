@@ -2543,6 +2543,7 @@
       var campusDe = {};
       campus.forEach(function (x) { campusDe[x.id] = x; });
       var attente = profils.filter(function (p) { return p.statut_compte === "en attente" && p.etape === "en attente" && !p.est_test; });
+      var nonTermines = profils.filter(function (p) { return p.statut_compte === "en attente" && p.etape !== "en attente" && !p.est_test; });
       var valides = profils.filter(function (p) { return p.statut_compte === "validé"; });
       var archives = profils.filter(function (p) { return p.statut_compte === "archivé"; });
       var actifs = profils.filter(function (p) { return p.statut_compte !== "archivé"; });
@@ -2681,7 +2682,7 @@
       }
       triCourant = groupesTri;
       root.innerHTML =
-        '<div class="stat-chips">' + chip(attente.length, " compte(s) à valider", "a-valider") + chip(candsNouv.length, " candidature(s) nouvelle(s)", "candidatures") +
+        '<div class="stat-chips">' + chip(attente.length, " compte(s) à valider", "a-valider") + chip(nonTermines.length, " inscription(s) non terminée(s)", "eleves") + chip(candsNouv.length, " candidature(s) nouvelle(s)", "candidatures") +
         chip(offresNouv.length, " logement(s) proposé(s)", "offres") + chip(campusProp.length, " campus à valider", "campus") + chip(archives.length, " demande(s) de suppression", "suppressions") + chip(signauxNouv.length, " signalement(s) à traiter", "signalements") + chip(groupesTri.length, " métier(s) à trier", "metiers") + "</div>" +
 
         '<section class="glass card" id="a-valider"><div class="section-head"><h2>Comptes à valider</h2><span class="muted">' + attente.length + "</span></div>" +
@@ -2767,7 +2768,8 @@
             var auj = aujourdhui(), relance = p.relance_le ? '<span class="tag' + (p.relance_le <= auj ? " tag--alerte" : "") + '">Relance ' + esc(dateFr(p.relance_le)) + "</span>" : "";
             return '<details class="eleve"><summary><span><strong>' + esc(nom(p)) + '</strong><span class="muted">' + esc([p.statut_compte, (campusDe[p.campus_id] || {}).nom, p.programme].filter(Boolean).join(" · ")) + "</span>" +
               '<span class="tags-ligne">' + (lib ? '<span class="tag' + (st === "rouge" || st === "depassee" ? " tag--alerte" : (st === "loge" ? " tag--fill" : "")) + '">' + esc(lib) + "</span>" : "") +
-              (d ? '<span class="tag">Entrée ' + esc(dateFr(d)) + (st && st !== "loge" && st !== "perdu" ? " · J-" + joursAvant(d) : "") + "</span>" : "") + relance + (p.est_test ? '<span class="tag">Compte de test</span>' : "") + "</span></span></summary>" +
+              (d ? '<span class="tag">Entrée ' + esc(dateFr(d)) + (st && st !== "loge" && st !== "perdu" ? " · J-" + joursAvant(d) : "") + "</span>" : "") + relance + (p.est_test ? '<span class="tag">Compte de test</span>' : "") +
+              (p.statut_compte === "en attente" && p.etape !== "en attente" ? '<span class="tag tag--alerte">Inscription non terminée (étape ' + esc(({ bienvenue: "présentation", criteres: "critères", dossier: "dossier", parcours: "parcours" })[p.etape] || p.etape || "?") + ")</span>" : "") + "</span></span></summary>" +
               suiviForm(p) + fiche(p) + parcoursAdmin(p) + "</details>";
           }).join("");
         })() + "</section>" +

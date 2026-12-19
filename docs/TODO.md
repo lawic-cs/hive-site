@@ -123,7 +123,7 @@ Contexte : les élèves s'inscrivent des mois avant leur entrée ; les logements
 - [x] 19/12/2026 : 11.7 parrainage (demande de Loïc) : lien personnel `?parrain=CODE` dans le compte (copier, partager, nombre de filleuls via `mes_filleuls()`), email du parrain à l'inscription, parrain retrouvé par la base (`lier_parrain`), section Parrainage de l'Espace Hive (50 € par filleul logé grâce à Hive ; 10 % des autres revenus à calculer à la main), CGU section 6.
 - [x] 19/12/2026 : 11.8 mails à l'élève : entrée en reprise de contact (90 j), en période rouge (45 j), date passée sans logement (« Où en es-tu ? »), chaque matin à 8 h 20 UTC (`etapes_recherche`, tâche `hive-etapes-recherche`), fonction `notifier` v12. Case « Recevoir les conseils de Hive par mail » dans le compte (`mails_ok`). Comptes de test (`est_test`, le compte admin en est un) exclus des compteurs, des sources, du récap et de ces mails.
 - [ ] 11.5 statistiques sans le compte admin ni les comptes de test (`est_test`) ; nettoyage après accord sur la liste.
-- [ ] 11.6 inscriptions non terminées (étape X) ; relance 48 h à valider avec Loïc.
+- [x] 19/12/2026 : 11.6 inscriptions non terminées : étiquette « Inscription non terminée (étape X) » et compteur dans l'Espace Hive ; mail de relance à l'élève 48 h après la création du compte, une fois, dans les 30 jours (`relances_inscription`, tâche `hive-relance-inscription` 8 h 40 UTC, `notifier` v13). Aperçus des mails pour l'admin : id terminé par `:apercu` (seulement pour le profil de l'admin).
 
 ## Attendre Loïc
 - « Ta première étape » (aperçu visiteur) : Loïc dit « c'est la base » ; garder l'étape ou montrer le chemin (formation puis livre) ?

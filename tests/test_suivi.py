@@ -33,6 +33,14 @@ async def admin(b):
             verif("Espace Hive : section Parrainage", await page.locator("#parrainage").count() == 1)
         verif("Espace Hive (" + attendu + ") : aucune erreur", not errs, errs); await ctx.close()
 
+async def non_termine(b):
+    db = DB(admin=True, statut="en attente", etape="parcours"); db.profil.update({"motif": "parcours", "est_test": False})
+    ctx, page, errs = await TZ.ctx_for(b, db)
+    await page.goto(TZ.B + "admin.html"); await page.wait_for_selector("#eleves", timeout=15000)
+    verif("Espace Hive : « Inscription non terminée (étape parcours) »", "Inscription non terminée (étape parcours)" in await page.inner_text("#eleves"))
+    verif("Espace Hive : compteur des inscriptions non terminées", "1 inscription(s) non terminée(s)" in (await page.inner_text(".stat-chips")).replace("\n", " "))
+    verif("Espace Hive (non terminée) : aucune erreur", not errs, errs); await ctx.close()
+
 async def compte(b):
     db = DB(); db.profil.update({"motif": "logement"})
     ctx, page, errs = await TZ.ctx_for(b, db)
@@ -42,7 +50,7 @@ async def compte(b):
     verif("Compte : lien de parrainage personnel", v == "https://hive-student.fr/?parrain=abc12345", v)
     await page.wait_for_timeout(300)
     verif("Compte : nombre de filleuls", "2 inscrit(s) · 1 logé(s)" in await page.inner_text(".parrainage"))
-    t = await page.inner_text(".parrainage")
+    t = (await page.inner_text(".parrainage")).replace("\xa0", " ")
     verif("Compte : 50 € et 10 % annoncés", "50 €" in t and "10 %" in t, t[:200])
     await page.click("[data-copier-lien]"); await page.wait_for_timeout(200)
     verif("Compte : lien copié", await page.evaluate("navigator.clipboard.readText()") == v)
@@ -67,6 +75,6 @@ async def inscription(b):
 async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch(executable_path=TZ._CHROME, args=["--no-sandbox"])
-        await admin(b); await compte(b); await inscription(b)
+        await admin(b); await non_termine(b); await compte(b); await inscription(b)
         print("BILAN suivi : %d OK, %d KO" % (OK, KO))
 asyncio.run(main())

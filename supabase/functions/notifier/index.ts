@@ -18,9 +18,11 @@ function etatParcours(m?: string | null) {
   if (ALIAS_METIERS.includes(m) || POSTES_THEORIQUES.includes(m)) return " (parcours théorique)";
   return " (parcours à créer)";
 }
-const TYPES = new Set(["compte_cree", "inscription_terminee", "suppression", "dossier_complete", "candidature", "proposition_non", "logement_propose", "campus_propose", "recap", "compte_valide", "candidature_recue", "signalement", "stage_signe", "recherche_stage", "rappel", "recherche_reprise", "recherche_rouge", "recherche_depassee"]);
+const TYPES = new Set(["compte_cree", "inscription_terminee", "suppression", "dossier_complete", "candidature", "proposition_non", "logement_propose", "campus_propose", "recap", "compte_valide", "candidature_recue", "signalement", "stage_signe", "recherche_stage", "rappel", "recherche_reprise", "recherche_rouge", "recherche_depassee", "relance_inscription"]);
 // Mails envoyés à l'étudiant (les autres vont à l'équipe)
-const POUR_ETUDIANT = new Set(["compte_valide", "candidature_recue", "rappel", "recherche_reprise", "recherche_rouge", "recherche_depassee"]);
+const POUR_ETUDIANT = new Set(["compte_valide", "candidature_recue", "rappel", "recherche_reprise", "recherche_rouge", "recherche_depassee", "relance_inscription"]);
+/* Aperçu (19/12) : un id terminé par « :apercu » envoie le mail à l'admin sans les contrôles, seulement pour son propre profil */
+const ADMIN_EMAIL = "lalande.loic@gmail.com";
 
 const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
 
@@ -184,10 +186,13 @@ async function construire(type: string, id: string): Promise<{ sujet: string; ht
   /* Étapes de la recherche (19/12) : mails à l'élève à 90 jours, 45 jours, et après la date d'entrée sans logement.
      id = "profil:date d'entrée" ; rien si la date a changé, si l'élève est logé, ne cherche plus ou refuse les mails. */
   if (type === "recherche_reprise" || type === "recherche_rouge" || type === "recherche_depassee") {
-    const [pid, d] = id.split(":");
+    const [pid, d, mode] = id.split(":");
     const { data: p } = await sb.from("profils").select("*").eq("id", pid).maybeSingle();
-    if (!p || !p.email || !p.mails_ok || p.suivi_statut || (p.statut_recherche && p.statut_recherche !== "je recherche")) return null;
-    if ((p.date_entree || p.stage_debut) !== d) return null;
+    const apercu = mode === "apercu" && p?.email === ADMIN_EMAIL;
+    if (!apercu) {
+      if (!p || !p.email || !p.mails_ok || p.suivi_statut || (p.statut_recherche && p.statut_recherche !== "je recherche")) return null;
+      if ((p.date_entree || p.stage_debut) !== d) return null;
+    }
     const s = await seuils();
     const date = dateFr(d), lieu = p.zone_type === "stage" && p.stage_lieu ? "près de ton stage (" + p.stage_lieu + ")" : (p.zone_type === "autre" && p.zone_label ? "près de " + p.zone_label : "près de ton campus");
     const moins = (n: number) => { const x = new Date(d + "T12:00:00"); x.setDate(x.getDate() - n); return dateFr(x.toISOString().slice(0, 10)); };
@@ -207,6 +212,20 @@ async function construire(type: string, id: string): Promise<{ sujet: string; ht
       "<p>Ta date d'entrée (le " + esc(date) + ") est passée. Dis-nous où tu en es, en répondant simplement à ce mail :</p>" +
       "<ul style=\"padding-left:18px\"><li>tu as trouvé un logement (grâce à Hive ou ailleurs) ;</li><li>tu cherches encore : indique ta nouvelle date ;</li><li>tu n'as plus besoin de logement.</li></ul>" +
       "<p>" + bouton(SITE + "compte.html", "Mettre à jour ma date") + "</p>" + pied) };
+  }
+  /* Inscription non terminée (19/12) : une relance, 48 h après la création du compte */
+  if (type === "relance_inscription") {
+    const [pid, mode] = id.split(":");
+    const { data: p } = await sb.from("profils").select("*").eq("id", pid).maybeSingle();
+    const apercu = mode === "apercu" && p?.email === ADMIN_EMAIL;
+    if (!p || !p.email || (!apercu && (!p.mails_ok || p.est_test || p.statut_compte !== "en attente" || p.etape === "en attente"))) return null;
+    const ETAPE: Record<string, string> = { bienvenue: "te présenter (école, campus, ce qui t'amène)", criteres: "indiquer tes critères de logement", dossier: "préparer ton dossier (garantie)", parcours: "choisir le métier que tu vises" };
+    const reste = ETAPE[p.etape] || "terminer ton inscription";
+    return { a: p.email, sujet: "Ton inscription Hive n'est pas terminée", html: pageEtudiant("Il ne te reste presque rien" + (p.prenom ? ", " + p.prenom : "") + " !",
+      "<p>Tu as commencé ton inscription sur Hive, mais elle n'est pas terminée. Il te reste à <strong>" + esc(reste) + "</strong> : 1 minute suffit.</p>" +
+      "<p>Ensuite, tu accèdes " + (p.motif === "parcours" ? "à ton parcours carrière sur mesure" : (p.motif === "logement" ? "à toutes les annonces vérifiées, avec les adresses et le bouton Postuler" : "aux annonces vérifiées et à ton parcours carrière")) + ". C'est gratuit.</p>" +
+      "<p>" + bouton(SITE + "compte.html", "Terminer mon inscription") + "</p>" +
+      "<p>Un souci sur un champ ? Réponds simplement à ce mail, on t'aide.</p>") };
   }
   if (type === "stage_signe" || type === "recherche_stage" || type === "rappel") {
     const { data: p } = await sb.from("profils").select("*").eq("id", id.split(":")[0]).maybeSingle();
@@ -320,6 +339,7 @@ Deno.serve(async (req: Request) => {
   if (!reserve) return json({ deja: true });
 
   const mail = await construire(type, id);
+  if (mail && id.endsWith(":apercu")) mail.sujet = "[Aperçu] " + mail.sujet;
   if (!mail) { await sb.from("notifications").update({ envoye: false, erreur: "rien à envoyer" }).eq("cle", cle); return json({ rien: true }); }
   const r = await fetch("https://api.brevo.com/v3/smtp/email", {
     method: "POST",
